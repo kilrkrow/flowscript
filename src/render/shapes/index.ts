@@ -11,6 +11,7 @@
 import { el, type SvgElement } from '../svg-tree.js';
 import type { Theme } from '../../themes/clean.js';
 import type { FlowNode } from '../../parser/ast.js';
+import { ioVertices, manualVertices, polygonPointsAttr } from './geometry.js';
 
 /**
  * Render a node as a virtual SVG element.
@@ -63,17 +64,12 @@ function renderShapeBackground(
       });
 
     case 'io':
-      // Parallelogram
-      {
-        const skew = 15;
-        const points = [
-          `${cx - w / 2 + skew},${cy - h / 2}`,
-          `${cx + w / 2 + skew},${cy - h / 2}`,
-          `${cx + w / 2 - skew},${cy + h / 2}`,
-          `${cx - w / 2 - skew},${cy + h / 2}`,
-        ].join(' ');
-        return el('polygon', { points, fill, stroke, 'stroke-width': sw });
-      }
+      // Parallelogram — vertices come from the shared geometry module
+      // so routing ports cannot drift from the drawn silhouette.
+      return el('polygon', {
+        points: polygonPointsAttr(ioVertices(cx, cy, w, h)),
+        fill, stroke, 'stroke-width': sw,
+      });
 
     case 'data':
       // Cylinder (simplified as rect with rounded top)
@@ -110,17 +106,12 @@ function renderShapeBackground(
       );
 
     case 'manual':
-      // Trapezoid (wider at top)
-      {
-        const inset = 12;
-        const points = [
-          `${cx - w / 2},${cy - h / 2}`,
-          `${cx + w / 2},${cy - h / 2}`,
-          `${cx + w / 2 - inset},${cy + h / 2}`,
-          `${cx - w / 2 + inset},${cy + h / 2}`,
-        ].join(' ');
-        return el('polygon', { points, fill, stroke, 'stroke-width': sw });
-      }
+      // Trapezoid (wider at top) — vertices come from the shared geometry module
+      // so routing ports cannot drift from the drawn silhouette.
+      return el('polygon', {
+        points: polygonPointsAttr(manualVertices(cx, cy, w, h)),
+        fill, stroke, 'stroke-width': sw,
+      });
 
     case 'delay':
       // Half-rounded rectangle (rounded on right side)

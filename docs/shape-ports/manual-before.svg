@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 22 560 356" width="560" height="356" class="fs-diagram">
+  <defs>
+    <marker id="fs-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#5a5a62" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-yes" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#2e7d32" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-no" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#c62828" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-retry" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#7e57c2" class="fs-arrow-head"/>
+    </marker>
+    <filter id="fs-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000018"/>
+    </filter>
+  </defs>
+  <g/>
+  <g/>
+  <g/>
+  <g class="fs-edges">
+    <g class="fs-edge" data-from="N" data-to="S">
+      <path d="M300,98 L300,178" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="S" data-to="So">
+      <path d="M300,222 L300,302" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="W" data-to="S">
+      <path d="M140,200 L210,200" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="S" data-to="E">
+      <path d="M390,200 L460,200" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="S" data-to="E2">
+      <path d="M390,200 L417,200 Q425,200 425,208 L425,242 Q425,250 433,250 L460,250" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+  </g>
+  <g class="fs-nodes">
+    <g class="fs-node" data-node-id="S" data-shape="manual">
+      <g filter="url(#fs-shadow)">
+        <polygon points="210,178 390,178 378,222 222,222" fill="#fce4ec" stroke="#ef5350" stroke-width="1.2"/>
+      </g>
+      <text x="300" y="200" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#c62828" class="fs-label">Manual</text>
+    </g>
+    <g class="fs-node" data-node-id="N" data-shape="process">
+      <g filter="url(#fs-shadow)">
+        <rect x="260" y="62" width="80" height="36" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="300" y="80" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">N</text>
+    </g>
+    <g class="fs-node" data-node-id="So" data-shape="process">
+      <g filter="url(#fs-shadow)">
+        <rect x="260" y="302" width="80" height="36" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="300" y="320" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">S</text>
+    </g>
+    <g class="fs-node" data-node-id="W" data-shape="process">
+      <g filter="url(#fs-shadow)">
+        <rect x="60" y="182" width="80" height="36" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="100" y="200" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">W</text>
+    </g>
+    <g class="fs-node" data-node-id="E" data-shape="process">
+      <g filter="url(#fs-shadow)">
+        <rect x="460" y="182" width="80" height="36" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="500" y="200" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">E</text>
+    </g>
+    <g class="fs-node" data-node-id="E2" data-shape="process">
+      <g filter="url(#fs-shadow)">
+        <rect x="460" y="232" width="80" height="36" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="500" y="250" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">E2</text>
+    </g>
+  </g>
+  <g/>
+</svg>
