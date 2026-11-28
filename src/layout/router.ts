@@ -36,7 +36,16 @@ export interface RouteResult {
    * when crossings happen. Retry/dashed edges yield to normal edges.
    */
   yieldOnCross?: boolean;
+  /**
+   * For skip routes, the x of the vertical channel trunk used to build
+   * waypoints. Tests use this to compare the prediction path against the
+   * router without re-deriving geometry from waypoints.
+   */
+  skipChannelX?: number;
 }
+
+/** Horizontal step between skip edges that share a channel and overlap vertically. */
+export const SKIP_CHANNEL_SPREAD = 14;
 
 export interface RouterStrategy {
   route(edge: FlowEdge, fromNode: FlowNode, toNode: FlowNode): RouteResult;
@@ -109,6 +118,12 @@ export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
   const gridMeta = getGridMeta(doc);
   const gridChannels = gridMeta ? buildGridChannels(doc, gridMeta) : null;
 
+  // Per-channel skip slots, computed once so predictSkipDirs and
+  // routeGridSkip agree on the spread applied to channelX.
+  const skipSlots = gridMeta && gridChannels
+    ? assignSkipChannelSlots(doc, gridMeta, gridChannels, decisionExitDir)
+    : new Map<string, number>();
+
   // Grid-aware port reservation: pre-pass picks a cardinal port per edge
   // per role, applying the simple availability rules (no opposite-direction
   // reuse if any other cardinal is free; no same-direction reuse if any
@@ -117,7 +132,7 @@ export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
   // actual choice is driven by occupancy. This replaces the older
   // pressure-then-swap logic with a single ordered pass.
   const gridReservation = gridMeta && gridChannels
-    ? buildGridReservation(doc, gridMeta, gridChannels, decisionExitDir)
+    ? buildGridReservation(doc, gridMeta, gridChannels, decisionExitDir, skipSlots)
     : null;
 
   for (let i = 0; i < doc.edges.length; i++) {
@@ -140,6 +155,7 @@ export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
         edge, fromNode, toNode, cornerRadius,
         gridMeta, gridChannels, doc, i,
         gridReservation,
+        skipSlots,
       );
     } else if (gridMeta && gridChannels) {
       result = routeGridLocal(
@@ -580,6 +596,217 @@ function buildGridChannels(_doc: FlowDocument, meta: GridLayoutMeta): GridChanne
   return { east, west, outerEast, outerWest };
 }
 
+function applySkipSpread(baseX: number, towardEast: boolean, slot: number): number {
+  return baseX + (towardEast ? 1 : -1) * slot * SKIP_CHANNEL_SPREAD;
+}
+
+/**
+ * Re-derive channelX when the reserved (or vertical) exit direction
+ * differs from the initial topology exit. Must stay in lock-step with
+ * the block in routeGridSkip; inspectSkipChannels uses the same helper
+ * so the prediction path and the router agree on the slot-adjusted x.
+ */
+function rederiveSkipChannelX(
+  channels: GridChannels,
+  fromSide: number,
+  toSide: number,
+  exitFinalDir: CardinalDir,
+  slot: number,
+): number | undefined {
+  if (fromSide === 0 && toSide === 0) {
+    if (exitFinalDir === 'E') return applySkipSpread(channels.outerEast, true, slot);
+    if (exitFinalDir === 'W') return applySkipSpread(channels.outerWest, false, slot);
+    // S/N exit on a main→main yes-back-edge: outer east by convention.
+    return applySkipSpread(channels.outerEast, true, slot);
+  }
+  if ((exitFinalDir === 'S' || exitFinalDir === 'N') && fromSide === 0) {
+    // main→sideCol with vertical exit: outer channel on the target side.
+    return toSide < 0
+      ? applySkipSpread(channels.outerWest, false, slot)
+      : applySkipSpread(channels.outerEast, true, slot);
+  }
+  return undefined;
+}
+
+function initialSkipTopology(
+  edge: FlowEdge,
+  meta: GridLayoutMeta,
+  channels: GridChannels,
+): { exitDir: CardinalDir; baseX: number; fromSide: number; toSide: number } {
+  const fromCol = meta.nodeColumn.get(edge.from) ?? 'main';
+  const toCol = meta.nodeColumn.get(edge.to) ?? 'main';
+  const fromSide = meta.columns.get(fromCol)!.side;
+  const toSide = meta.columns.get(toCol)!.side;
+  let exitDir: CardinalDir;
+  let baseX: number;
+  if (fromSide !== 0 && toSide === 0) {
+    exitDir = fromSide > 0 ? 'W' : 'E';
+    baseX = fromSide > 0
+      ? (channels.east.get('main') ?? channels.outerEast)
+      : (channels.west.get('main') ?? channels.outerWest);
+  } else if (fromSide === 0 && toSide !== 0) {
+    exitDir = toSide > 0 ? 'E' : 'W';
+    baseX = toSide > 0
+      ? (channels.east.get('main') ?? channels.outerEast)
+      : (channels.west.get('main') ?? channels.outerWest);
+  } else if (fromSide === 0 && toSide === 0) {
+    const cond = (edge.condition ?? '').toLowerCase();
+    if (cond === 'no' || cond === 'false') {
+      exitDir = 'W';
+      baseX = channels.outerWest;
+    } else {
+      exitDir = 'E';
+      baseX = channels.outerEast;
+    }
+  } else {
+    exitDir = fromSide > 0 ? 'E' : 'W';
+    baseX = fromSide > 0 ? channels.outerEast : channels.outerWest;
+  }
+  return { exitDir, baseX, fromSide, toSide };
+}
+
+function rangesOverlapInclusive(a0: number, a1: number, b0: number, b1: number): boolean {
+  return a0 <= b1 && b0 <= a1;
+}
+
+/**
+ * Identify the unspread channel a skip edge will use, matching the
+ * column-topology pick in routeGridSkip / predictSkipDirs (including
+ * the upward same-column west force and a main-column decision override).
+ * towardEast is the sign used by applySkipSpread on that base.
+ */
+function skipChannelPlan(
+  edge: FlowEdge,
+  from: FlowNode, to: FlowNode,
+  meta: GridLayoutMeta,
+  channels: GridChannels,
+  overrideExit?: CardinalDir,
+): { baseX: number; towardEast: boolean } {
+  const fromCol = meta.nodeColumn.get(edge.from) ?? 'main';
+  const toCol = meta.nodeColumn.get(edge.to) ?? 'main';
+  const fromSide = meta.columns.get(fromCol)!.side;
+  const toSide = meta.columns.get(toCol)!.side;
+  const fromRow = meta.nodeRow.get(edge.from) ?? 0;
+  const toRow = meta.nodeRow.get(edge.to) ?? 0;
+
+  let exitDir: CardinalDir;
+  let baseX: number;
+  if (fromSide !== 0 && toSide === 0) {
+    exitDir = fromSide > 0 ? 'W' : 'E';
+    baseX = fromSide > 0
+      ? (channels.east.get('main') ?? channels.outerEast)
+      : (channels.west.get('main') ?? channels.outerWest);
+  } else if (fromSide === 0 && toSide !== 0) {
+    exitDir = toSide > 0 ? 'E' : 'W';
+    baseX = toSide > 0
+      ? (channels.east.get('main') ?? channels.outerEast)
+      : (channels.west.get('main') ?? channels.outerWest);
+  } else if (fromSide === 0 && toSide === 0) {
+    const cond = (edge.condition ?? '').toLowerCase();
+    if (cond === 'no' || cond === 'false') {
+      exitDir = 'W';
+      baseX = channels.outerWest;
+    } else {
+      exitDir = 'E';
+      baseX = channels.outerEast;
+    }
+  } else {
+    exitDir = fromSide > 0 ? 'E' : 'W';
+    baseX = fromSide > 0 ? channels.outerEast : channels.outerWest;
+  }
+
+  // Mirror predictSkipDirs: upward skip in the same column-side forces
+  // the outer port on that side.
+  if (toRow < fromRow && fromSide === toSide) {
+    exitDir = fromSide > 0 ? 'E' : 'W';
+    baseX = fromSide > 0 ? channels.outerEast : channels.outerWest;
+  }
+
+  if (from.shape === 'decision' && overrideExit && fromSide === 0) {
+    exitDir = overrideExit;
+    if (exitDir === 'S' || exitDir === 'N') {
+      if (toSide < 0) {
+        exitDir = 'W';
+        baseX = channels.outerWest;
+      } else {
+        exitDir = 'E';
+        baseX = channels.outerEast;
+      }
+    } else if (exitDir === 'W') {
+      baseX = (fromSide === 0 && toSide === 0)
+        ? channels.outerWest
+        : (channels.west.get('main') ?? channels.outerWest);
+    } else {
+      baseX = (fromSide === 0 && toSide === 0)
+        ? channels.outerEast
+        : (channels.east.get('main') ?? channels.outerEast);
+    }
+  }
+
+  return { baseX, towardEast: exitDir === 'E' };
+}
+
+/**
+ * Assign a spread slot to every skip edge, once per routeEdges call.
+ *
+ * Edges in the same channel whose vertical ranges overlap must get
+ * distinct slots. Edges whose ranges do not overlap may reuse a slot,
+ * so existing diagrams do not drift when a later non-overlapping skip
+ * is added.
+ *
+ * When the historical `edgeIndex % 4` slot is still free among overlapping
+ * neighbours, keep it so non-colliding fixtures stay byte-identical.
+ * Otherwise take the lowest free non-negative slot.
+ */
+function assignSkipChannelSlots(
+  doc: FlowDocument,
+  meta: GridLayoutMeta,
+  channels: GridChannels,
+  decisionExitDir: Map<string, CardinalDir>,
+): Map<string, number> {
+  const slots = new Map<string, number>();
+  const occupied: Array<{ minRow: number; maxRow: number; slot: number; channelX: number }> = [];
+
+  for (let i = 0; i < doc.edges.length; i++) {
+    const edge = doc.edges[i];
+    if (edge.from === edge.to) continue;
+    const fromNode = doc.nodes.get(edge.from);
+    const toNode = doc.nodes.get(edge.to);
+    if (!fromNode || !toNode) continue;
+    const ek = edgeId(i, edge);
+    if (!meta.skipEdges.has(ek)) continue;
+
+    const fromRow = meta.nodeRow.get(edge.from) ?? 0;
+    const toRow = meta.nodeRow.get(edge.to) ?? 0;
+    const minRow = Math.min(fromRow, toRow);
+    const maxRow = Math.max(fromRow, toRow);
+    const plan = skipChannelPlan(
+      edge, fromNode, toNode, meta, channels, decisionExitDir.get(ek),
+    );
+    // Occupy by the actual spread x, not by slot index: two edges on the
+    // same base that spread in opposite directions (E vs W) only collide
+    // when they land on the same x (typically both at slot 0).
+    const taken = occupied
+      .filter(o => rangesOverlapInclusive(o.minRow, o.maxRow, minRow, maxRow))
+      .map(o => o.channelX);
+    const takenX = (x: number) => taken.some(ox => Math.abs(ox - x) < 0.5);
+    // Stability preference only — routeGridSkip never sees this modulo.
+    let slot = i % 4;
+    let channelX = applySkipSpread(plan.baseX, plan.towardEast, slot);
+    if (takenX(channelX)) {
+      slot = 0;
+      channelX = applySkipSpread(plan.baseX, plan.towardEast, slot);
+      while (takenX(channelX)) {
+        slot++;
+        channelX = applySkipSpread(plan.baseX, plan.towardEast, slot);
+      }
+    }
+    occupied.push({ minRow, maxRow, slot, channelX });
+    slots.set(ek, slot);
+  }
+  return slots;
+}
+
 /**
  * Route an edge that lives entirely "near" the grid — same column or
  * adjacent column. Picks N/S for same-column, E/W for cross-column.
@@ -739,6 +966,7 @@ function routeGridSkip(
   _doc: FlowDocument,
   edgeIndex: number,
   reservation?: PortReservationResult | null,
+  skipSlots?: Map<string, number>,
 ): RouteResult {
   const fromCol = meta.nodeColumn.get(edge.from) ?? 'main';
   const toCol = meta.nodeColumn.get(edge.to) ?? 'main';
@@ -808,11 +1036,11 @@ function routeGridSkip(
   }
 
   // Per-edge spreading along the channel — different skip edges with
-  // overlapping vertical ranges shouldn't share an x. We use the
-  // edgeIndex to nudge the channel x apart by a small step.
-  const SPREAD = 14;
-  const spreadIdx = edgeIndex % 4;
-  channelX = channelX + (exitDir === 'E' ? 1 : -1) * spreadIdx * SPREAD;
+  // overlapping vertical ranges shouldn't share an x. The slot is
+  // assigned once per routeEdges call (see assignSkipChannelSlots).
+  const ekSlot = edgeId(edgeIndex, edge);
+  const slot = skipSlots?.get(ekSlot) ?? 0;
+  channelX = applySkipSpread(channelX, exitDir === 'E', slot);
 
   // Pick entry side on target.
   // - If channel is between two columns, enter on whichever side of the
@@ -901,21 +1129,8 @@ function routeGridSkip(
   //     wrong — a vertical exit must route via the *outer* channel so
   //     the path can swing past the side-column nodes.
   if (exitFinalDir !== exitDir) {
-    if (fromSide === 0 && toSide === 0) {
-      if (exitFinalDir === 'E') {
-        channelX = channels.outerEast + spreadIdx * SPREAD;
-      } else if (exitFinalDir === 'W') {
-        channelX = channels.outerWest - spreadIdx * SPREAD;
-      } else {
-        // S exit on a main→main yes-back-edge: outer east by convention.
-        channelX = channels.outerEast + spreadIdx * SPREAD;
-      }
-    } else if ((exitFinalDir === 'S' || exitFinalDir === 'N') && fromSide === 0) {
-      // main→sideCol with vertical exit: outer channel on the target side.
-      channelX = toSide < 0
-        ? channels.outerWest - spreadIdx * SPREAD
-        : channels.outerEast + spreadIdx * SPREAD;
-    }
+    const rede = rederiveSkipChannelX(channels, fromSide, toSide, exitFinalDir, slot);
+    if (rede !== undefined) channelX = rede;
     // Re-derive entryDir now that channelX changed.
     let newEntryDir: CardinalDir;
     if (channelX > (to.x ?? 0)) newEntryDir = 'E';
@@ -1004,6 +1219,7 @@ function routeGridSkip(
     labelPosition,
     waypoints: waypoints.map(p => ({ x: p.x, y: p.y })),
     yieldOnCross: edge.retry === true,
+    skipChannelX: channelX,
   };
 }
 
@@ -1030,6 +1246,7 @@ function buildGridReservation(
   meta: GridLayoutMeta,
   channels: GridChannels,
   decisionExitDir: Map<string, CardinalDir>,
+  skipSlots: Map<string, number> = new Map(),
 ): PortReservationResult {
   const prefs: EdgePreferences[] = [];
   for (let i = 0; i < doc.edges.length; i++) {
@@ -1043,7 +1260,7 @@ function buildGridReservation(
     const overrideExit = decisionExitDir.get(ek);
     const isSkip = meta.skipEdges.has(ek);
     const dirs = isSkip
-      ? predictSkipDirs(edge, fromNode, toNode, meta, channels, overrideExit)
+      ? predictSkipDirs(edge, fromNode, toNode, meta, channels, overrideExit, skipSlots.get(ek) ?? 0)
       : predictLocalDirs(edge, fromNode, toNode, meta, overrideExit);
 
     // Build ranked candidate lists. The first entry is the natural pick;
@@ -1207,7 +1424,8 @@ function predictSkipDirs(
   meta: GridLayoutMeta,
   channels: GridChannels,
   overrideExit?: CardinalDir,
-): { exitDir: CardinalDir; entryDir: CardinalDir } {
+  slot: number = 0,
+): { exitDir: CardinalDir; entryDir: CardinalDir; channelX: number } {
   const fromCol = meta.nodeColumn.get(edge.from) ?? 'main';
   const toCol = meta.nodeColumn.get(edge.to) ?? 'main';
   const fromColInfo = meta.columns.get(fromCol)!;
@@ -1312,7 +1530,18 @@ function predictSkipDirs(
     Math.abs((to.x ?? 0) - channelX) > (to.width ?? 180) / 2 + 24;
   if (usingTopEntry) entryDir = 'N';
 
-  return { exitDir, entryDir };
+  // Apply the slot after entry-direction thresholds so a non-colliding
+  // edge whose slot still matches the historical index keeps the same
+  // reserved ports as before. The returned channelX includes the spread
+  // so tests can confirm agreement with the router.
+  const towardEast = exitDir === 'W'
+    ? false
+    : exitDir === 'E'
+      ? true
+      : channelX >= (from.x ?? 0);
+  channelX = applySkipSpread(channelX, towardEast, slot);
+
+  return { exitDir, entryDir, channelX };
 }
 
 /**
@@ -1412,6 +1641,76 @@ function anyNodeBetweenSourceAndChannel(
  * (from, to) edges (e.g. an explicit yes-branch plus an implicit
  * fall-through to the same target) don't share routing state.
  */
+/**
+ * Test helper: slot, predicted channelX (base + slot) and routed
+ * skipChannelX for every skip edge in a laid-out document.
+ */
+export function inspectSkipChannels(doc: FlowDocument): Array<{
+  edgeKey: string;
+  from: string;
+  to: string;
+  slot: number;
+  predictedChannelX: number;
+  predictedExitDir: CardinalDir;
+  expectedChannelX: number;
+  routedChannelX: number | undefined;
+}> {
+  const meta = getGridMeta(doc);
+  if (!meta) return [];
+  const channels = buildGridChannels(doc, meta);
+  const decisionExitDir = assignDecisionExits(doc);
+  const skipSlots = assignSkipChannelSlots(doc, meta, channels, decisionExitDir);
+  const reservation = buildGridReservation(doc, meta, channels, decisionExitDir, skipSlots);
+  const routes = routeEdges(doc);
+  const out: Array<{
+    edgeKey: string;
+    from: string;
+    to: string;
+    slot: number;
+    predictedChannelX: number;
+    predictedExitDir: CardinalDir;
+    expectedChannelX: number;
+    routedChannelX: number | undefined;
+  }> = [];
+  for (let i = 0; i < doc.edges.length; i++) {
+    const edge = doc.edges[i];
+    const ek = edgeId(i, edge);
+    if (!meta.skipEdges.has(ek)) continue;
+    const fromNode = doc.nodes.get(edge.from);
+    const toNode = doc.nodes.get(edge.to);
+    if (!fromNode || !toNode) continue;
+    const slot = skipSlots.get(ek) ?? 0;
+    const predicted = predictSkipDirs(
+      edge, fromNode, toNode, meta, channels, decisionExitDir.get(ek), slot,
+    );
+    const topo = initialSkipTopology(edge, meta, channels);
+    const reserved = reservation.byEdgeKey.get(ek);
+    let resolvedExit: CardinalDir = predicted.exitDir;
+    if (reserved && !reserved.exitIsSemi) {
+      resolvedExit = reserved.exitDir as CardinalDir;
+    }
+    let expected = applySkipSpread(topo.baseX, topo.exitDir === 'E', slot);
+    if (resolvedExit !== topo.exitDir) {
+      const rede = rederiveSkipChannelX(
+        channels, topo.fromSide, topo.toSide, resolvedExit, slot,
+      );
+      if (rede !== undefined) expected = rede;
+    }
+    const routed = findRoute(routes, doc, edge);
+    out.push({
+      edgeKey: ek,
+      from: fromNode.label,
+      to: toNode.label,
+      slot,
+      predictedChannelX: predicted.channelX,
+      predictedExitDir: predicted.exitDir,
+      expectedChannelX: expected,
+      routedChannelX: routed?.skipChannelX,
+    });
+  }
+  return out;
+}
+
 export function edgeId(index: number, edge: FlowEdge): string {
   return `${index}:${edge.from}->${edge.to}`;
 }

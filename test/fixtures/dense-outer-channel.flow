@@ -6,16 +6,23 @@ title: Dense outer-channel skips
 @direction TB
 
 #start Start
-  A
-  B
-  C
-  D
-  E
-  F
-  #end End
-End -> Start
-F -> Start
-E -> Start
-D -> Start
-C -> Start
-B -> Start
+#process A
+#process B
+#process C
+#process D
+#process E
+#process F
+#end End
+Start -> A
+A -> B
+B -> C
+C -> D
+D -> E
+E -> F
+F -> End
+Start -> C
+A -> D
+B -> E
+C -> F
+D -> End
+Start -> F

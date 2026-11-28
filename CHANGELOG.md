@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix skip-edge trench collisions: overlapping skip edges in the same channel get distinct slot-spread x values instead of wrapping every four edges (`edgeIndex % 4`, issue #33). Non-overlapping edges may still share a slot.
+
 ## 0.1.1
 
 - Fix an infinite loop in the lexer when a label contains `//` (for example a URL such as `http://example.com`, or an inline comment).
