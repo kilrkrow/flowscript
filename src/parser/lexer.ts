@@ -50,6 +50,9 @@ export function tokenize(source: string): Token[] {
   const lines = source.split('\n');
   let inFrontmatter = false;
   let frontmatterSeen = false;
+  // Style blocks may span lines (tryParseStyle consumes NEWLINE),
+  // so brace depth must survive the line break.
+  const state: LexerState = { braceDepth: 0 };
 
   for (let lineNum = 0; lineNum < lines.length; lineNum++) {
     const rawLine = lines[lineNum];
@@ -97,7 +100,7 @@ export function tokenize(source: string): Token[] {
     }
 
     // Tokenize the rest of the line
-    tokenizeLine(trimmed, line, rawLine.indexOf(trimmed) + 1, tokens);
+    tokenizeLine(trimmed, line, rawLine.indexOf(trimmed) + 1, tokens, state);
     tokens.push({ type: 'NEWLINE', value: '\n', line, col: rawLine.length + 1 });
   }
 
@@ -105,10 +108,30 @@ export function tokenize(source: string): Token[] {
   return tokens;
 }
 
+interface LexerState {
+  braceDepth: number;
+}
+
+/**
+ * A comma is a COMMA token only when it is grammatical:
+ *   (a) inside a { ... } style block (braceDepth > 0), or
+ *   (b) the next non-space characters on this line are -> or ~>
+ *       (a list separator before the next target).
+ * Anywhere else it is ordinary label text. Lookahead does not
+ * cross a newline, so a trailing comma at end of line is text.
+ */
+function isGrammaticalComma(line: string, pos: number, braceDepth: number): boolean {
+  if (braceDepth > 0) return true;
+  let i = pos + 1;
+  while (i < line.length && (line[i] === ' ' || line[i] === '\t')) i++;
+  return (line[i] === '-' && line[i + 1] === '>')
+      || (line[i] === '~' && line[i + 1] === '>');
+}
+
 /**
  * Tokenize a single non-empty, trimmed line.
  */
-function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: Token[]): void {
+function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: Token[], state: LexerState): void {
   let pos = 0;
 
   function col(): number {
@@ -170,7 +193,7 @@ function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: To
         // Not a recognized keyword — treat as text
         pos = wordStart - 1; // back up to #
         // Fall through to text parsing below
-        const text = readTextSegment(line, pos, lineNum);
+        const text = readTextSegment(line, pos, lineNum, state.braceDepth);
         tokens.push({ type: 'TEXT', value: text.value, line: lineNum, col: c });
         pos = text.endPos;
       }
@@ -198,16 +221,20 @@ function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: To
       continue;
     }
 
-    // Comma
+    // Comma: grammatical separator or start of ordinary label text
     if (peek() === ',') {
-      tokens.push({ type: 'COMMA', value: ',', line: lineNum, col: c });
-      pos++;
-      continue;
+      if (isGrammaticalComma(line, pos, state.braceDepth)) {
+        tokens.push({ type: 'COMMA', value: ',', line: lineNum, col: c });
+        pos++;
+        continue;
+      }
+      // Fall through to text so the comma stays in the label.
     }
 
     // Style block open
     if (peek() === '{') {
       tokens.push({ type: 'LBRACE', value: '{', line: lineNum, col: c });
+      state.braceDepth++;
       pos++;
       continue;
     }
@@ -215,6 +242,7 @@ function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: To
     // Style block close
     if (peek() === '}') {
       tokens.push({ type: 'RBRACE', value: '}', line: lineNum, col: c });
+      if (state.braceDepth > 0) state.braceDepth--;
       pos++;
       continue;
     }
@@ -257,7 +285,7 @@ function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: To
     }
 
     // Text segment: everything up to a special character
-    const text = readTextSegment(line, pos, lineNum);
+    const text = readTextSegment(line, pos, lineNum, state.braceDepth);
     if (text.value) {
       tokens.push({ type: 'TEXT', value: text.value, line: lineNum, col: c });
     }
@@ -272,22 +300,32 @@ function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: To
 
 /**
  * Read a text segment until we hit a special character or end of line.
- * Special characters that terminate text: -> ~> : , { } " @ #
+ * Special characters that terminate text: -> ~> : { } " @ #
+ * and a grammatical comma (inside a style block, or followed by
+ * -> or ~>). A non-grammatical comma is part of the label.
  *
  * Comment rule: // starts a comment only at line start or after
  * whitespace. // inside a token (http://example.com, a//b) stays
  * in the label. A URL scheme (://) does not terminate the token
  * at the colon, so the URL stays a single TEXT token.
  */
-function readTextSegment(line: string, startPos: number, _lineNum: number): { value: string; endPos: number } {
+function readTextSegment(line: string, startPos: number, _lineNum: number, braceDepth: number): { value: string; endPos: number } {
   let pos = startPos;
   let text = '';
 
   while (pos < line.length) {
     const loopStart = pos;
 
-    // Stop at special characters
-    if (line[pos] === ',' || line[pos] === '{' || line[pos] === '}' || line[pos] === '"') break;
+    // Stop at a grammatical comma; keep a label comma in the text.
+    if (line[pos] === ',') {
+      if (isGrammaticalComma(line, pos, braceDepth)) break;
+      text += ',';
+      pos++;
+      continue;
+    }
+
+    // Stop at other special characters
+    if (line[pos] === '{' || line[pos] === '}' || line[pos] === '"') break;
 
     // Colon terminates text unless it starts a URL scheme (://)
     if (line[pos] === ':') {
