@@ -172,10 +172,13 @@ describe('lexer comma: hostile inputs do not hang', () => {
 describe('lexer comma: live render', () => {
   it('render() of the issue repro is one box with the full label', () => {
     const svg = render('#note Omnisearch (installed, off)');
-    expect(svg).toContain('Omnisearch (installed, off)');
-    expect(svg).not.toContain('>Omnisearch (installed<');
-    expect(svg).not.toContain('>off)<');
     const nodeGroups = svg.match(/class="fs-node"/g) ?? [];
     expect(nodeGroups).toHaveLength(1);
+    // Long labels may wrap across tspans inside the one box.
+    const labelMatch = svg.match(/class="fs-label">([\s\S]*?)<\/text>/);
+    expect(labelMatch).toBeTruthy();
+    const labelText = labelMatch![1].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    expect(labelText).toBe('Omnisearch (installed, off)');
+    expect(svg).not.toContain('data-shape="process"');
   }, { timeout: TIMEOUT });
 });

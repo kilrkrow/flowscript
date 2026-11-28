@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
+
 ## 0.1.1
 
 - Fix an infinite loop in the lexer when a label contains `//` (for example a URL such as `http://example.com`, or an inline comment).
