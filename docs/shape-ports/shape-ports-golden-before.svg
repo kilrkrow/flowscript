@@ -1,0 +1,742 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 6700 612" width="6700" height="612" class="fs-diagram">
+  <defs>
+    <marker id="fs-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#5a5a62" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-yes" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#2e7d32" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-no" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#c62828" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-retry" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#7e57c2" class="fs-arrow-head"/>
+    </marker>
+    <filter id="fs-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000018"/>
+    </filter>
+  </defs>
+  <g/>
+  <g/>
+  <g/>
+  <g class="fs-edges">
+    <g class="fs-edge" data-from="n3" data-to="n2">
+      <path d="M310,234 L332,234 Q340,234 340,226 L340,70 Q340,62 348,62 L480,62" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n2" data-to="n3">
+      <path d="M300,62 L302.5,62 Q305,62 305,64.5 L305,231.5 Q305,234 307.5,234 L310,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n3" data-to="n4">
+      <path d="M220,256 L220,312 Q220,320 212,320 L178,320 Q170,320 170,328 L170,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n2" data-to="n4">
+      <path d="M300,62 L178,62 Q170,62 170,70 L170,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n5" data-to="n2">
+      <path d="M410,234 L278,234 Q270,234 270,226 L270,70 Q270,62 278,62 L300,62" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n2" data-to="n5">
+      <path d="M480,62 L492,62 Q500,62 500,70 L500,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n5" data-to="n6">
+      <path d="M500,256 L500,312 Q500,320 492,320 L458,320 Q450,320 450,328 L450,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n2" data-to="n6">
+      <path d="M390,84 L390,226 Q390,234 398,234 L442,234 Q450,234 450,242 L450,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n7" data-to="n8">
+      <path d="M940,84 L940,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n9" data-to="n8">
+      <path d="M820,406 L842,406 Q850,406 850,398 L850,242 Q850,234 858,234 L1030,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n8" data-to="n9">
+      <path d="M850,234 L842.5,234 Q835,234 835,241.5 L835,398.5 Q835,406 827.5,406 L820,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n9" data-to="n10">
+      <path d="M730,428 L730,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n8" data-to="n10">
+      <path d="M850,234 L738,234 Q730,234 730,242 L730,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n11" data-to="n8">
+      <path d="M920,406 L828,406 Q820,406 820,398 L820,242 Q820,234 828,234 L850,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n8" data-to="n11">
+      <path d="M940,256 L940,312 Q940,320 948,320 L1002,320 Q1010,320 1010,328 L1010,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n11" data-to="n12">
+      <path d="M1010,428 L1010,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n8" data-to="n12">
+      <path d="M940,256 L940,384 Q940,392 948,392 L1002,392 Q1010,392 1010,400 L1010,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n13" data-to="n14">
+      <path d="M1660,84 L1660,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n15" data-to="n14">
+      <path d="M1380,406 L1402,406 Q1410,406 1410,398 L1410,242 Q1410,234 1418,234 L1750,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n14" data-to="n15">
+      <path d="M1570,234 L1483,234 Q1475,234 1475,242 L1475,398 Q1475,406 1467,406 L1380,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n15" data-to="n16">
+      <path d="M1290,428 L1290,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n14" data-to="n16">
+      <path d="M1570,234 L1483,234 Q1475,234 1475,242 L1475,542 Q1475,550 1467,550 L1380,550" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n17" data-to="n14">
+      <path d="M1740,406 L1548,406 Q1540,406 1540,398 L1540,242 Q1540,234 1548,234 L1570,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n14" data-to="n17">
+      <path d="M1750,234 L1747.5,234 Q1745,234 1745,236.5 L1745,403.5 Q1745,406 1742.5,406 L1740,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n17" data-to="n18">
+      <path d="M1830,428 L1830,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n14" data-to="n18">
+      <path d="M1750,234 L1822,234 Q1830,234 1830,242 L1830,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n19" data-to="n20">
+      <path d="M2420,84 L2420,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n21" data-to="n20">
+      <path d="M2460,406 L2482,406 Q2490,406 2490,398 L2490,242 Q2490,234 2498,234 L2510,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n20" data-to="n21">
+      <path d="M2420,256 L2420,312 Q2420,320 2412,320 L2378,320 Q2370,320 2370,328 L2370,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n21" data-to="n22">
+      <path d="M2370,428 L2370,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n20" data-to="n22">
+      <path d="M2420,256 L2420,384 Q2420,392 2412,392 L2378,392 Q2370,392 2370,400 L2370,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n23" data-to="n20">
+      <path d="M2560,406 L2374,406 A4,4 0 0 1 2366,406 L2308,406 Q2300,406 2300,398 L2300,242 Q2300,234 2308,234 L2330,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n20" data-to="n23">
+      <path d="M2510,234 L2527,234 Q2535,234 2535,242 L2535,398 Q2535,406 2543,406 L2560,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n23" data-to="n24">
+      <path d="M2650,428 L2650,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n20" data-to="n24">
+      <path d="M2510,234 L2642,234 Q2650,234 2650,242 L2650,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n20" data-to="n25">
+      <path d="M2330,234 L1993,234 Q1985,234 1985,242 L1985,398 Q1985,406 1977,406 L1834,406 A4,4 0 0 1 1826,406 L1640,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n26" data-to="n27">
+      <path d="M2980,84 L2980,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n28" data-to="n27">
+      <path d="M3020,406 L3042,406 Q3050,406 3050,398 L3050,242 Q3050,234 3058,234 L3070,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n27" data-to="n28">
+      <path d="M2980,256 L2980,312 Q2980,320 2972,320 L2938,320 Q2930,320 2930,328 L2930,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n28" data-to="n29">
+      <path d="M2930,428 L2930,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n27" data-to="n29">
+      <path d="M2980,256 L2980,384 Q2980,392 2972,392 L2938,392 Q2930,392 2930,400 L2930,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n30" data-to="n27">
+      <path d="M3120,406 L2934,406 A4,4 0 0 1 2926,406 L2868,406 Q2860,406 2860,398 L2860,242 Q2860,234 2868,234 L2890,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n27" data-to="n30">
+      <path d="M3070,234 L3087,234 Q3095,234 3095,242 L3095,398 Q3095,406 3103,406 L3120,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n30" data-to="n31">
+      <path d="M3210,428 L3210,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n27" data-to="n31">
+      <path d="M3070,234 L3202,234 Q3210,234 3210,242 L3210,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n27" data-to="n32">
+      <path d="M2890,234 L2543,234 Q2535,234 2535,242 L2535,398 Q2535,406 2527,406 L2374,406 A4,4 0 0 1 2366,406 L2180,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n33" data-to="n34">
+      <path d="M3700,84 L3700,209" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n35" data-to="n34">
+      <path d="M3580,406 L3602,406 Q3610,406 3610,398 L3610,242 Q3610,234 3618,234 L3780,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n34" data-to="n35">
+      <path d="M3620,234 L3608,234 Q3600,234 3600,242 L3600,398 Q3600,406 3592,406 L3580,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n35" data-to="n36">
+      <path d="M3490,428 L3490,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n34" data-to="n36">
+      <path d="M3620,234 L3498,234 Q3490,234 3490,242 L3490,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n37" data-to="n34">
+      <path d="M3680,406 L3598,406 Q3590,406 3590,398 L3590,242 Q3590,234 3598,234 L3620,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n34" data-to="n37">
+      <path d="M3700,259 L3700,313.5 Q3700,321.5 3708,321.5 L3762,321.5 Q3770,321.5 3770,329.5 L3770,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n37" data-to="n38">
+      <path d="M3770,428 L3770,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n34" data-to="n38">
+      <path d="M3700,259 L3700,385.5 Q3700,393.5 3708,393.5 L3762,393.5 Q3770,393.5 3770,401.5 L3770,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n39" data-to="n40">
+      <path d="M4260,84 L4260,204" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n41" data-to="n40">
+      <path d="M4140,406 L4162,406 Q4170,406 4170,398 L4170,242 Q4170,234 4178,234 L4290,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n40" data-to="n41">
+      <path d="M4230,234 L4193,234 Q4185,234 4185,242 L4185,398 Q4185,406 4177,406 L4140,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n41" data-to="n42">
+      <path d="M4050,428 L4050,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n40" data-to="n42">
+      <path d="M4230,234 L4058,234 Q4050,234 4050,242 L4050,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n43" data-to="n40">
+      <path d="M4240,406 L4208,406 Q4200,406 4200,398 L4200,242 Q4200,234 4208,234 L4230,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n40" data-to="n43">
+      <path d="M4290,234 L4322,234 Q4330,234 4330,242 L4330,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n43" data-to="n44">
+      <path d="M4330,428 L4330,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n40" data-to="n44">
+      <path d="M4260,264 L4260,388 Q4260,396 4268,396 L4322,396 Q4330,396 4330,404 L4330,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n45" data-to="n46">
+      <path d="M4820,84 L4820,204" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n47" data-to="n46">
+      <path d="M4700,406 L4722,406 Q4730,406 4730,398 L4730,242 Q4730,234 4738,234 L4910,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n46" data-to="n47">
+      <path d="M4730,234 L4722.5,234 Q4715,234 4715,241.5 L4715,398.5 Q4715,406 4707.5,406 L4700,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n47" data-to="n48">
+      <path d="M4610,428 L4610,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n46" data-to="n48">
+      <path d="M4730,234 L4618,234 Q4610,234 4610,242 L4610,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n49" data-to="n46">
+      <path d="M4800,406 L4708,406 Q4700,406 4700,398 L4700,242 Q4700,234 4708,234 L4730,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n46" data-to="n49">
+      <path d="M4820,264 L4820,316 Q4820,324 4828,324 L4882,324 Q4890,324 4890,332 L4890,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n49" data-to="n50">
+      <path d="M4890,428 L4890,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n46" data-to="n50">
+      <path d="M4820,264 L4820,388 Q4820,396 4828,396 L4882,396 Q4890,396 4890,404 L4890,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n51" data-to="n52">
+      <path d="M5380,84 L5380,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n53" data-to="n52">
+      <path d="M5260,406 L5282,406 Q5290,406 5290,398 L5290,242 Q5290,234 5298,234 L5470,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n52" data-to="n53">
+      <path d="M5290,234 L5282.5,234 Q5275,234 5275,241.5 L5275,398.5 Q5275,406 5267.5,406 L5260,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n53" data-to="n54">
+      <path d="M5170,428 L5170,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n52" data-to="n54">
+      <path d="M5290,234 L5178,234 Q5170,234 5170,242 L5170,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n55" data-to="n52">
+      <path d="M5360,406 L5268,406 Q5260,406 5260,398 L5260,242 Q5260,234 5268,234 L5290,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n52" data-to="n55">
+      <path d="M5380,256 L5380,312 Q5380,320 5388,320 L5442,320 Q5450,320 5450,328 L5450,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n55" data-to="n56">
+      <path d="M5450,428 L5450,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n52" data-to="n56">
+      <path d="M5380,256 L5380,384 Q5380,392 5388,392 L5442,392 Q5450,392 5450,400 L5450,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n57" data-to="n58">
+      <path d="M5940,84 L5940,184" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n59" data-to="n58">
+      <path d="M5820,406 L5842,406 Q5850,406 5850,398 L5850,242 Q5850,234 5858,234 L6012,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n58" data-to="n59">
+      <path d="M5868,234 L5852,234 Q5844,234 5844,242 L5844,398 Q5844,406 5836,406 L5820,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n59" data-to="n60">
+      <path d="M5730,428 L5730,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n58" data-to="n60">
+      <path d="M5940,284 L5940,398 Q5940,406 5932,406 L5738,406 Q5730,406 5730,414 L5730,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n61" data-to="n58">
+      <path d="M5920,406 L5846,406 Q5838,406 5838,398 L5838,242 Q5838,234 5846,234 L5868,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n58" data-to="n61">
+      <path d="M6012,234 L6011,234 Q6010,234 6010,235 L6010,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n61" data-to="n62">
+      <path d="M6010,428 L6010,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n58" data-to="n62">
+      <path d="M5940,184 L5940,162 Q5940,154 5948,154 L6002,154 Q6010,154 6010,162 L6010,230 A4,4 0 0 1 6010,238 L6010,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n63" data-to="n64">
+      <path d="M6500,84 L6500,212" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n65" data-to="n64">
+      <path d="M6380,406 L6402,406 Q6410,406 6410,398 L6410,242 Q6410,234 6418,234 L6590,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n64" data-to="n65">
+      <path d="M6410,234 L6402.5,234 Q6395,234 6395,241.5 L6395,398.5 Q6395,406 6387.5,406 L6380,406" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n65" data-to="n66">
+      <path d="M6290,428 L6290,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n64" data-to="n66">
+      <path d="M6410,234 L6298,234 Q6290,234 6290,242 L6290,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n67" data-to="n64">
+      <path d="M6480,406 L6388,406 Q6380,406 6380,398 L6380,242 Q6380,234 6388,234 L6410,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n64" data-to="n67">
+      <path d="M6500,256 L6500,312 Q6500,320 6508,320 L6562,320 Q6570,320 6570,328 L6570,384" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n67" data-to="n68">
+      <path d="M6570,428 L6570,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n64" data-to="n68">
+      <path d="M6500,256 L6500,384 Q6500,392 6508,392 L6562,392 Q6570,392 6570,400 L6570,528" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+  </g>
+  <g class="fs-nodes">
+    <g class="fs-node" data-node-id="n1" data-shape="start" data-line="15">
+      <g filter="url(#fs-shadow)">
+        <rect x="40" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="130" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Start cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n2" data-shape="start" data-line="16">
+      <g filter="url(#fs-shadow)">
+        <rect x="300" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="390" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Start</text>
+    </g>
+    <g class="fs-node" data-node-id="n3" data-shape="process" data-line="17">
+      <g filter="url(#fs-shadow)">
+        <rect x="130" y="212" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="220" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Start N</text>
+    </g>
+    <g class="fs-node" data-node-id="n4" data-shape="process" data-line="18">
+      <g filter="url(#fs-shadow)">
+        <rect x="80" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="170" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Start S</text>
+    </g>
+    <g class="fs-node" data-node-id="n5" data-shape="process" data-line="20">
+      <g filter="url(#fs-shadow)">
+        <rect x="410" y="212" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="500" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Start W</text>
+    </g>
+    <g class="fs-node" data-node-id="n6" data-shape="process" data-line="21">
+      <g filter="url(#fs-shadow)">
+        <rect x="360" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="450" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Start E</text>
+    </g>
+    <g class="fs-node" data-node-id="n7" data-shape="start" data-line="24">
+      <g filter="url(#fs-shadow)">
+        <rect x="850" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="940" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Process cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n8" data-shape="process" data-line="25">
+      <g filter="url(#fs-shadow)">
+        <rect x="850" y="212" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="940" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Process</text>
+    </g>
+    <g class="fs-node" data-node-id="n9" data-shape="process" data-line="26">
+      <g filter="url(#fs-shadow)">
+        <rect x="640" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="730" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Process N</text>
+    </g>
+    <g class="fs-node" data-node-id="n10" data-shape="process" data-line="27">
+      <g filter="url(#fs-shadow)">
+        <rect x="640" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="730" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Process S</text>
+    </g>
+    <g class="fs-node" data-node-id="n11" data-shape="process" data-line="29">
+      <g filter="url(#fs-shadow)">
+        <rect x="920" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1010" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Process W</text>
+    </g>
+    <g class="fs-node" data-node-id="n12" data-shape="process" data-line="30">
+      <g filter="url(#fs-shadow)">
+        <rect x="920" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1010" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Process E</text>
+    </g>
+    <g class="fs-node" data-node-id="n13" data-shape="start" data-line="33">
+      <g filter="url(#fs-shadow)">
+        <rect x="1570" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="1660" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Subprocess cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n14" data-shape="subprocess" data-line="34">
+      <g filter="url(#fs-shadow)">
+        <g>
+          <rect x="1570" y="212" width="180" height="44" rx="6" fill="#f5f5f5" stroke="#9e9e9e" stroke-width="1.2"/>
+          <line x1="1578" y1="212" x2="1578" y2="256" stroke="#9e9e9e" stroke-width="0.8"/>
+          <line x1="1742" y1="212" x2="1742" y2="256" stroke="#9e9e9e" stroke-width="0.8"/>
+        </g>
+      </g>
+      <text x="1660" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Subprocess</text>
+    </g>
+    <g class="fs-node" data-node-id="n15" data-shape="process" data-line="35">
+      <g filter="url(#fs-shadow)">
+        <rect x="1200" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1290" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Subprocess N</text>
+    </g>
+    <g class="fs-node" data-node-id="n16" data-shape="process" data-line="36">
+      <g filter="url(#fs-shadow)">
+        <rect x="1200" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1290" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Subprocess S</text>
+    </g>
+    <g class="fs-node" data-node-id="n17" data-shape="process" data-line="38">
+      <g filter="url(#fs-shadow)">
+        <rect x="1740" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1830" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Subprocess W</text>
+    </g>
+    <g class="fs-node" data-node-id="n18" data-shape="process" data-line="39">
+      <g filter="url(#fs-shadow)">
+        <rect x="1740" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1830" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Subprocess E</text>
+    </g>
+    <g class="fs-node" data-node-id="n19" data-shape="start" data-line="42">
+      <g filter="url(#fs-shadow)">
+        <rect x="2330" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="2420" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">IO cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n20" data-shape="io" data-line="43">
+      <g filter="url(#fs-shadow)">
+        <polygon points="2345,212 2525,212 2495,256 2315,256" fill="#e3f2fd" stroke="#42a5f5" stroke-width="1.2"/>
+      </g>
+      <text x="2420" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#1565c0" class="fs-label">IO</text>
+    </g>
+    <g class="fs-node" data-node-id="n21" data-shape="process" data-line="44">
+      <g filter="url(#fs-shadow)">
+        <rect x="2280" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2370" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">IO N</text>
+    </g>
+    <g class="fs-node" data-node-id="n22" data-shape="process" data-line="45">
+      <g filter="url(#fs-shadow)">
+        <rect x="2280" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2370" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">IO S</text>
+    </g>
+    <g class="fs-node" data-node-id="n23" data-shape="process" data-line="47">
+      <g filter="url(#fs-shadow)">
+        <rect x="2560" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2650" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">IO W</text>
+    </g>
+    <g class="fs-node" data-node-id="n24" data-shape="process" data-line="48">
+      <g filter="url(#fs-shadow)">
+        <rect x="2560" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2650" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">IO E</text>
+    </g>
+    <g class="fs-node" data-node-id="n25" data-shape="process" data-line="50">
+      <g filter="url(#fs-shadow)">
+        <rect x="1460" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="1550" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">IO E2</text>
+    </g>
+    <g class="fs-node" data-node-id="n26" data-shape="start" data-line="53">
+      <g filter="url(#fs-shadow)">
+        <rect x="2890" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="2980" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Manual cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n27" data-shape="manual" data-line="54">
+      <g filter="url(#fs-shadow)">
+        <polygon points="2890,212 3070,212 3058,256 2902,256" fill="#fce4ec" stroke="#ef5350" stroke-width="1.2"/>
+      </g>
+      <text x="2980" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#c62828" class="fs-label">Manual</text>
+    </g>
+    <g class="fs-node" data-node-id="n28" data-shape="process" data-line="55">
+      <g filter="url(#fs-shadow)">
+        <rect x="2840" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2930" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Manual N</text>
+    </g>
+    <g class="fs-node" data-node-id="n29" data-shape="process" data-line="56">
+      <g filter="url(#fs-shadow)">
+        <rect x="2840" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2930" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Manual S</text>
+    </g>
+    <g class="fs-node" data-node-id="n30" data-shape="process" data-line="58">
+      <g filter="url(#fs-shadow)">
+        <rect x="3120" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="3210" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Manual W</text>
+    </g>
+    <g class="fs-node" data-node-id="n31" data-shape="process" data-line="59">
+      <g filter="url(#fs-shadow)">
+        <rect x="3120" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="3210" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Manual E</text>
+    </g>
+    <g class="fs-node" data-node-id="n32" data-shape="process" data-line="61">
+      <g filter="url(#fs-shadow)">
+        <rect x="2000" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="2090" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Manual E2</text>
+    </g>
+    <g class="fs-node" data-node-id="n33" data-shape="start" data-line="64">
+      <g filter="url(#fs-shadow)">
+        <rect x="3610" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="3700" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Data cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n34" data-shape="data" data-line="65">
+      <g filter="url(#fs-shadow)">
+        <rect x="3620" y="209" width="160" height="50" rx="4" fill="#e8eaf6" stroke="#5c6bc0" stroke-width="1.2"/>
+      </g>
+      <text x="3700" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#283593" class="fs-label">Data</text>
+    </g>
+    <g class="fs-node" data-node-id="n35" data-shape="process" data-line="66">
+      <g filter="url(#fs-shadow)">
+        <rect x="3400" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="3490" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Data N</text>
+    </g>
+    <g class="fs-node" data-node-id="n36" data-shape="process" data-line="67">
+      <g filter="url(#fs-shadow)">
+        <rect x="3400" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="3490" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Data S</text>
+    </g>
+    <g class="fs-node" data-node-id="n37" data-shape="process" data-line="69">
+      <g filter="url(#fs-shadow)">
+        <rect x="3680" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="3770" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Data W</text>
+    </g>
+    <g class="fs-node" data-node-id="n38" data-shape="process" data-line="70">
+      <g filter="url(#fs-shadow)">
+        <rect x="3680" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="3770" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Data E</text>
+    </g>
+    <g class="fs-node" data-node-id="n39" data-shape="start" data-line="73">
+      <g filter="url(#fs-shadow)">
+        <rect x="4170" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="4260" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Circle cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n40" data-shape="circle" data-line="74">
+      <g filter="url(#fs-shadow)">
+        <circle cx="4260" cy="234" r="30" fill="#f3e5f5" stroke="#ab47bc" stroke-width="1.2"/>
+      </g>
+      <text x="4260" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#6a1b9a" class="fs-label">Circle</text>
+    </g>
+    <g class="fs-node" data-node-id="n41" data-shape="process" data-line="75">
+      <g filter="url(#fs-shadow)">
+        <rect x="3960" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4050" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Circle N</text>
+    </g>
+    <g class="fs-node" data-node-id="n42" data-shape="process" data-line="76">
+      <g filter="url(#fs-shadow)">
+        <rect x="3960" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4050" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Circle S</text>
+    </g>
+    <g class="fs-node" data-node-id="n43" data-shape="process" data-line="78">
+      <g filter="url(#fs-shadow)">
+        <rect x="4240" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4330" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Circle W</text>
+    </g>
+    <g class="fs-node" data-node-id="n44" data-shape="process" data-line="79">
+      <g filter="url(#fs-shadow)">
+        <rect x="4240" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4330" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Circle E</text>
+    </g>
+    <g class="fs-node" data-node-id="n45" data-shape="start" data-line="82">
+      <g filter="url(#fs-shadow)">
+        <rect x="4730" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="4820" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Note cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n46" data-shape="note" data-line="83">
+      <g filter="url(#fs-shadow)">
+        <g>
+          <path d="M4730,204 L4898,204 L4910,216 L4910,264 L4730,264 Z" fill="#fffde7" stroke="#fdd835" stroke-width="1.2"/>
+          <path d="M4898,204 L4898,216 L4910,216" fill="none" stroke="#fdd835" stroke-width="0.8"/>
+        </g>
+      </g>
+      <text x="4820" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#f57f17" class="fs-label">Note</text>
+    </g>
+    <g class="fs-node" data-node-id="n47" data-shape="process" data-line="84">
+      <g filter="url(#fs-shadow)">
+        <rect x="4520" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4610" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Note N</text>
+    </g>
+    <g class="fs-node" data-node-id="n48" data-shape="process" data-line="85">
+      <g filter="url(#fs-shadow)">
+        <rect x="4520" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4610" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Note S</text>
+    </g>
+    <g class="fs-node" data-node-id="n49" data-shape="process" data-line="87">
+      <g filter="url(#fs-shadow)">
+        <rect x="4800" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4890" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Note W</text>
+    </g>
+    <g class="fs-node" data-node-id="n50" data-shape="process" data-line="88">
+      <g filter="url(#fs-shadow)">
+        <rect x="4800" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="4890" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Note E</text>
+    </g>
+    <g class="fs-node" data-node-id="n51" data-shape="start" data-line="91">
+      <g filter="url(#fs-shadow)">
+        <rect x="5290" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="5380" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Delay cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n52" data-shape="delay" data-line="92">
+      <g filter="url(#fs-shadow)">
+        <path d="M5290,212 L5448,212 A22,22 0 0 1 5448,256 L5290,256 Z" fill="#f3e5f5" stroke="#9c27b0" stroke-width="1.2"/>
+      </g>
+      <text x="5380" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#6a1b9a" class="fs-label">Delay</text>
+    </g>
+    <g class="fs-node" data-node-id="n53" data-shape="process" data-line="93">
+      <g filter="url(#fs-shadow)">
+        <rect x="5080" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="5170" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Delay N</text>
+    </g>
+    <g class="fs-node" data-node-id="n54" data-shape="process" data-line="94">
+      <g filter="url(#fs-shadow)">
+        <rect x="5080" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="5170" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Delay S</text>
+    </g>
+    <g class="fs-node" data-node-id="n55" data-shape="process" data-line="96">
+      <g filter="url(#fs-shadow)">
+        <rect x="5360" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="5450" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Delay W</text>
+    </g>
+    <g class="fs-node" data-node-id="n56" data-shape="process" data-line="97">
+      <g filter="url(#fs-shadow)">
+        <rect x="5360" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="5450" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Delay E</text>
+    </g>
+    <g class="fs-node" data-node-id="n57" data-shape="start" data-line="100">
+      <g filter="url(#fs-shadow)">
+        <rect x="5850" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="5940" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Decision cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n58" data-shape="decision" data-line="101">
+      <g filter="url(#fs-shadow)">
+        <polygon points="5940,184 6020,234 5940,284 5860,234" fill="#fff8e1" stroke="#f9a825" stroke-width="1.2"/>
+      </g>
+      <text x="5940" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e65100" class="fs-label">Decision?</text>
+    </g>
+    <g class="fs-node" data-node-id="n59" data-shape="process" data-line="102">
+      <g filter="url(#fs-shadow)">
+        <rect x="5640" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="5730" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Decision N</text>
+    </g>
+    <g class="fs-node" data-node-id="n60" data-shape="process" data-line="103">
+      <g filter="url(#fs-shadow)">
+        <rect x="5640" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="5730" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Decision S</text>
+    </g>
+    <g class="fs-node" data-node-id="n61" data-shape="process" data-line="105">
+      <g filter="url(#fs-shadow)">
+        <rect x="5920" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="6010" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Decision W</text>
+    </g>
+    <g class="fs-node" data-node-id="n62" data-shape="process" data-line="106">
+      <g filter="url(#fs-shadow)">
+        <rect x="5920" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="6010" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Decision E</text>
+    </g>
+    <g class="fs-node" data-node-id="n63" data-shape="start" data-line="109">
+      <g filter="url(#fs-shadow)">
+        <rect x="6410" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="6500" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">End cluster</text>
+    </g>
+    <g class="fs-node" data-node-id="n64" data-shape="end" data-line="110">
+      <g filter="url(#fs-shadow)">
+        <rect x="6410" y="212" width="180" height="44" rx="22" fill="#eceff1" stroke="#78909c" stroke-width="1.2"/>
+      </g>
+      <text x="6500" y="234" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#37474f" class="fs-label">End</text>
+    </g>
+    <g class="fs-node" data-node-id="n65" data-shape="process" data-line="111">
+      <g filter="url(#fs-shadow)">
+        <rect x="6200" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="6290" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">End N</text>
+    </g>
+    <g class="fs-node" data-node-id="n66" data-shape="process" data-line="112">
+      <g filter="url(#fs-shadow)">
+        <rect x="6200" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="6290" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">End S</text>
+    </g>
+    <g class="fs-node" data-node-id="n67" data-shape="process" data-line="114">
+      <g filter="url(#fs-shadow)">
+        <rect x="6480" y="384" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="6570" y="406" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">End W</text>
+    </g>
+    <g class="fs-node" data-node-id="n68" data-shape="process" data-line="115">
+      <g filter="url(#fs-shadow)">
+        <rect x="6480" y="528" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="6570" y="550" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">End E</text>
+    </g>
+  </g>
+  <g/>
+</svg>

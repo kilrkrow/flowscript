@@ -60,11 +60,25 @@ describe('shape ports — rectangular fallback', () => {
   });
 
   it('falls back to rect math for shapes without a custom port impl', () => {
-    // io is intentionally a fallback — confirm it matches a process rect.
-    const io: FlowNode = { ...rect(), shape: 'io' };
+    // data, note and subprocess still use the rectangular fallback.
+    // (#io and #manual have dedicated ports; see the describes below.)
+    const dataNode: FlowNode = { ...rect(), shape: 'data' };
     const proc = rect();
-    expect(getPortForNodeShape(io, 'N')).toEqual(getPortForNodeShape(proc, 'N'));
-    expect(getPortForNodeShape(io, 'E', 7)).toEqual(getPortForNodeShape(proc, 'E', 7));
+    expect(getPortForNodeShape(dataNode, 'N')).toEqual(getPortForNodeShape(proc, 'N'));
+    expect(getPortForNodeShape(dataNode, 'E', 7)).toEqual(getPortForNodeShape(proc, 'E', 7));
+  });
+
+  it('process, start and end ports are bit-identical (rectangular)', () => {
+    const proc = rect();
+    const start: FlowNode = { ...proc, shape: 'start' };
+    const end: FlowNode = { ...proc, shape: 'end' };
+    for (const dir of ['N', 'S', 'E', 'W'] as const) {
+      expect(getPortForNodeShape(start, dir)).toEqual(getPortForNodeShape(proc, dir));
+      expect(getPortForNodeShape(end, dir)).toEqual(getPortForNodeShape(proc, dir));
+    }
+    expect(getPortForNodeShape(proc, 'N', 20)).toEqual({ x: 120, y: 28 });
+    expect(getPortForNodeShape(start, 'N', 20)).toEqual({ x: 120, y: 28 });
+    expect(getPortForNodeShape(end, 'E', 5)).toEqual({ x: 190, y: 55 });
   });
 });
 
@@ -118,5 +132,75 @@ describe('shape ports — decision (diamond)', () => {
     const d = decision();
     expect(getPortForNodeShape(d, 'N', 25)).toEqual(getPortForNodeShape(d, 'N'));
     expect(getPortForNodeShape(d, 'E', 25)).toEqual(getPortForNodeShape(d, 'E'));
+  });
+});
+
+function ioNode(width = 180, height = 44): FlowNode {
+  return {
+    id: 'io1', label: 'IO', shape: 'io',
+    x: 100, y: 50, width, height,
+  };
+}
+
+function manualNode(width = 180, height = 44): FlowNode {
+  return {
+    id: 'man1', label: 'Manual', shape: 'manual',
+    x: 100, y: 50, width, height,
+  };
+}
+
+describe('shape ports — io (parallelogram)', () => {
+  it('N/S at offset 0 stay on the top/bottom edges at the centerline', () => {
+    const n = ioNode();
+    // Top/bottom edges are shifted by IO_SKEW but still contain x=cx.
+    expect(getPortForNodeShape(n, 'N')).toEqual({ x: 100, y: 28 });
+    expect(getPortForNodeShape(n, 'S')).toEqual({ x: 100, y: 72 });
+  });
+
+  it('E/W at offset 0 coincide with the mid-height bounding-box sides', () => {
+    const n = ioNode();
+    // The slants cross x = cx ± w/2 at mid-height.
+    expect(getPortForNodeShape(n, 'E')).toEqual({ x: 190, y: 50 });
+    expect(getPortForNodeShape(n, 'W')).toEqual({ x: 10, y: 50 });
+  });
+
+  it('E/W with offset follow the slant, not the vertical bounding box', () => {
+    const n = ioNode();
+    const port = getPortForNodeShape(n, 'E', 11);
+    // Right edge runs from (205, 28) to (175, 72); at y=61, x=182.5.
+    expect(port.y).toBeCloseTo(61, 8);
+    expect(port.x).toBeCloseTo(182.5, 8);
+    // Distinct from the rectangular port at x=190.
+    expect(Math.abs(port.x - 190)).toBeGreaterThan(5);
+  });
+});
+
+describe('shape ports — manual (trapezoid)', () => {
+  it('N is the full-width top edge, same as a rectangle', () => {
+    const n = manualNode();
+    expect(getPortForNodeShape(n, 'N')).toEqual({ x: 100, y: 28 });
+    expect(getPortForNodeShape(n, 'N', 20)).toEqual({ x: 120, y: 28 });
+  });
+
+  it('S at offset 0 sits on the narrower base centerline', () => {
+    const n = manualNode();
+    expect(getPortForNodeShape(n, 'S')).toEqual({ x: 100, y: 72 });
+  });
+
+  it('E/W land on the slanted sides, inset from the bounding box', () => {
+    const n = manualNode();
+    // Right edge from (190, 28) to (178, 72); at y=50, x=184.
+    expect(getPortForNodeShape(n, 'E').x).toBeCloseTo(184, 8);
+    expect(getPortForNodeShape(n, 'E').y).toBeCloseTo(50, 8);
+    expect(getPortForNodeShape(n, 'W').x).toBeCloseTo(16, 8);
+    expect(getPortForNodeShape(n, 'W').y).toBeCloseTo(50, 8);
+  });
+
+  it('a large S offset clamps onto the narrower base', () => {
+    const n = manualNode();
+    // Bottom edge only spans x in [22, 178]. offset=90 would be x=190 off the base.
+    const port = getPortForNodeShape(n, 'S', 90);
+    expect(port.y).toBeCloseTo(72, 8);
+    expect(port.x).toBeCloseTo(178, 8);
   });
 });
