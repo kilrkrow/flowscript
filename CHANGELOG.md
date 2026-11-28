@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- An `@id` that starts a line now refers to its declared node.
+
 ## 0.1.1
 
 - Fix an infinite loop in the lexer when a label contains `//` (for example a URL such as `http://example.com`, or an inline comment).
