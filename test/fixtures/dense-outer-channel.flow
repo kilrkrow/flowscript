@@ -1,0 +1,28 @@
+---
+title: Dense outer-channel skips
+---
+
+@theme clean
+@direction TB
+
+#start Start
+#process A
+#process B
+#process C
+#process D
+#process E
+#process F
+#end End
+Start -> A
+A -> B
+B -> C
+C -> D
+D -> E
+E -> F
+F -> End
+Start -> C
+A -> D
+B -> E
+C -> F
+D -> End
+Start -> F
