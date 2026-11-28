@@ -11,6 +11,11 @@
  */
 
 import type { FlowNode, ShapeType } from '../parser/ast.js';
+import {
+  ioVertices,
+  manualVertices,
+  cardinalPortOnPolygon,
+} from '../render/shapes/geometry.js';
 
 export type CardinalDir = 'N' | 'S' | 'E' | 'W';
 export interface Port { x: number; y: number }
@@ -41,6 +46,10 @@ export function getPortForNodeShape(
       return circlePort(cx, cy, w, h, dir, offset);
     case 'decision':
       return decisionPort(cx, cy, hw, hh, dir);
+    case 'io':
+      return ioPort(cx, cy, w, h, dir, offset);
+    case 'manual':
+      return manualPort(cx, cy, w, h, dir, offset);
     default:
       return rectPort(cx, cy, hw, hh, dir, offset);
   }
@@ -138,6 +147,33 @@ function circlePort(
   }
 }
 
+
+/**
+ * IO (parallelogram) — intersect the offset centerline with the same
+ * vertices the renderer draws, so N/S stay on the shifted top/bottom
+ * and E/W follow the slanted sides.
+ */
+function ioPort(
+  cx: number, cy: number, w: number, h: number,
+  dir: CardinalDir, offset: number,
+): Port {
+  const axis = dir === 'N' || dir === 'S' ? cx + offset : cy + offset;
+  return cardinalPortOnPolygon(ioVertices(cx, cy, w, h), dir, axis);
+}
+
+/**
+ * Manual (trapezoid, wider at the top) — same shared vertices as the
+ * renderer. E/W land on the slanted sides; a large S offset is clamped
+ * onto the narrower base so the port stays on the outline.
+ */
+function manualPort(
+  cx: number, cy: number, w: number, h: number,
+  dir: CardinalDir, offset: number,
+): Port {
+  const axis = dir === 'N' || dir === 'S' ? cx + offset : cy + offset;
+  return cardinalPortOnPolygon(manualVertices(cx, cy, w, h), dir, axis);
+}
+
 /**
  * Public alias mirroring the request in the task brief.
  */
@@ -145,5 +181,5 @@ export const shapePort = getPortForNodeShape;
 
 /** Shapes that have a non-rectangular port implementation. */
 export const NON_RECT_SHAPES: ReadonlySet<ShapeType> = new Set([
-  'circle', 'decision',
+  'circle', 'decision', 'io', 'manual',
 ]);

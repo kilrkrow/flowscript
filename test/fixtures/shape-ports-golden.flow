@@ -1,0 +1,116 @@
+---
+title: Shape-aware ports golden fixture
+---
+
+@theme clean
+@direction TB
+@layout dagre
+@spacing 80
+
+// Each supported shape is surrounded by N/S/E/W neighbors so edges
+// attach on every cardinal. A second east neighbor on io and manual
+// produces a non-zero side offset. A #start line begins each cluster
+// so implicit chaining does not glue clusters together.
+
+#start Start cluster
+#start Start
+#process Start N -> Start
+#process Start S
+Start -> Start S
+#process Start W -> Start
+#process Start E
+Start -> Start E
+
+#start Process cluster
+#process Process
+#process Process N -> Process
+#process Process S
+Process -> Process S
+#process Process W -> Process
+#process Process E
+Process -> Process E
+
+#start Subprocess cluster
+#subprocess Subprocess
+#process Subprocess N -> Subprocess
+#process Subprocess S
+Subprocess -> Subprocess S
+#process Subprocess W -> Subprocess
+#process Subprocess E
+Subprocess -> Subprocess E
+
+#start IO cluster
+#io IO
+#process IO N -> IO
+#process IO S
+IO -> IO S
+#process IO W -> IO
+#process IO E
+IO -> IO E
+#process IO E2
+IO -> IO E2
+
+#start Manual cluster
+#manual Manual
+#process Manual N -> Manual
+#process Manual S
+Manual -> Manual S
+#process Manual W -> Manual
+#process Manual E
+Manual -> Manual E
+#process Manual E2
+Manual -> Manual E2
+
+#start Data cluster
+#data Data
+#process Data N -> Data
+#process Data S
+Data -> Data S
+#process Data W -> Data
+#process Data E
+Data -> Data E
+
+#start Circle cluster
+#circle Circle
+#process Circle N -> Circle
+#process Circle S
+Circle -> Circle S
+#process Circle W -> Circle
+#process Circle E
+Circle -> Circle E
+
+#start Note cluster
+#note Note
+#process Note N -> Note
+#process Note S
+Note -> Note S
+#process Note W -> Note
+#process Note E
+Note -> Note E
+
+#start Delay cluster
+#delay Delay
+#process Delay N -> Delay
+#process Delay S
+Delay -> Delay S
+#process Delay W -> Delay
+#process Delay E
+Delay -> Delay E
+
+#start Decision cluster
+#decision Decision?
+#process Decision N -> Decision?
+#process Decision S
+Decision? -> Decision S
+#process Decision W -> Decision?
+#process Decision E
+Decision? -> Decision E
+
+#start End cluster
+#end End
+#process End N -> End
+#process End S
+End -> End S
+#process End W -> End
+#process End E
+End -> End E

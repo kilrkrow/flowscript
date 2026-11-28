@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Connection ports for `#io` (parallelogram) and `#manual` (trapezoid) now meet the visible silhouette. Rectangular, circle and decision ports are unchanged. `#data`, `#note` and `#subprocess` still use bounding-box ports. Refs #1.
+
 ## 0.1.1
 
 - Fix an infinite loop in the lexer when a label contains `//` (for example a URL such as `http://example.com`, or an inline comment).
