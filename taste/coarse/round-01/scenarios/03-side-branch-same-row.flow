@@ -1,0 +1,20 @@
+---
+title: "03 Side branch same row"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+// Force a same-row side target via explicit structure:
+// decision then two siblings that layout may place side-by-side.
+#start Start
+  #decision Which path?
+    -> yes: Left track
+    -> no: Right track
+
+Left track
+  #end Done
+
+Right track
+  #end Also done

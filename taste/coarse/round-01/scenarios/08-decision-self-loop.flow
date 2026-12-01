@@ -1,0 +1,16 @@
+---
+title: "08 Decision self-loop"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+  Call police
+  #decision Have they arrived?
+    -> yes: Monitor
+    -> no: Have they arrived?
+
+Monitor
+  #end Done
