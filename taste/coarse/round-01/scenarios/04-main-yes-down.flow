@@ -1,0 +1,18 @@
+---
+title: "04 Main yes down (sanity)"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+  #decision Ready?
+    -> yes: Next
+    -> no: Wait
+
+Next
+  #end Done
+
+Wait
+  #end Stopped

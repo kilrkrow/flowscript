@@ -1,0 +1,32 @@
+{
+  "generatedAt": "2026-08-08T06:58:53.126Z",
+  "head": "9d1e1c4",
+  "source": "editor/index.html dropdown + EXAMPLES",
+  "examples": [
+    {
+      "key": "registration",
+      "title": "User Registration Flow"
+    },
+    {
+      "key": "security",
+      "title": "Security Incident Workflow"
+    },
+    {
+      "key": "benchmark",
+      "title": "SaaS Onboarding Flow"
+    },
+    {
+      "key": "benchmark-dagre",
+      "title": "SaaS Onboarding Flow (Dagre)"
+    },
+    {
+      "key": "minimal",
+      "title": "minimal"
+    }
+  ],
+  "orphansInExamplesObject": [
+    "deploy",
+    "support",
+    "swimlanes"
+  ]
+}

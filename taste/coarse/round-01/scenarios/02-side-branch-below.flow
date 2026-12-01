@@ -1,0 +1,18 @@
+---
+title: "02 Side branch below"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+  #decision Continue main?
+    -> yes: Main step
+    -> no: Side early exit
+
+Main step
+  #end Done
+
+Side early exit
+  #end Stopped

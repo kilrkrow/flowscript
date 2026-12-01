@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-460 -40 690 1114" width="690" height="1114" class="fs-diagram">
+  <defs>
+    <marker id="fs-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#8080a8" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-yes" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#4caf50" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-no" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#ef5350" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-retry" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#9c84e8" class="fs-arrow-head"/>
+    </marker>
+    <filter id="fs-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000018"/>
+    </filter>
+  </defs>
+  <rect x="-460" y="-40" width="690" height="1114" fill="#1a1a2e"/>
+  <g/>
+  <g/>
+  <g class="fs-edges">
+    <g class="fs-edge" data-from="n1" data-to="n2">
+      <path d="M0,56 L0,116" fill="none" stroke="#8080a8" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n2" data-to="n3">
+      <path d="M0,172 L0,232" fill="none" stroke="#8080a8" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n3" data-to="n4">
+      <path d="M0,342 L0,402" fill="none" stroke="#4caf50" stroke-width="1.5" marker-end="url(#fs-arrow-yes)" class="fs-edge-path fs-edge-yes"/>
+      <rect x="-17.25" y="362" width="34.5" height="20" rx="4" fill="#1a1a2e" stroke="none" opacity="1"/>
+      <text x="0" y="372" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#f4d76a" font-style="normal" class="fs-edge-label">Yes</text>
+    </g>
+    <g class="fs-edge" data-from="n3" data-to="n5">
+      <path d="M-90,287 L-147,287 Q-155,287 -155,295 L-155,422 Q-155,430 -163,430 L-220,430" fill="none" stroke="#ef5350" stroke-width="1.5" marker-end="url(#fs-arrow-no)" class="fs-edge-path fs-edge-no"/>
+      <rect x="-168.5" y="349" width="27" height="20" rx="4" fill="#1a1a2e" stroke="none" opacity="1"/>
+      <text x="-155" y="359" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#f4d76a" font-style="normal" class="fs-edge-label">No</text>
+    </g>
+    <g class="fs-edge" data-from="n4" data-to="n6">
+      <path d="M0,458 L0,518" fill="none" stroke="#8080a8" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n6" data-to="n7">
+      <path d="M0,576 L0,636" fill="none" stroke="#8080a8" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n7" data-to="n8">
+      <path d="M0,746 L0,806" fill="none" stroke="#4caf50" stroke-width="1.5" marker-end="url(#fs-arrow-yes)" class="fs-edge-path fs-edge-yes"/>
+      <rect x="-17.25" y="766" width="34.5" height="20" rx="4" fill="#1a1a2e" stroke="none" opacity="1"/>
+      <text x="0" y="776" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#f4d76a" font-style="normal" class="fs-edge-label">Yes</text>
+    </g>
+    <g class="fs-edge" data-from="n7" data-to="n6">
+      <path d="M90,691 L182,691 Q190,691 190,683 L190,555 Q190,547 182,547 L100,547" fill="none" stroke="#ef5350" stroke-width="1.5" marker-end="url(#fs-arrow-no)" class="fs-edge-path fs-edge-no" stroke-dasharray="6,3"/>
+      <rect x="176.5" y="609" width="27" height="20" rx="4" fill="#1a1a2e" stroke="none" opacity="1"/>
+      <text x="190" y="619" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#f4d76a" font-style="normal" class="fs-edge-label">No</text>
+    </g>
+    <g class="fs-edge" data-from="n8" data-to="n9">
+      <path d="M0,864 L0,924" fill="none" stroke="#8080a8" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n9" data-to="n10">
+      <path d="M-90,979 L-166,979 Q-174,979 -174,971 L-174,555 Q-174,547 -182,547 L-220,547" fill="none" stroke="#4caf50" stroke-width="1.5" marker-end="url(#fs-arrow-yes)" class="fs-edge-path fs-edge-yes"/>
+      <rect x="-191.25" y="753" width="34.5" height="20" rx="4" fill="#1a1a2e" stroke="none" opacity="1"/>
+      <text x="-174" y="763" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#f4d76a" font-style="normal" class="fs-edge-label">Yes</text>
+    </g>
+    <g class="fs-edge" data-from="n9" data-to="n8">
+      <path d="M90,979 L168,979 Q176,979 176,971 L176,843 Q176,835 168,835 L100,835" fill="none" stroke="#ef5350" stroke-width="1.5" marker-end="url(#fs-arrow-no)" class="fs-edge-path fs-edge-no" stroke-dasharray="6,3"/>
+      <rect x="162.5" y="897" width="27" height="20" rx="4" fill="#1a1a2e" stroke="none" opacity="1"/>
+      <text x="176" y="907" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#f4d76a" font-style="normal" class="fs-edge-label">No</text>
+    </g>
+    <g class="fs-edge" data-from="n5" data-to="n10">
+      <path d="M-320,458 L-320,519" fill="none" stroke="#8080a8" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+  </g>
+  <g class="fs-nodes">
+    <g class="fs-node" data-node-id="n1" data-shape="start" data-line="9">
+      <g filter="url(#fs-shadow)">
+        <rect x="-100" y="0" width="200" height="56" rx="28" fill="#1b2e1b" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="28" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#7dd87d" class="fs-label">Start</text>
+    </g>
+    <g class="fs-node" data-node-id="n2" data-shape="process" data-line="10">
+      <g filter="url(#fs-shadow)">
+        <rect x="-100" y="116" width="200" height="56" rx="6" fill="#252538" stroke="#484870" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="144" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e8e6ff" class="fs-label">Review CCTV footage.</text>
+    </g>
+    <g class="fs-node" data-node-id="n3" data-shape="decision" data-line="12">
+      <g filter="url(#fs-shadow)">
+        <polygon points="0,232 100,287 0,342 -100,287" fill="#2b2410" stroke="#c49b2b" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="278.55" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#f4d76a" class="fs-label">
+        <tspan x="0" dy="0">Is there a security</tspan>
+        <tspan x="0" dy="16.900000000000002">incident?</tspan>
+      </text>
+    </g>
+    <g class="fs-node" data-node-id="n4" data-shape="process" data-line="13">
+      <g filter="url(#fs-shadow)">
+        <rect x="-100" y="402" width="200" height="56" rx="6" fill="#252538" stroke="#484870" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="430" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e8e6ff" class="fs-label">Call Police</text>
+    </g>
+    <g class="fs-node" data-node-id="n5" data-shape="process" data-line="14">
+      <g filter="url(#fs-shadow)">
+        <rect x="-420" y="402" width="200" height="56" rx="6" fill="#252538" stroke="#484870" stroke-width="1.2"/>
+      </g>
+      <text x="-320" y="430" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e8e6ff" class="fs-label">Document</text>
+    </g>
+    <g class="fs-node" data-node-id="n6" data-shape="process" data-line="17">
+      <g filter="url(#fs-shadow)">
+        <rect x="-100" y="518" width="200" height="58" rx="6" fill="#252538" stroke="#484870" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="538.5500000000001" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e8e6ff" class="fs-label">
+        <tspan x="0" dy="0">Observe until police</tspan>
+        <tspan x="0" dy="16.900000000000002">arrive</tspan>
+      </text>
+    </g>
+    <g class="fs-node" data-node-id="n7" data-shape="decision" data-line="19">
+      <g filter="url(#fs-shadow)">
+        <polygon points="0,636 100,691 0,746 -100,691" fill="#2b2410" stroke="#c49b2b" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="691" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#f4d76a" class="fs-label">Police arrived?</text>
+    </g>
+    <g class="fs-node" data-node-id="n8" data-shape="process" data-line="20">
+      <g filter="url(#fs-shadow)">
+        <rect x="-100" y="806" width="200" height="58" rx="6" fill="#252538" stroke="#484870" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="835" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e8e6ff" class="fs-label">Monitor until resolved.</text>
+    </g>
+    <g class="fs-node" data-node-id="n9" data-shape="decision" data-line="25">
+      <g filter="url(#fs-shadow)">
+        <polygon points="0,924 100,979 0,1034 -100,979" fill="#2b2410" stroke="#c49b2b" stroke-width="1.2"/>
+      </g>
+      <text x="0" y="979" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#f4d76a" class="fs-label">Resolved?</text>
+    </g>
+    <g class="fs-node" data-node-id="n10" data-shape="end" data-line="26">
+      <g filter="url(#fs-shadow)">
+        <rect x="-420" y="519" width="200" height="56" rx="28" fill="#1e2428" stroke="#78909c" stroke-width="1.2"/>
+      </g>
+      <text x="-320" y="547" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#b0bec5" class="fs-label">Done</text>
+    </g>
+  </g>
+  <g/>
+</svg>

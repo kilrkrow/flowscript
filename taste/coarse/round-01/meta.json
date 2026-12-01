@@ -1,0 +1,25 @@
+{
+  "round": "coarse/round-01",
+  "generatedAt": "2026-08-08T06:11:55.088Z",
+  "head": "3aa4fd2",
+  "policies": {
+    "A": {
+      "commit": "c219814",
+      "note": "pre-#29 router"
+    },
+    "B": {
+      "commit": "3aa4fd2",
+      "note": "post-#29 router (HEAD)"
+    }
+  },
+  "scenarios": [
+    "01-ad-cross-column-no",
+    "02-side-branch-below",
+    "03-side-branch-same-row",
+    "04-main-yes-down",
+    "05-incident-no-monitor",
+    "06-two-arrivals-west",
+    "07-loopback-from-side",
+    "08-decision-self-loop"
+  ]
+}

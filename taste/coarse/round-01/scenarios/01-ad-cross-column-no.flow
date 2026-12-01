@@ -1,0 +1,20 @@
+---
+title: "01 Ad — cross-column No"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+
+#decision Do you use diagrams at work?
+  -> Yes: Do you use FlowsScript?
+  -> No: End
+
+#decision Do you use FlowsScript?
+  -> No: Get FlowsScript!
+  -> Yes: Profit $$$
+
+Get FlowsScript!
+#end Profit $$$
