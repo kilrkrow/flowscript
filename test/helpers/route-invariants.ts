@@ -90,7 +90,7 @@ export function edgeViolations(doc: FlowDocument, e: RoutedEdge): string[] {
   }
   for (let i = 0; i < wp.length - 1; i++) {
     const a = wp[i], b = wp[i + 1];
-    if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.y - b.y) > 0.5) {
+    if (Math.abs(a.x - b.x) > 0.01 && Math.abs(a.y - b.y) > 0.01) {
       v.push(`${e.name}: segment ${i} is diagonal`);
     }
   }

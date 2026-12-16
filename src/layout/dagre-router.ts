@@ -225,7 +225,7 @@ function faceOffsets(
     const centre = dir === 'N' || dir === 'S' ? (n.x ?? 0) : (n.y ?? 0);
     raw.push(align - centre);
   }
-  return [...new Set(raw.filter(o => Math.abs(o) <= limit).map(o => Math.round(o)))];
+  return [...new Set(raw.filter(o => Math.abs(o) <= limit))];
 }
 
 /** Port on `dir`'s face, `offset` px along +x (N/S faces) or +y (E/W). */

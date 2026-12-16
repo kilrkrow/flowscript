@@ -3542,7 +3542,7 @@ function faceOffsets(n, dir, align, radius, spread) {
     const centre = dir === "N" || dir === "S" ? n.x ?? 0 : n.y ?? 0;
     raw.push(align - centre);
   }
-  return [...new Set(raw.filter((o) => Math.abs(o) <= limit).map((o) => Math.round(o)))];
+  return [...new Set(raw.filter((o) => Math.abs(o) <= limit))];
 }
 function portAt(n, dir, offset) {
   return getPortForNodeShape(n, dir, offset);
