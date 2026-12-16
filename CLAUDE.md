@@ -55,6 +55,7 @@ src/themes/      clean.ts             → stroke, fill, font tokens
 1. **Local edges** (`routeGridLocal`): same-column forward edges within one row step. L-shaped or straight.
 2. **Skip edges** (`routeGridSkip`): back-edges, cross-column forward edges, multi-row same-column edges. Route via a side channel (`channels.outerWest`, `channels.outerEast`, `channels.west/east` maps). Channel x coordinates are computed in `buildGridChannels()`.
 3. **Cardinal edges** (`routeCardinal`): swimlane documents.
+4. **Dagre edges** (`dagre-router.ts`): dagre-positioned docs without lanes, including the grid's column-explosion fallback. Keeps the plain orthogonal path when it is clean, otherwise searches port/lane candidates that avoid nodes, occupied ports and shared trunks. Regression: `test/security-sop-routing.test.ts`, which also sweeps every dagre fixture through `test/helpers/route-invariants.ts`.
 
 `classifySkipEdges()` in `grid-layout.ts` decides which class each edge gets. Key rules:
 - `toRow < fromRow` → always skip (back-edge).

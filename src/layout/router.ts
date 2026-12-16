@@ -19,6 +19,9 @@ import {
   reservePorts, semiCardinalToCardinal,
   type EdgePreferences, type EdgePortReservation, type PortReservationResult,
 } from './port-reservation.js';
+import {
+  createDagreRouteContext, adjustDecisionExitsForDagre, routeDagreEdge, placeDagreLabel,
+} from './dagre-router.js';
 
 export interface RouteResult {
   /** SVG path data string (M, L, Q, C commands) */
@@ -120,6 +123,15 @@ export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
     ? buildGridReservation(doc, gridMeta, gridChannels, decisionExitDir)
     : null;
 
+  // Dagre-positioned documents (no grid meta, no lanes) get the
+  // obstacle-aware orthogonal router; see dagre-router.ts.
+  const dagreCtx = !gridMeta && !hasLanes && style === 'orthogonal'
+    ? createDagreRouteContext(doc)
+    : null;
+  const dagreExits = dagreCtx
+    ? adjustDecisionExitsForDagre(doc, decisionExitDir, edgeId)
+    : decisionExitDir;
+
   for (let i = 0; i < doc.edges.length; i++) {
     const edge = doc.edges[i];
     const fromNode = doc.nodes.get(edge.from);
@@ -127,7 +139,7 @@ export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
     if (!fromNode || !toNode) continue;
 
     const key = edgeId(i, edge);
-    const overrideExit = decisionExitDir.get(key);
+    const overrideExit = dagreExits.get(key);
     let result: RouteResult;
 
     const isSkip = gridMeta?.skipEdges.has(edgeId(i, edge));
@@ -152,10 +164,34 @@ export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
         edge, fromNode, toNode, cornerRadius,
         portUsage, portIndex, i, overrideExit,
       );
+    } else if (dagreCtx) {
+      const plain = routeOrthogonal(edge, fromNode, toNode, cornerRadius, overrideExit);
+      const waypoints = routeDagreEdge(
+        dagreCtx, edge, fromNode, toNode, plain.waypoints!, cornerRadius,
+        fromNode.shape === 'decision' ? overrideExit : undefined,
+      );
+      result = {
+        pathData: waypointsToRoundedPath(waypoints, cornerRadius),
+        labelPosition: getPathMidpoint(waypoints),
+        waypoints: waypoints.map(p => ({ x: p.x, y: p.y })),
+        yieldOnCross: edge.retry === true,
+      };
     } else {
       result = routeEdge(edge, fromNode, toNode, style, cornerRadius, overrideExit);
     }
     routes.set(key, result);
+  }
+
+  // Dagre mode: place labels once every route is known, so they can
+  // avoid crossings with edges routed later in the document.
+  if (dagreCtx) {
+    for (let i = 0; i < doc.edges.length; i++) {
+      const edge = doc.edges[i];
+      const text = edge.label ?? edge.condition;
+      const route = routes.get(edgeId(i, edge));
+      if (!text || edge.from === edge.to || !route?.waypoints) continue;
+      route.labelPosition = placeDagreLabel(dagreCtx, edge, route.waypoints, text);
+    }
   }
 
   // Post-pass: insert Visio-style line jumps where orthogonal segments
