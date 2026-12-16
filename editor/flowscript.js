@@ -3382,6 +3382,493 @@ function semiCardinalToCardinal(dir, preferAxis, width, height) {
   return { cardinal: "W", offset: hOff };
 }
 
+// src/layout/dagre-router.ts
+var MARGIN = 8;
+var LANE_GAP = 6;
+var STUB = 16;
+var PORT_PITCH = 16;
+var BEND_COST = 30;
+var DETOUR_REACH = 400;
+var DETOUR_LANES = 16;
+var CROSS_COST = 25;
+var DIRS = ["N", "S", "E", "W"];
+var VEC = {
+  N: { x: 0, y: -1 },
+  S: { x: 0, y: 1 },
+  E: { x: 1, y: 0 },
+  W: { x: -1, y: 0 }
+};
+function nodeBox(n, grow = 0) {
+  const hw = (n.width ?? 180) / 2 + grow;
+  const hh = (n.height ?? 44) / 2 + grow;
+  return { x0: (n.x ?? 0) - hw, y0: (n.y ?? 0) - hh, x1: (n.x ?? 0) + hw, y1: (n.y ?? 0) + hh };
+}
+function uniqSorted(vals) {
+  const s = [...new Set(vals.map((v) => Math.round(v)))].sort((a, b) => a - b);
+  return s;
+}
+function createDagreRouteContext(doc) {
+  const boxes = new Map;
+  const xs = [];
+  const ys = [];
+  for (const [id, n] of doc.nodes) {
+    const b = nodeBox(n);
+    boxes.set(id, b);
+    xs.push(b.x0 - MARGIN - LANE_GAP, b.x1 + MARGIN + LANE_GAP);
+    ys.push(b.y0 - MARGIN - LANE_GAP, b.y1 + MARGIN + LANE_GAP);
+  }
+  const edgesX = uniqSorted([...boxes.values()].flatMap((b) => [b.x0, b.x1]));
+  const edgesY = uniqSorted([...boxes.values()].flatMap((b) => [b.y0, b.y1]));
+  for (let i = 0;i < edgesX.length - 1; i++)
+    xs.push((edgesX[i] + edgesX[i + 1]) / 2);
+  for (let i = 0;i < edgesY.length - 1; i++)
+    ys.push((edgesY[i] + edgesY[i + 1]) / 2);
+  for (const e of doc.edges) {
+    const pts = e.points ?? [];
+    for (let i = 1;i < pts.length - 1; i++) {
+      xs.push(pts[i].x);
+      ys.push(pts[i].y);
+    }
+  }
+  return {
+    doc,
+    boxes,
+    lanesX: uniqSorted(xs),
+    lanesY: uniqSorted(ys),
+    ports: new Map,
+    routed: []
+  };
+}
+function adjustDecisionExitsForDagre(doc, exits, keyOf) {
+  const out = new Map(exits);
+  const byDecision = new Map;
+  doc.edges.forEach((edge, i) => {
+    const key = keyOf(i, edge);
+    if (!out.has(key))
+      return;
+    const list = byDecision.get(edge.from) ?? [];
+    list.push({ key, edge });
+    byDecision.set(edge.from, list);
+  });
+  for (const [decId, branches] of byDecision) {
+    const dec = doc.nodes.get(decId);
+    if (!dec)
+      continue;
+    const cx = dec.x ?? 0;
+    const below = branches.map((b) => ({ ...b, to: doc.nodes.get(b.edge.to) })).filter((b) => {
+      if (!b.to || (b.to.y ?? 0) <= (dec.y ?? 0))
+        return false;
+      const tb = nodeBox(b.to);
+      return cx > tb.x0 && cx < tb.x1;
+    }).sort((a, b) => Math.abs((a.to.x ?? 0) - cx) - Math.abs((b.to.x ?? 0) - cx));
+    const best = below[0];
+    if (!best || out.get(best.key) === "S")
+      continue;
+    const onS = branches.find((b) => out.get(b.key) === "S");
+    if (!onS) {
+      out.set(best.key, "S");
+      continue;
+    }
+    const sTarget = doc.nodes.get(onS.edge.to);
+    const side = (sTarget?.x ?? 0) - cx >= 0 ? "E" : "W";
+    const taken = branches.some((b) => b.key !== best.key && out.get(b.key) === side);
+    if (taken)
+      continue;
+    out.set(best.key, "S");
+    out.set(onS.key, side);
+  }
+  return out;
+}
+function segHitsBox(a, b, r) {
+  const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x);
+  const sy0 = Math.min(a.y, b.y), sy1 = Math.max(a.y, b.y);
+  return sx1 > r.x0 && sx0 < r.x1 && sy1 > r.y0 && sy0 < r.y1;
+}
+function simplify(points) {
+  const pts = [];
+  for (const p of points) {
+    const q = pts[pts.length - 1];
+    if (q && Math.abs(q.x - p.x) < 0.5 && Math.abs(q.y - p.y) < 0.5)
+      continue;
+    pts.push({ x: p.x, y: p.y });
+  }
+  const out = [pts[0]];
+  for (let i = 1;i < pts.length - 1; i++) {
+    const a = out[out.length - 1], b = pts[i], c = pts[i + 1];
+    const d1x = Math.sign(Math.round(b.x - a.x)), d1y = Math.sign(Math.round(b.y - a.y));
+    const d2x = Math.sign(Math.round(c.x - b.x)), d2y = Math.sign(Math.round(c.y - b.y));
+    if (d1x === d2x && d1y === d2y)
+      continue;
+    if (d1x === -d2x && d1y === -d2y)
+      return null;
+    out.push(b);
+  }
+  out.push(pts[pts.length - 1]);
+  for (let i = 0;i < out.length - 1; i++) {
+    const a = out[i], b = out[i + 1];
+    if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.y - b.y) > 0.5)
+      return null;
+  }
+  return out;
+}
+function pathLength(wp) {
+  let l = 0;
+  for (let i = 0;i < wp.length - 1; i++)
+    l += Math.abs(wp[i + 1].x - wp[i].x) + Math.abs(wp[i + 1].y - wp[i].y);
+  return l;
+}
+function insetToBox(p, b, dir) {
+  switch (dir) {
+    case "N":
+      return Math.max(0, p.y - b.y0);
+    case "S":
+      return Math.max(0, b.y1 - p.y);
+    case "E":
+      return Math.max(0, b.x1 - p.x);
+    case "W":
+      return Math.max(0, p.x - b.x0);
+  }
+}
+function faceLimit(n, dir, radius) {
+  const half = (dir === "N" || dir === "S" ? n.width ?? 180 : n.height ?? 44) / 2;
+  return Math.max(0, half - Math.max(radius, 8) - 4);
+}
+function faceOffsets(n, dir, align, radius, spread) {
+  if (n.shape === "decision")
+    return [0];
+  const limit = faceLimit(n, dir, radius);
+  const raw = spread ? [0, PORT_PITCH, -PORT_PITCH, 2 * PORT_PITCH, -2 * PORT_PITCH] : [0];
+  if (align !== null) {
+    const centre = dir === "N" || dir === "S" ? n.x ?? 0 : n.y ?? 0;
+    raw.push(align - centre);
+  }
+  return [...new Set(raw.filter((o) => Math.abs(o) <= limit).map((o) => Math.round(o)))];
+}
+function portAt(n, dir, offset) {
+  return getPortForNodeShape(n, dir, offset);
+}
+function portFree(ctx, nodeId, p, role) {
+  const used = ctx.ports.get(nodeId);
+  if (!used)
+    return true;
+  const isDiamond = ctx.doc.nodes.get(nodeId)?.shape === "decision";
+  for (const u of used) {
+    if (isDiamond && role === "entry" && u.role === "entry")
+      continue;
+    if (Math.hypot(u.p.x - p.x, u.p.y - p.y) < PORT_PITCH - 0.5)
+      return false;
+  }
+  return true;
+}
+function isValid(ctx, edge, wp) {
+  const last = wp.length - 2;
+  if (last < 0)
+    return false;
+  for (const [id, b] of ctx.boxes) {
+    if (id === edge.from || id === edge.to)
+      continue;
+    const r = { x0: b.x0 - MARGIN, y0: b.y0 - MARGIN, x1: b.x1 + MARGIN, y1: b.y1 + MARGIN };
+    for (let i = 0;i <= last; i++)
+      if (segHitsBox(wp[i], wp[i + 1], r))
+        return false;
+  }
+  const sb = ctx.boxes.get(edge.from);
+  const tb = ctx.boxes.get(edge.to);
+  const shrink = (b) => ({ x0: b.x0 + 1, y0: b.y0 + 1, x1: b.x1 - 1, y1: b.y1 - 1 });
+  const s = shrink(sb), t = shrink(tb);
+  for (let i = 1;i <= last; i++)
+    if (segHitsBox(wp[i], wp[i + 1], s))
+      return false;
+  for (let i = 0;i < last; i++)
+    if (segHitsBox(wp[i], wp[i + 1], t))
+      return false;
+  const p = wp[wp.length - 2], q = wp[wp.length - 1];
+  const finalLen = Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+  const lastDir = Math.abs(q.x - p.x) > 0.5 ? q.x < p.x ? "E" : "W" : q.y < p.y ? "S" : "N";
+  if (finalLen - insetToBox(q, tb, lastDir) < STUB - 0.5)
+    return false;
+  if (!portFree(ctx, edge.from, wp[0], "exit"))
+    return false;
+  if (!portFree(ctx, edge.to, wp[wp.length - 1], "entry"))
+    return false;
+  if (sharesTrunk(ctx, wp))
+    return false;
+  return true;
+}
+function segsOf(wp) {
+  const out = [];
+  for (let i = 0;i < wp.length - 1; i++) {
+    const a = wp[i], b = wp[i + 1];
+    if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5)
+      continue;
+    out.push({ a, b, h: Math.abs(a.y - b.y) < 0.5 });
+  }
+  return out;
+}
+function collinearOverlap(s, t) {
+  if (s.h !== t.h)
+    return 0;
+  const c1 = s.h ? s.a.y : s.a.x, c2 = t.h ? t.a.y : t.a.x;
+  if (Math.abs(c1 - c2) > 4)
+    return 0;
+  const r = (g) => g.h ? [Math.min(g.a.x, g.b.x), Math.max(g.a.x, g.b.x)] : [Math.min(g.a.y, g.b.y), Math.max(g.a.y, g.b.y)];
+  const [s0, s1] = r(s), [t0, t1] = r(t);
+  return Math.min(s1, t1) - Math.max(s0, t0);
+}
+function sharesTrunk(ctx, wp) {
+  const mine = segsOf(wp);
+  for (const other of ctx.routed) {
+    for (const t of segsOf(other.wp)) {
+      for (const s of mine)
+        if (collinearOverlap(s, t) > 8)
+          return true;
+    }
+  }
+  return false;
+}
+function crossingCount(ctx, wp) {
+  let n = 0;
+  const mine = segsOf(wp);
+  for (const other of ctx.routed) {
+    for (const t of segsOf(other.wp)) {
+      for (const s of mine) {
+        if (s.h === t.h)
+          continue;
+        const h = s.h ? s : t, v = s.h ? t : s;
+        const x = v.a.x, y = h.a.y;
+        if (x > Math.min(h.a.x, h.b.x) + 0.5 && x < Math.max(h.a.x, h.b.x) - 0.5 && y > Math.min(v.a.y, v.b.y) + 0.5 && y < Math.max(v.a.y, v.b.y) - 0.5)
+          n++;
+      }
+    }
+  }
+  return n;
+}
+function baseCost(wp, offsetCost) {
+  return pathLength(wp) + BEND_COST * (wp.length - 2) + offsetCost;
+}
+function extraCost(ctx, from, to, wp, exitDir, entryDir) {
+  let c = CROSS_COST * crossingCount(ctx, wp);
+  const dy = (to.y ?? 0) - (from.y ?? 0);
+  if (dy > 20 && entryDir === "S")
+    c += 500;
+  if (dy < -20 && entryDir === "N")
+    c += 300;
+  if (from.shape === "decision" && exitDir === "N")
+    c += 1000;
+  if (from.shape === "io" && (exitDir === "E" || exitDir === "W"))
+    c += 60;
+  if (to.shape === "io" && (entryDir === "E" || entryDir === "W"))
+    c += 60;
+  return c;
+}
+function connectors(p1, q1, ctx, stage) {
+  const out = [];
+  if (stage === 0) {
+    if (Math.abs(p1.x - q1.x) < 0.5 || Math.abs(p1.y - q1.y) < 0.5)
+      out.push([]);
+    out.push([{ x: q1.x, y: p1.y }], [{ x: p1.x, y: q1.y }]);
+    const mx = (p1.x + q1.x) / 2, my = (p1.y + q1.y) / 2;
+    out.push([{ x: mx, y: p1.y }, { x: mx, y: q1.y }], [{ x: p1.x, y: my }, { x: q1.x, y: my }]);
+    return out;
+  }
+  const near = (v, a, b) => v >= Math.min(a, b) - DETOUR_REACH && v <= Math.max(a, b) + DETOUR_REACH;
+  if (stage === 1) {
+    for (const x of ctx.lanesX)
+      if (near(x, p1.x, q1.x))
+        out.push([{ x, y: p1.y }, { x, y: q1.y }]);
+    for (const y of ctx.lanesY)
+      if (near(y, p1.y, q1.y))
+        out.push([{ x: p1.x, y }, { x: q1.x, y }]);
+  } else {
+    const closest = (lanes, a, b) => lanes.filter((v) => near(v, a, b)).sort((u, v) => Math.min(Math.abs(u - a), Math.abs(u - b)) - Math.min(Math.abs(v - a), Math.abs(v - b))).slice(0, DETOUR_LANES);
+    const lx = closest(ctx.lanesX, p1.x, q1.x);
+    const ly = closest(ctx.lanesY, p1.y, q1.y);
+    for (const x of lx) {
+      for (const y of ly) {
+        out.push([{ x, y: p1.y }, { x, y }, { x: q1.x, y }]);
+        out.push([{ x: p1.x, y }, { x, y }, { x, y: q1.y }]);
+      }
+    }
+  }
+  return out;
+}
+function candidates(ctx, from, to, exitDirs, radius, stage) {
+  const out = [];
+  const sb = ctx.boxes.get(from.id);
+  const tb = ctx.boxes.get(to.id);
+  for (const exitDir of exitDirs) {
+    for (const entryDir of DIRS) {
+      const ev = VEC[exitDir], nv = VEC[entryDir];
+      for (const eo of faceOffsets(from, exitDir, null, radius, ctx.ports.has(from.id))) {
+        const P = portAt(from, exitDir, eo);
+        const p1 = { x: P.x + ev.x * (insetToBox(P, sb, exitDir) + STUB), y: P.y + ev.y * (insetToBox(P, sb, exitDir) + STUB) };
+        const align = entryDir === "N" || entryDir === "S" ? p1.x : p1.y;
+        for (const no of faceOffsets(to, entryDir, align, radius, ctx.ports.has(to.id))) {
+          const Q = portAt(to, entryDir, no);
+          const qIn = insetToBox(Q, tb, entryDir) + STUB;
+          const q1 = { x: Q.x + nv.x * qIn, y: Q.y + nv.y * qIn };
+          const offCost = Math.abs(eo) * 0.5 + Math.abs(no) * 0.5;
+          for (const mid of connectors(p1, q1, ctx, stage)) {
+            const wp = simplify([P, p1, ...mid, q1, Q]);
+            if (!wp)
+              continue;
+            out.push({ wp, base: baseCost(wp, offCost), exitDir, entryDir });
+          }
+        }
+        if (stage === 1 && to.shape !== "decision") {
+          const vertical = entryDir === "N" || entryDir === "S";
+          const centre = vertical ? to.x ?? 0 : to.y ?? 0;
+          const lanes = vertical ? ctx.lanesX : ctx.lanesY;
+          const limit = faceLimit(to, entryDir, radius);
+          for (const lane of lanes) {
+            const no = lane - centre;
+            if (Math.abs(no) > limit)
+              continue;
+            const Q = portAt(to, entryDir, no);
+            const turn = vertical ? { x: lane, y: p1.y } : { x: p1.x, y: lane };
+            const wp = simplify([P, p1, turn, Q]);
+            if (!wp)
+              continue;
+            out.push({ wp, base: baseCost(wp, Math.abs(eo) * 0.5 + Math.abs(no) * 0.5), exitDir, entryDir });
+          }
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => a.base - b.base);
+}
+function best(ctx, edge, from, to, list) {
+  let bestWp = null;
+  let bestCost = Infinity;
+  for (const c of list) {
+    if (c.base >= bestCost)
+      break;
+    if (!isValid(ctx, edge, c.wp))
+      continue;
+    const cost = c.base + extraCost(ctx, from, to, c.wp, c.exitDir, c.entryDir);
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestWp = c.wp;
+    }
+  }
+  return bestWp;
+}
+function routeDagreEdge(ctx, edge, from, to, plain, radius, decisionExit) {
+  const fromN = { ...from, id: edge.from };
+  const toN = { ...to, id: edge.to };
+  let wp = isValid(ctx, edge, plain) ? plain : null;
+  if (!wp) {
+    const exitDirs = from.shape === "decision" ? decisionExit ? [decisionExit] : ["S", "E", "W"] : DIRS;
+    const search = (dirs) => {
+      const simple = [
+        ...candidates(ctx, fromN, toN, dirs, radius, 0),
+        ...candidates(ctx, fromN, toN, dirs, radius, 1)
+      ].sort((a, b) => a.base - b.base);
+      return best(ctx, edge, fromN, toN, simple) ?? best(ctx, edge, fromN, toN, candidates(ctx, fromN, toN, dirs, radius, 2));
+    };
+    wp = search(exitDirs);
+    if (!wp && exitDirs.length < DIRS.length)
+      wp = search(DIRS);
+  }
+  const chosen = wp ?? plain;
+  const list = ctx.ports.get(edge.from) ?? [];
+  list.push({ p: chosen[0], role: "exit" });
+  ctx.ports.set(edge.from, list);
+  const list2 = ctx.ports.get(edge.to) ?? [];
+  list2.push({ p: chosen[chosen.length - 1], role: "entry" });
+  ctx.ports.set(edge.to, list2);
+  ctx.routed.push({ from: edge.from, to: edge.to, wp: chosen });
+  return chosen;
+}
+function pointAt(wp, dist) {
+  let d = dist;
+  for (let i = 0;i < wp.length - 1; i++) {
+    const a = wp[i], b = wp[i + 1];
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    if (d <= len) {
+      const t = len > 0 ? d / len : 0;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    d -= len;
+  }
+  return wp[wp.length - 1];
+}
+function placeDagreLabel(ctx, edge, wp, text) {
+  const from = ctx.doc.nodes.get(edge.from);
+  const sb = ctx.boxes.get(edge.from);
+  const total = pathLength(wp);
+  let start;
+  if (from.shape === "decision") {
+    let d = 0;
+    for (let s = 0;s <= total; s += 2) {
+      const p = pointAt(wp, s);
+      if (p.x < sb.x0 || p.x > sb.x1 || p.y < sb.y0 || p.y > sb.y1) {
+        d = s;
+        break;
+      }
+    }
+    start = Math.min(d + 14, total / 2);
+  } else {
+    let bestLen = -1, acc = 0;
+    start = total / 2;
+    for (let i = 0;i < wp.length - 1; i++) {
+      const len = Math.abs(wp[i + 1].x - wp[i].x) + Math.abs(wp[i + 1].y - wp[i].y);
+      if (len > bestLen) {
+        bestLen = len;
+        start = acc + len / 2;
+      }
+      acc += len;
+    }
+  }
+  const halfW = text.length * 3.75 + 6;
+  const halfH = 10;
+  const xs = crossingPoints(ctx);
+  const clear = (p) => {
+    for (const c of xs)
+      if (Math.abs(c.x - p.x) < halfW + 2 && Math.abs(c.y - p.y) < halfH + 2)
+        return false;
+    for (const b of ctx.boxes.values()) {
+      if (p.x + halfW > b.x0 && p.x - halfW < b.x1 && p.y + halfH > b.y0 && p.y - halfH < b.y1)
+        return false;
+    }
+    return true;
+  };
+  for (let k = 0;k <= total / 6; k++) {
+    for (const s of k === 0 ? [start] : [start + 6 * k, start - 6 * k]) {
+      if (s < 0 || s > total)
+        continue;
+      const p = pointAt(wp, s);
+      if (clear(p))
+        return { x: Math.round(p.x), y: Math.round(p.y) };
+    }
+  }
+  const p = pointAt(wp, start);
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+}
+var crossingCache = null;
+function crossingPoints(ctx) {
+  if (crossingCache && crossingCache.ctx === ctx && crossingCache.n === ctx.routed.length)
+    return crossingCache.pts;
+  const pts = [];
+  const all = ctx.routed.map((r) => segsOf(r.wp));
+  for (let i = 0;i < all.length; i++) {
+    for (let j = i + 1;j < all.length; j++) {
+      for (const s of all[i]) {
+        for (const t of all[j]) {
+          if (s.h === t.h)
+            continue;
+          const h = s.h ? s : t, v = s.h ? t : s;
+          const x = v.a.x, y = h.a.y;
+          if (x > Math.min(h.a.x, h.b.x) + 0.5 && x < Math.max(h.a.x, h.b.x) - 0.5 && y > Math.min(v.a.y, v.b.y) + 0.5 && y < Math.max(v.a.y, v.b.y) - 0.5)
+            pts.push({ x, y });
+        }
+      }
+    }
+  }
+  crossingCache = { ctx, n: ctx.routed.length, pts };
+  return pts;
+}
+
 // src/layout/router.ts
 function routeEdges(doc) {
   const style = getRouting(doc);
@@ -3426,6 +3913,8 @@ function routeEdges(doc) {
   const gridMeta = getGridMeta(doc);
   const gridChannels = gridMeta ? buildGridChannels(doc, gridMeta) : null;
   const gridReservation = gridMeta && gridChannels ? buildGridReservation(doc, gridMeta, gridChannels, decisionExitDir) : null;
+  const dagreCtx = !gridMeta && !hasLanes && style === "orthogonal" ? createDagreRouteContext(doc) : null;
+  const dagreExits = dagreCtx ? adjustDecisionExitsForDagre(doc, decisionExitDir, edgeId) : decisionExitDir;
   for (let i = 0;i < doc.edges.length; i++) {
     const edge = doc.edges[i];
     const fromNode = doc.nodes.get(edge.from);
@@ -3433,7 +3922,7 @@ function routeEdges(doc) {
     if (!fromNode || !toNode)
       continue;
     const key = edgeId(i, edge);
-    const overrideExit = decisionExitDir.get(key);
+    const overrideExit = dagreExits.get(key);
     let result;
     const isSkip = gridMeta?.skipEdges.has(edgeId(i, edge));
     if (edge.from === edge.to) {
@@ -3444,10 +3933,29 @@ function routeEdges(doc) {
       result = routeGridLocal(edge, fromNode, toNode, cornerRadius, gridMeta, gridChannels, overrideExit, gridReservation, i, edge);
     } else if (hasLanes) {
       result = routeCardinal(edge, fromNode, toNode, cornerRadius, portUsage, portIndex, i, overrideExit);
+    } else if (dagreCtx) {
+      const plain = routeOrthogonal(edge, fromNode, toNode, cornerRadius, overrideExit);
+      const waypoints = routeDagreEdge(dagreCtx, edge, fromNode, toNode, plain.waypoints, cornerRadius, fromNode.shape === "decision" ? overrideExit : undefined);
+      result = {
+        pathData: waypointsToRoundedPath(waypoints, cornerRadius),
+        labelPosition: getPathMidpoint(waypoints),
+        waypoints: waypoints.map((p) => ({ x: p.x, y: p.y })),
+        yieldOnCross: edge.retry === true
+      };
     } else {
       result = routeEdge(edge, fromNode, toNode, style, cornerRadius, overrideExit);
     }
     routes.set(key, result);
+  }
+  if (dagreCtx) {
+    for (let i = 0;i < doc.edges.length; i++) {
+      const edge = doc.edges[i];
+      const text = edge.label ?? edge.condition;
+      const route = routes.get(edgeId(i, edge));
+      if (!text || edge.from === edge.to || !route?.waypoints)
+        continue;
+      route.labelPosition = placeDagreLabel(dagreCtx, edge, route.waypoints, text);
+    }
   }
   const enableJumps = getDirective(doc, "line-jumps", "on").toLowerCase() !== "off";
   if (enableJumps) {
