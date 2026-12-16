@@ -1,0 +1,51 @@
+---
+title: Workplace Security SOP
+---
+
+#start Start
+#io Report security incident or concern
+Notify immediate supervisor
+Report security incident or concern -> Notify immediate supervisor
+#io Visitor or contractor arriving
+#decision Pre-registered in Visitor System?
+  -> 'yes' Show government ID & complete COVID screening
+  -> 'no' Employee registers visitor in system
+#decision Is it an active crime or emergency?
+  -> 'yes' Dial 2222 or 911 & notify Control/Operations Center
+  -> 'no' Complete Security/Loss Incident Report (within 5 days)
+Issued temporary badge & parking permit
+#decision Access to PPA or VOA?
+Issued temporary badge & parking permit -> Access to PPA or VOA?
+Forward report to Risk Management
+Risk Management investigates
+#decision Involves law enforcement or HR?
+Risk Management investigates -> Involves law enforcement or HR?
+Obtain required approvals & escort if needed
+Enter facility & scan ID
+#decision ID lost or stolen?
+Enter facility & scan ID -> ID lost or stolen?
+#subprocess Coordinate with law enforcement / HR / Security Committee
+Implement corrective actions & share lessons learned
+#end End
+Implement corrective actions & share lessons learned -> End
+Report to Risk Management for deactivation & reissue
+Report to Risk Management for deactivation & reissue -> End
+#decision After-hours access?
+  -> 'yes' Notify Risk Mgmt & Operations 24 hrs in advance
+  -> 'no' End
+Check in with Operations Center
+
+Notify immediate supervisor -> Is it an active crime or emergency?
+Dial 2222 or 911 & notify Control/Operations Center -> Complete Security/Loss Incident Report (within 5 days)
+Complete Security/Loss Incident Report (within 5 days) -> Forward report to Risk Management
+Involves law enforcement or HR? -> 'yes' Coordinate with law enforcement / HR / Security Committee
+Involves law enforcement or HR? -> 'no' Implement corrective actions & share lessons learned
+Start -> Visitor or contractor arriving
+Employee registers visitor in system -> Show government ID & complete COVID screening
+Show government ID & complete COVID screening -> Issued temporary badge & parking permit
+Access to PPA or VOA? -> 'yes' Obtain required approvals & escort if needed
+Access to PPA or VOA? -> 'no' Enter facility & scan ID
+ID lost or stolen? -> 'yes' Report to Risk Management for deactivation & reissue
+ID lost or stolen? -> 'no' After-hours access?
+Notify Risk Mgmt & Operations 24 hrs in advance -> Check in with Operations Center
+Check in with Operations Center -> End
