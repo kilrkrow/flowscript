@@ -354,6 +354,8 @@ html, body {
 <!-- FlowScript bundle -->
 <script type="module">
 import { render, resolveTheme } from './flowscript.js';
+import * as fs from './flowscript.js';
+import { installFlowScriptLanguage, attachFlowScriptEditor } from './flowscript-language.js';
 
 // ============================================================
 // Example diagrams
@@ -665,32 +667,8 @@ window.require.config({
 window.require(['vs/editor/editor.main'], function (monaco) {
   window._monaco = monaco; // expose for theme toggle
   // Register FlowScript language
-  monaco.languages.register({ id: 'flowscript' });
-
-  monaco.languages.setMonarchTokensProvider('flowscript', {
-    tokenizer: {
-      root: [
-        // Comments
-        [/\/\/.*$/, 'comment'],
-        // Frontmatter delimiters
-        [/^---\s*$/, 'keyword'],
-        // Directives
-        [/@(theme|direction|spacing|font|routing|corner-radius|connections)\b/, 'keyword'],
-        // Node IDs
-        [/@[a-zA-Z_]\w*/, 'variable'],
-        // Shape keywords
-        [/#(start|end|decision|process|subprocess|io|data|circle|note|group|manual|delay)\b/, 'type'],
-        // Arrow
-        [/->/, 'operator'],
-        // Strings
-        [/"[^"]*"/, 'string'],
-        // Frontmatter keys (inside frontmatter)
-        [/^[a-zA-Z_][\w-]*(?=\s*:)/, 'attribute.name'],
-        // Condition labels (yes, no, etc. before colon after arrow)
-        [/\b(yes|no|true|false)\b(?=\s*:)/, 'string'],
-      ],
-    },
-  });
+  // FlowScript language: highlighting, live rename, autocomplete, hints
+  installFlowScriptLanguage(monaco, fs);
 
   // Define themes
   monaco.editor.defineTheme('flowscript-dark', {
@@ -763,6 +741,7 @@ window.require(['vs/editor/editor.main'], function (monaco) {
     cursorBlinking: 'smooth',
     bracketPairColorization: { enabled: false },
   });
+  attachFlowScriptEditor(monaco, editor, fs);
 
   // Highlight node on cursor move
   editor.onDidChangeCursorPosition((e) => {

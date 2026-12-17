@@ -26,6 +26,15 @@ export { cleanDarkTheme } from './themes/clean-dark.js';
 export { resolveTheme, listThemes } from './themes/index.js';
 export type { Theme } from './themes/clean.js';
 
+// Editor language support (rename, autocomplete, hints) — used by the Monaco editors
+export {
+  analyze, symbolAt, occurrencesOf, definitionOf, linkedRanges, textAt,
+  renameAt, applyEdits, needsQuotes,
+  completionContext, completionCandidates,
+  diagnose, describeNode,
+} from './language/index.js';
+export type { FlowIndex, FlowSymbol, SourceRange, TextEdit, RenameResult, CompletionContext, CompletionCandidate, FlowDiagnostic } from './language/index.js';
+
 // Convenience: full pipeline in one call
 import { parse } from './parser/parser.js';
 import { layoutDocument } from './layout/dagre-layout.js';
