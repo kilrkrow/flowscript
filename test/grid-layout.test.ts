@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument, getGridMeta } from '../src/layout/dagre-layout.js';
+import { layoutDocument, getGridMeta } from './helpers/classic.js';
 import { routeEdges, findRoute } from '../src/layout/router.js';
 import type { FlowDocument, FlowNode } from '../src/parser/ast.js';
 

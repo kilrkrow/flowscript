@@ -188,7 +188,8 @@ Directives configure the layout and renderer. All optional.
 @line-jumps on        # Visio-style arc hops at crossings: on (default), off
 @corner-radius 8      # orthogonal edge corner radius in px
 @spacing 60           # dagre node spacing
-@layout grid          # layout engine: grid (default for TB), dagre
+@engine v2            # layout engine: v2 (default; Visio-style placement + routing), classic
+@layout grid          # classic engine only: grid (default for TB), dagre
 ```
 
 ---

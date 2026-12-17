@@ -10,7 +10,7 @@
 import { describe, it, expect } from 'bun:test';
 import { routeEdges, findRoute } from '../src/layout/router.js';
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument } from '../src/layout/dagre-layout.js';
+import { layoutDocument } from './helpers/classic.js';
 import type { FlowDocument, FlowNode, FlowEdge } from '../src/parser/ast.js';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
