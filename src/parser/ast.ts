@@ -38,6 +38,8 @@ export interface FlowNode {
   group?: string;
   lane?: string; // lane ID this node belongs to
   /** Set by layout engine */
+  /** Label split into lines by the layout (renderer draws these as-is). */
+  labelLines?: string[];
   x?: number;
   y?: number;
   width?: number;

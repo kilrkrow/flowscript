@@ -2590,6 +2590,93 @@ var sr = { graphlib: z, version: U, layout: he, debug: fe, util: { time: P, noti
 var To = sr;
 /*! For license information please see dagre.esm.js.LEGAL.txt */
 
+// src/layout/text-wrap.ts
+var CONNECTORS = new Set([
+  "a",
+  "an",
+  "the",
+  "to",
+  "of",
+  "or",
+  "and",
+  "for",
+  "in",
+  "on",
+  "at",
+  "by",
+  "with",
+  "if"
+]);
+var GLUE_LEFT = new Set(["&", "/", "-", "–", "—"]);
+var DANGLE_PENALTY = 3;
+function tokenize2(label) {
+  const words = label.split(/\s+/).filter(Boolean);
+  const tokens = [];
+  for (const w of words) {
+    if (GLUE_LEFT.has(w) && tokens.length > 0) {
+      tokens[tokens.length - 1].text += " " + w;
+      continue;
+    }
+    const parts = w.split(/(?<=\/)(?=[^/])/);
+    parts.forEach((p, i) => tokens.push({ text: p, joinBefore: i === 0 ? " " : "" }));
+  }
+  return tokens;
+}
+function lineText(tokens, from, to) {
+  let s = "";
+  for (let i = from;i < to; i++)
+    s += (i === from ? "" : tokens[i].joinBefore) + tokens[i].text;
+  return s;
+}
+function endsOnConnector(line) {
+  const last = line.split(" ").pop().toLowerCase();
+  return CONNECTORS.has(last);
+}
+function wrapLabelBalanced(label, maxChars) {
+  const text = label.trim();
+  if (text.length <= maxChars)
+    return [text];
+  const tokens = tokenize2(text);
+  const n = tokens.length;
+  if (n <= 1)
+    return [text];
+  const limit = Math.max(maxChars, ...tokens.map((t) => t.text.length));
+  const INF = Number.POSITIVE_INFINITY;
+  for (let lines = 2;lines <= n; lines++) {
+    const cost = Array.from({ length: lines + 1 }, () => new Array(n + 1).fill(INF));
+    const prev = Array.from({ length: lines + 1 }, () => new Array(n + 1).fill(-1));
+    cost[0][0] = 0;
+    for (let k = 1;k <= lines; k++) {
+      for (let i = k;i <= n; i++) {
+        for (let j = k - 1;j < i; j++) {
+          if (cost[k - 1][j] === INF)
+            continue;
+          const line = lineText(tokens, j, i);
+          if (line.length > limit)
+            continue;
+          const pen = i < n && endsOnConnector(line) ? DANGLE_PENALTY : 0;
+          const c = Math.max(cost[k - 1][j], line.length + pen);
+          if (c < cost[k][i]) {
+            cost[k][i] = c;
+            prev[k][i] = j;
+          }
+        }
+      }
+    }
+    if (cost[lines][n] === INF)
+      continue;
+    const out = [];
+    let i = n;
+    for (let k = lines;k > 0; k--) {
+      const j = prev[k][i];
+      out.unshift(lineText(tokens, j, i));
+      i = j;
+    }
+    return out;
+  }
+  return [text];
+}
+
 // src/parser/ast.ts
 function getDirective(doc, key, fallback) {
   const d = doc.directives.find((d) => d.key === key);
@@ -2998,6 +3085,38 @@ function estimateTextWidth(text, fontSize = 13) {
   const avgCharWidth = fontSize * 0.58;
   return text.length * avgCharWidth + 32;
 }
+var FONT_SIZE2 = 13;
+var CHAR_WIDTH2 = FONT_SIZE2 * 0.58;
+var LINE_HEIGHT2 = FONT_SIZE2 * 1.3;
+var MAX_LINE_CHARS = 32;
+var MAX_DECISION_LINE_CHARS = 20;
+function sizeDagreNode(node) {
+  const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
+  if (node.shape === "circle") {
+    node.labelLines = undefined;
+    return { width: Math.max(defaults.width, estimateTextWidth(node.label)), height: defaults.height };
+  }
+  const isDecision = node.shape === "decision";
+  const lines = wrapLabelBalanced(node.label, isDecision ? MAX_DECISION_LINE_CHARS : MAX_LINE_CHARS);
+  node.labelLines = lines.length > 1 ? lines : undefined;
+  const longest = Math.max(...lines.map((l) => l.length));
+  const textW = longest * CHAR_WIDTH2;
+  const textH = lines.length * LINE_HEIGHT2;
+  if (lines.length === 1) {
+    return { width: Math.max(defaults.width, estimateTextWidth(node.label)), height: defaults.height };
+  }
+  if (isDecision) {
+    const height = Math.max(defaults.height, Math.round(textH * 2 + 20));
+    const shrink = 1 - textH / 2 / (height / 2);
+    const width = Math.max(defaults.width, Math.round((textW + 20) / shrink));
+    return { width, height };
+  }
+  const slant = node.shape === "io" ? 30 : 0;
+  return {
+    width: Math.max(defaults.width, Math.round(textW + 32 + slant)),
+    height: Math.max(defaults.height, Math.round(textH + 24))
+  };
+}
 function layoutDocument(doc) {
   if (shouldUseGridLayout(doc)) {
     const meta = gridLayout(doc);
@@ -3026,10 +3145,7 @@ function layoutDocument(doc) {
     });
   }
   for (const [id, node] of doc.nodes) {
-    const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
-    const textWidth = estimateTextWidth(node.label);
-    const width = Math.max(defaults.width, textWidth);
-    const height = defaults.height;
+    const { width, height } = sizeDagreNode(node);
     node.width = width;
     node.height = height;
     g.setNode(id, { width, height, label: node.label });
@@ -3692,7 +3808,7 @@ function connectors(p1, q1, ctx, stage) {
   }
   return out;
 }
-function candidates(ctx, from, to, exitDirs, radius, stage) {
+function candidates(ctx, from, to, exitDirs, radius, stage, alignedOnly = false) {
   const out = [];
   const sb = ctx.boxes.get(from.id);
   const tb = ctx.boxes.get(to.id);
@@ -3708,6 +3824,8 @@ function candidates(ctx, from, to, exitDirs, radius, stage) {
           const qIn = insetToBox(Q, tb, entryDir) + STUB;
           const q1 = { x: Q.x + nv.x * qIn, y: Q.y + nv.y * qIn };
           const offCost = Math.abs(eo) * 0.5 + Math.abs(no) * 0.5;
+          if (alignedOnly && stage === 1)
+            continue;
           for (const mid of connectors(p1, q1, ctx, stage)) {
             const wp = simplify([P, p1, ...mid, q1, Q]);
             if (!wp)
@@ -3737,9 +3855,9 @@ function candidates(ctx, from, to, exitDirs, radius, stage) {
   }
   return out.sort((a, b) => a.base - b.base);
 }
-function best(ctx, edge, from, to, list) {
+function best(ctx, edge, from, to, list, bound = Infinity) {
   let bestWp = null;
-  let bestCost = Infinity;
+  let bestCost = bound;
   for (const c of list) {
     if (c.base >= bestCost)
       break;
@@ -3753,19 +3871,35 @@ function best(ctx, edge, from, to, list) {
   }
   return bestWp;
 }
+function leaveDir(wp) {
+  const a = wp[0], b = wp[1];
+  if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y))
+    return b.x > a.x ? "E" : "W";
+  return b.y > a.y ? "S" : "N";
+}
+function arriveDir(wp) {
+  const a = wp[wp.length - 2], b = wp[wp.length - 1];
+  if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y))
+    return b.x > a.x ? "W" : "E";
+  return b.y > a.y ? "N" : "S";
+}
 function routeDagreEdge(ctx, edge, from, to, plain, radius, decisionExit) {
   const fromN = { ...from, id: edge.from };
   const toN = { ...to, id: edge.to };
-  let wp = isValid(ctx, edge, plain) ? plain : null;
-  if (!wp) {
-    const exitDirs = from.shape === "decision" ? decisionExit ? [decisionExit] : ["S", "E", "W"] : DIRS;
-    const search = (dirs) => {
-      const simple = [
-        ...candidates(ctx, fromN, toN, dirs, radius, 0),
-        ...candidates(ctx, fromN, toN, dirs, radius, 1)
-      ].sort((a, b) => a.base - b.base);
-      return best(ctx, edge, fromN, toN, simple) ?? best(ctx, edge, fromN, toN, candidates(ctx, fromN, toN, dirs, radius, 2));
-    };
+  const exitDirs = from.shape === "decision" ? decisionExit ? [decisionExit] : ["S", "E", "W"] : DIRS;
+  const simple = (dirs, alignedOnly = false) => [
+    ...candidates(ctx, fromN, toN, dirs, radius, 0),
+    ...candidates(ctx, fromN, toN, dirs, radius, 1, alignedOnly)
+  ].sort((a, b) => a.base - b.base);
+  let wp = null;
+  if (isValid(ctx, edge, plain)) {
+    if (plain.length > 2) {
+      const plainCost = baseCost(plain, 0) + extraCost(ctx, fromN, toN, plain, leaveDir(plain), arriveDir(plain));
+      wp = best(ctx, edge, fromN, toN, simple(exitDirs, true), plainCost - 1);
+    }
+    wp = wp ?? plain;
+  } else {
+    const search = (dirs) => best(ctx, edge, fromN, toN, simple(dirs)) ?? best(ctx, edge, fromN, toN, candidates(ctx, fromN, toN, dirs, radius, 2));
     wp = search(exitDirs);
     if (!wp && exitDirs.length < DIRS.length)
       wp = search(DIRS);
@@ -5221,7 +5355,7 @@ function renderNode(node, theme) {
   const w = node.width ?? 180;
   const h = node.height ?? 44;
   const shapeEl = renderShapeBackground(node.shape, cx, cy, w, h, fill, stroke, theme);
-  const textEl = renderLabel(node.label, cx, cy, w, textColor, theme);
+  const textEl = renderLabel(node.label, cx, cy, w, textColor, theme, node.labelLines);
   return el("g", {
     class: "fs-node",
     "data-node-id": node.id,
@@ -5352,11 +5486,11 @@ function renderShapeBackground(shape, cx, cy, w, h, fill, stroke, theme) {
       });
   }
 }
-function renderLabel(label, cx, cy, maxWidth, color, theme) {
+function renderLabel(label, cx, cy, maxWidth, color, theme, presetLines) {
   const font = theme.node.font;
   const charWidth = font.size * 0.58;
   const maxChars = Math.floor((maxWidth - 20) / charWidth);
-  if (label.length <= maxChars) {
+  if (!presetLines && label.length <= maxChars) {
     return el("text", {
       x: cx,
       y: cy,
@@ -5369,19 +5503,21 @@ function renderLabel(label, cx, cy, maxWidth, color, theme) {
       class: "fs-label"
     }, label);
   }
-  const words = label.split(" ");
-  const lines = [];
-  let current = "";
-  for (const word of words) {
-    if (current && (current + " " + word).length > maxChars) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = current ? current + " " + word : word;
+  const lines = presetLines ? [...presetLines] : [];
+  if (!presetLines) {
+    const words = label.split(" ");
+    let current = "";
+    for (const word of words) {
+      if (current && (current + " " + word).length > maxChars) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = current ? current + " " + word : word;
+      }
     }
+    if (current)
+      lines.push(current);
   }
-  if (current)
-    lines.push(current);
   const lineHeight = font.size * 1.3;
   const totalHeight = lines.length * lineHeight;
   const startY = cy - totalHeight / 2 + lineHeight / 2;

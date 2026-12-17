@@ -46,7 +46,7 @@ src/themes/      clean.ts             → stroke, fill, font tokens
 
 - **Grid layout** (default for TB flows without swimlanes): `grid-layout.ts` places nodes into `(row, column)` cells on an infinite grid. Columns are named `main`, `W1`, `W2`, `E1`, `E2`, … Side column assignment is adaptive — `no`/`false` branches go West by convention, but `adaptiveSide()` flips to East when West is more than 2× loaded. `finalizeColumns()` converts column names to x coordinates.
 
-- **Dagre layout** (swimlanes, groups, `@layout dagre`, non-TB direction): delegates to `@dagrejs/dagre`.
+- **Dagre layout** (swimlanes, groups, `@layout dagre`, non-TB direction, grid column-explosion fallback): delegates to `@dagrejs/dagre`. `sizeDagreNode()` wraps long labels with `wrapLabelBalanced()` (`text-wrap.ts`) and stores the lines on `node.labelLines`, which the renderer draws as-is.
 
 `getGridMeta(doc)` returns the `GridLayoutMeta` if grid layout ran, or `undefined` for dagre.
 

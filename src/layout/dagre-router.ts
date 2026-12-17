@@ -379,7 +379,7 @@ function connectors(p1: Pt, q1: Pt, ctx: DagreRouteContext, stage: Stage): Pt[][
 
 function candidates(
   ctx: DagreRouteContext, from: FlowNode, to: FlowNode,
-  exitDirs: CardinalDir[], radius: number, stage: Stage,
+  exitDirs: CardinalDir[], radius: number, stage: Stage, alignedOnly = false,
 ): Candidate[] {
   const out: Candidate[] = [];
   const sb = ctx.boxes.get(from.id)!;
@@ -396,6 +396,7 @@ function candidates(
           const qIn = insetToBox(Q, tb, entryDir) + STUB;
           const q1 = { x: Q.x + nv.x * qIn, y: Q.y + nv.y * qIn };
           const offCost = Math.abs(eo) * 0.5 + Math.abs(no) * 0.5;
+          if (alignedOnly && stage === 1) continue;
           for (const mid of connectors(p1, q1, ctx, stage)) {
             const wp = simplify([P, p1, ...mid, q1, Q]);
             if (!wp) continue;
@@ -427,9 +428,10 @@ function candidates(
 
 function best(
   ctx: DagreRouteContext, edge: FlowEdge, from: FlowNode, to: FlowNode, list: Candidate[],
+  bound = Infinity,
 ): Pt[] | null {
   let bestWp: Pt[] | null = null;
-  let bestCost = Infinity;
+  let bestCost = bound;
   for (const c of list) {
     if (c.base >= bestCost) break;
     if (!isValid(ctx, edge, c.wp)) continue;
@@ -437,6 +439,20 @@ function best(
     if (cost < bestCost) { bestCost = cost; bestWp = c.wp; }
   }
   return bestWp;
+}
+
+/** Cardinal side a path leaves its source from. */
+function leaveDir(wp: Pt[]): CardinalDir {
+  const a = wp[0], b = wp[1];
+  if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y)) return b.x > a.x ? 'E' : 'W';
+  return b.y > a.y ? 'S' : 'N';
+}
+
+/** Cardinal side of the target a path enters through. */
+function arriveDir(wp: Pt[]): CardinalDir {
+  const a = wp[wp.length - 2], b = wp[wp.length - 1];
+  if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y)) return b.x > a.x ? 'W' : 'E';
+  return b.y > a.y ? 'N' : 'S';
 }
 
 /**
@@ -454,21 +470,31 @@ export function routeDagreEdge(
 ): Pt[] {
   const fromN = { ...from, id: edge.from };
   const toN = { ...to, id: edge.to };
-  let wp: Pt[] | null = isValid(ctx, edge, plain) ? plain : null;
-  if (!wp) {
-    const exitDirs: CardinalDir[] = from.shape === 'decision'
-      ? (decisionExit ? [decisionExit] : ['S', 'E', 'W'])
-      : DIRS;
-    const search = (dirs: CardinalDir[]): Pt[] | null => {
-      // Stages 0 and 1 compete on cost (a lane-aligned port often beats
-      // a midpoint Z); two-lane detours are the expensive last resort.
-      const simple = [
-        ...candidates(ctx, fromN, toN, dirs, radius, 0),
-        ...candidates(ctx, fromN, toN, dirs, radius, 1),
-      ].sort((a, b) => a.base - b.base);
-      return best(ctx, edge, fromN, toN, simple)
+  const exitDirs: CardinalDir[] = from.shape === 'decision'
+    ? (decisionExit ? [decisionExit] : ['S', 'E', 'W'])
+    : DIRS;
+  // Stages 0 and 1 compete on cost (a lane-aligned port often beats a
+  // midpoint Z); two-lane detours are the expensive last resort.
+  const simple = (dirs: CardinalDir[], alignedOnly = false): Candidate[] => [
+    ...candidates(ctx, fromN, toN, dirs, radius, 0),
+    ...candidates(ctx, fromN, toN, dirs, radius, 1, alignedOnly),
+  ].sort((a, b) => a.base - b.base);
+
+  let wp: Pt[] | null = null;
+  if (isValid(ctx, edge, plain)) {
+    // The plain path is clean; still take a strictly cheaper simple one
+    // when it has bends to save (a straight drop through a slid port
+    // instead of a Z, or one bend instead of two).
+    if (plain.length > 2) {
+      const plainCost = baseCost(plain, 0)
+        + extraCost(ctx, fromN, toN, plain, leaveDir(plain), arriveDir(plain));
+      wp = best(ctx, edge, fromN, toN, simple(exitDirs, true), plainCost - 1);
+    }
+    wp = wp ?? plain;
+  } else {
+    const search = (dirs: CardinalDir[]): Pt[] | null =>
+      best(ctx, edge, fromN, toN, simple(dirs))
         ?? best(ctx, edge, fromN, toN, candidates(ctx, fromN, toN, dirs, radius, 2));
-    };
     wp = search(exitDirs);
     // A pinned decision tip can be unusable (e.g. an inbound edge already
     // landed on it). Any clean tip beats a path through the diamond.

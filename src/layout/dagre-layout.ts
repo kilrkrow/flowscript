@@ -8,6 +8,7 @@
 import * as dagre from '@dagrejs/dagre';
 const { Graph } = dagre;
 import type { FlowDocument, FlowNode, FlowLane, Direction } from '../parser/ast.js';
+import { wrapLabelBalanced } from './text-wrap.js';
 import { getDirection, getDirective } from '../parser/ast.js';
 import { gridLayout, shouldUseGridLayout, type GridLayoutMeta } from './grid-layout.js';
 
@@ -47,6 +48,50 @@ function estimateTextWidth(text: string, fontSize: number = 13): number {
   // Average character width for Inter at a given font size
   const avgCharWidth = fontSize * 0.58;
   return text.length * avgCharWidth + 32; // +32 for padding
+}
+
+const FONT_SIZE = 13;
+const CHAR_WIDTH = FONT_SIZE * 0.58;
+const LINE_HEIGHT = FONT_SIZE * 1.3;
+/** Longest line, in characters, before a box label wraps (~240px of text). */
+const MAX_LINE_CHARS = 32;
+/** Diamonds wrap sooner: their usable width narrows away from the centre. */
+const MAX_DECISION_LINE_CHARS = 20;
+
+/**
+ * Size a node for dagre. Long labels wrap onto balanced lines so boxes stay
+ * narrow and grow in height instead; the lines are stored on the node so
+ * the renderer draws exactly what was measured.
+ */
+function sizeDagreNode(node: FlowNode): { width: number; height: number } {
+  const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
+  if (node.shape === 'circle') {
+    node.labelLines = undefined;
+    return { width: Math.max(defaults.width, estimateTextWidth(node.label)), height: defaults.height };
+  }
+  const isDecision = node.shape === 'decision';
+  const lines = wrapLabelBalanced(node.label, isDecision ? MAX_DECISION_LINE_CHARS : MAX_LINE_CHARS);
+  node.labelLines = lines.length > 1 ? lines : undefined;
+  const longest = Math.max(...lines.map(l => l.length));
+  const textW = longest * CHAR_WIDTH;
+  const textH = lines.length * LINE_HEIGHT;
+  if (lines.length === 1) {
+    return { width: Math.max(defaults.width, estimateTextWidth(node.label)), height: defaults.height };
+  }
+  if (isDecision) {
+    // The text block sits inside the diamond: at half-height hth the
+    // diamond is W * (1 - hth / (H/2)) wide, which must hold the text.
+    const height = Math.max(defaults.height, Math.round(textH * 2 + 20));
+    const shrink = 1 - (textH / 2) / (height / 2);
+    const width = Math.max(defaults.width, Math.round((textW + 20) / shrink));
+    return { width, height };
+  }
+  // The parallelogram's slant eats into each side.
+  const slant = node.shape === 'io' ? 30 : 0;
+  return {
+    width: Math.max(defaults.width, Math.round(textW + 32 + slant)),
+    height: Math.max(defaults.height, Math.round(textH + 24)),
+  };
 }
 
 /**
@@ -97,11 +142,7 @@ export function layoutDocument(doc: FlowDocument): void {
 
   // Add nodes
   for (const [id, node] of doc.nodes) {
-    const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
-    const textWidth = estimateTextWidth(node.label);
-    const width = Math.max(defaults.width, textWidth);
-    const height = defaults.height;
-
+    const { width, height } = sizeDagreNode(node);
     node.width = width;
     node.height = height;
 
