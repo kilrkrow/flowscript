@@ -1,0 +1,23 @@
+# Editor rename-all + autocomplete: progress notes
+
+Plan (approved by Guy 2026-12-17): https://claude.ai/artifact/ENtyCGZ8BLqwSkyDxrsJmj
+Branch: claude/project-thread-d57h78. Issue #18.
+
+These notes let a resumed session continue. Update after each step.
+
+## Done
+- Phase 1: `parseDetailed()` in src/parser/parser.ts records label + @id spans.
+  `src/language/` holds pure TS: analyze.ts (index, symbolAt, linkedRanges),
+  rename.ts (renameAt with re-parse check), complete.ts, diagnostics.ts.
+  Exported from src/index.ts. Tests: test/language.test.ts.
+
+## Next
+- Phase 2-4 glue: editor/flowscript-language.js (shared Monaco providers),
+  copied to docs/ and served by server/ at /flowscript-language.js.
+  Wire into editor/index.html, docs/editor.html, server/ui/editor.html.
+- Rebuild bundles: `bun run build:editor` then copy editor/flowscript.js to docs/.
+- Live rename rule: linked ranges only when the model version equals the
+  "settled" version (settled on explicit cursor moves or 1 s idle), so typing
+  a new name that prefixes an existing one never renames it.
+- PR, then test the Cloudflare preview editor with
+  /mnt/project-files/scope-bot/workplace-security-example.flow.
