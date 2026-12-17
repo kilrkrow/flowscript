@@ -28,3 +28,12 @@ These notes let a resumed session continue. Update after each step.
   a new name that prefixes an existing one never renames it.
 - PR, then test the Cloudflare preview editor with
   /mnt/project-files/scope-bot/workplace-security-example.flow.
+
+## Status (2026-12-17)
+- PR #56 open. Cloudflare branch preview:
+  https://claude-project-thread-d57h78.flowscript-272.pages.dev/editor.html
+- Verified on the preview with the Workplace Security SOP: live rename of
+  "Issued temporary badge & parking permit" updated all 3 spellings, diagram
+  kept 25 nodes / 31 edges; autocomplete after `->` listed the renamed shape.
+- Remaining: Guy's review and merge. Known unrelated bug: `-> @id` in an
+  indented decision branch creates a phantom node labelled with the node id.
