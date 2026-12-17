@@ -197,7 +197,8 @@ route-invariants validator and label wrapping).
       `test/output/compare/<fixture>.html` (classic | v2).
 - [x] Editor "Layout" dropdown (docs/editor.html, editor/index.html), also
       `?engine=v2`; both bundles rebuilt.
-- [ ] Check Guy's SOP in the Cloudflare branch preview with v2 selected.
+- [x] Checked Guy's SOP in the Cloudflare preview (Layout: v2), Dec 17. PR #55 (stacked on #54).
+- [ ] Guy's review of the v2 look; then decide whether v2 becomes the default.
 
 Known gaps / next steps:
 - Inbound joins (A6) share one center point; the validator's "share a
