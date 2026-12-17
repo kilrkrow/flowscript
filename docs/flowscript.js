@@ -5734,22 +5734,27 @@ function routeAll(doc, g, rank, dir, routes) {
     sidesOf.set(ge.i, [side, "N"]);
   }
   const joined = new Set;
-  const trunkOf = new Map;
-  const byIndex = new Map(g.edges.map((ge) => [ge.i, ge]));
-  for (const [i, pts] of results) {
-    const ge = byIndex.get(i);
-    if (ge.from === ge.to)
+  const groups = new Map;
+  for (const ge of g.edges) {
+    if (ge.from === ge.to || !results.has(ge.i))
       continue;
-    const key = `${ge.to}:${sidesOf.get(i)[1]}`;
-    const trunk = trunkOf.get(key);
-    if (!trunk) {
-      trunkOf.set(key, pts);
+    const key = `${ge.to}:${sidesOf.get(ge.i)[1]}`;
+    groups.set(key, [...groups.get(key) ?? [], ge.i]);
+  }
+  const lastRun = (p) => Math.abs(p[p.length - 1].x - p[p.length - 2].x) + Math.abs(p[p.length - 1].y - p[p.length - 2].y);
+  for (const members of groups.values()) {
+    if (members.length < 2)
       continue;
-    }
-    const cut = joinPoint(pts, trunk);
-    if (cut) {
-      results.set(i, cut);
-      joined.add(i);
+    const trunkI = members.reduce((a, b) => lastRun(results.get(b)) > lastRun(results.get(a)) ? b : a);
+    const trunk = results.get(trunkI);
+    for (const i of members) {
+      if (i === trunkI)
+        continue;
+      const cut = joinPoint(results.get(i), trunk);
+      if (cut) {
+        results.set(i, cut);
+        joined.add(i);
+      }
     }
   }
   for (const ge of g.edges) {
