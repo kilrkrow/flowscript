@@ -114,6 +114,12 @@ const server = Bun.serve({
       return new Response(file, { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } });
     }
 
+    // Monaco language support for the editor (rename, autocomplete, hints)
+    if (req.method === 'GET' && url.pathname === '/flowscript-language.js') {
+      const file = Bun.file(join(import.meta.dir, '../editor/flowscript-language.js'));
+      return new Response(file, { headers: { 'Content-Type': 'application/javascript; charset=utf-8' } });
+    }
+
     // Generate endpoint (document → LLM → SVG)
     if (req.method === 'POST' && url.pathname === '/generate') {
       try {

@@ -11,8 +11,15 @@ These notes let a resumed session continue. Update after each step.
   rename.ts (renameAt with re-parse check), complete.ts, diagnostics.ts.
   Exported from src/index.ts. Tests: test/language.test.ts.
 
+- Phases 2-4: editor/flowscript-language.js (own live-rename session, not
+  Monaco linkedEditing, which drops the session when a space is typed at the
+  end of a name). Wired into all three editor pages; server serves
+  /flowscript-language.js; Dockerfile copies it. Bundles rebuilt.
+  Local Playwright checks passed on editor/, docs/ and server /editor
+  (scripts were in /tmp, not committed).
+
 ## Next
-- Phase 2-4 glue: editor/flowscript-language.js (shared Monaco providers),
+- (done) Phase 2-4 glue: editor/flowscript-language.js (shared Monaco providers),
   copied to docs/ and served by server/ at /flowscript-language.js.
   Wire into editor/index.html, docs/editor.html, server/ui/editor.html.
 - Rebuild bundles: `bun run build:editor` then copy editor/flowscript.js to docs/.

@@ -149,7 +149,10 @@ function nodeCandidates(index: FlowIndex, line: number, col: number, ctx: Comple
     // Skip the half-typed name under the cursor (it parses as a node of its own).
     const elsewhere = occs.filter(o => !(o.line === line && o.startCol <= col && o.endCol >= ctx.startCol));
     if (occs.length > 0 && elsewhere.length === 0) continue;
-    const nearest = elsewhere.reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
+    // Rank by distance from the cursor line; the line being typed (usually
+    // the arrow's own source) ranks last.
+    const nearest = elsewhere.filter(o => o.line !== line)
+      .reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
     const needsQuote = /[,:{}"@#']|->|~>|(^|\s)\/\//.test(node.label);
     const insertText = needsQuote && !ctx.quoted && ctx.kind === 'node-name' ? `"${node.label}"` : undefined;
     out.push({
@@ -164,9 +167,13 @@ function nodeCandidates(index: FlowIndex, line: number, col: number, ctx: Comple
 }
 
 function conditionCandidates(index: FlowIndex): CompletionCandidate[] {
-  const used = new Set<string>(['yes', 'no']);
-  for (const e of index.doc?.edges ?? []) if (e.condition) used.add(e.condition);
-  return [...used].map((c, i) => ({
+  // Conditions already used in the file (their spelling wins), then yes/no.
+  const byKey = new Map<string, string>();
+  for (const e of index.doc?.edges ?? []) {
+    if (e.condition && !byKey.has(e.condition.toLowerCase())) byKey.set(e.condition.toLowerCase(), e.condition);
+  }
+  for (const c of ['yes', 'no']) if (!byKey.has(c)) byKey.set(c, c);
+  return [...byKey.values()].map((c, i) => ({
     label: `'${c}'`, insertText: `'${c}' `, detail: 'branch condition', kind: 'condition' as const, rank: 1500 + i,
   }));
 }

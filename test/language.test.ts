@@ -6,6 +6,8 @@ import {
   analyze, symbolAt, occurrencesOf, definitionOf, linkedRanges, textAt,
 } from '../src/language/analyze';
 import { renameAt, applyEdits, needsQuotes } from '../src/language/rename';
+import { completionContext, completionCandidates } from '../src/language/complete';
+import { diagnose, nearDuplicate } from '../src/language/diagnostics';
 
 const FIXTURES = join(import.meta.dir, 'fixtures');
 const fixtures = readdirSync(FIXTURES).filter(f => f.endsWith('.flow'));
@@ -154,5 +156,85 @@ describe('linked editing ranges', () => {
     const idx = analyze(src);
     expect(linkedRanges(src, idx, 2, 10)!.map(r => r.line)).toEqual([1, 2]);
     expect(linkedRanges(src, idx, 3, 2)).toBeNull();
+  });
+});
+
+describe('autocomplete', () => {
+  const src = [
+    '#start Start',
+    '#decision Is there a security incident?',
+    "  -> Yes: Call the Police",
+    '  -> No: Document',
+    'Call the Police',
+    '',
+  ].join('\n');
+  const idx = analyze(src);
+  const ctxAt = (text: string) => {
+    const s = src.replace(/\n$/, '\n' + text);
+    return { s, ctx: completionContext(s, 6, text.length + 1) };
+  };
+
+  test('after an arrow: shape names, conditions, keywords', () => {
+    const { s, ctx } = ctxAt('Document -> Ca');
+    expect(ctx?.kind).toBe('node-name');
+    expect(ctx?.startCol).toBe(13);
+    const labels = completionCandidates(s, analyze(s), 6, 15, ctx!).map(c => c.label);
+    expect(labels).toContain('Call the Police');
+    expect(labels).toContain("'Yes'");
+    expect(labels).not.toContain("'yes'");
+  });
+
+  test('after a condition the target is a name', () => {
+    expect(ctxAt("  -> 'no' Cal").ctx).toMatchObject({ kind: 'node-name', conditionAllowed: false });
+    expect(ctxAt('  -> no: Cal').ctx).toMatchObject({ kind: 'node-name', conditionAllowed: false });
+  });
+
+  test('keywords, directives, values, aliases', () => {
+    expect(ctxAt('#dec').ctx?.kind).toBe('shape-keyword');
+    expect(ctxAt('A -> #e').ctx?.kind).toBe('shape-keyword');
+    expect(ctxAt('@th').ctx?.kind).toBe('directive');
+    const v = ctxAt('@theme c');
+    expect(v.ctx).toMatchObject({ kind: 'directive-value', key: 'theme' });
+    expect(completionCandidates(v.s, idx, 6, 9, v.ctx!).map(c => c.label)).toContain('clean');
+    expect(ctxAt('A -> @po').ctx?.kind).toBe('alias');
+  });
+
+  test('nothing inside comments, frontmatter or style blocks', () => {
+    expect(ctxAt('// -> Ca').ctx).toBeNull();
+    expect(ctxAt('A { fill: re').ctx).toBeNull();
+    expect(completionContext('---\ntitle: x\n---\n', 2, 3)).toBeNull();
+  });
+
+  test('names that need quotes are inserted quoted', () => {
+    const s2 = '#process "Fix: retry"\nStart -> ';
+    const ctx = completionContext(s2, 2, 10)!;
+    const c = completionCandidates(s2, analyze(s2), 2, 10, ctx).find(x => x.label === 'Fix: retry');
+    expect(c?.insertText).toBe('"Fix: retry"');
+  });
+});
+
+describe('hints', () => {
+  test('near-duplicate names get a warning with a fix', () => {
+    const src = ['Call the Police', 'Start -> Call the police', 'Start -> Call the Police'].join('\n');
+    const d = diagnose(analyze(src)).filter(x => x.severity === 'warning');
+    expect(d.length).toBe(1);
+    expect(d[0].range.line).toBe(2);
+    expect(d[0].fix?.text).toBe('Call the Police');
+  });
+  test('nearDuplicate', () => {
+    expect(nearDuplicate('Document', 'document')).toBe(true);
+    expect(nearDuplicate('Review report', 'Review reports')).toBe(true);
+    expect(nearDuplicate('Yes', 'No')).toBe(false);
+    expect(nearDuplicate('Call the Police', 'Call Security Force')).toBe(false);
+  });
+  test('issue #18: the orphaned shape is flagged', () => {
+    const src = [
+      '#decision Is there a security incident?',
+      '  -> Yes: Call Security Force',
+      '  -> No: Document',
+      'Call the Police',
+    ].join('\n');
+    const info = diagnose(analyze(src)).filter(x => x.severity === 'info');
+    expect(info.map(i => i.message).join()).toContain('Call the Police');
   });
 });
