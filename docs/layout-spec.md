@@ -16,12 +16,14 @@ either engine's result.
 
 | How | Effect |
 |---|---|
-| `@engine v2` directive in the `.flow` | v2 for this document |
+| (nothing) | v2, the default since Dec 17 2026 (`@routing bezier`/`polyline` documents keep classic) |
 | `@engine classic` | old engine (grid / dagre + router) |
-| `render(src, { engine: 'v2' })` | API override (wins over the directive) |
-| Editor "Engine" dropdown (or `?engine=v2` in the URL) | passes the option above |
+| `@engine v2` | v2, even with non-orthogonal `@routing` |
+| `render(src, { engine: 'classic' })` | API override (wins over the directive) |
+| Editor "Layout" dropdown (or `?engine=classic` in the URL) | passes the option above |
 
-Default stays `classic` until v2 is accepted, then flips.
+Milestones: tag `milestone/layout-v2-optin` (commit 45b6c6c, v2 opt-in) and
+`milestone/layout-v2-default` (v2 default).
 
 ## 2. Inputs the engine must handle (feature inventory)
 
@@ -72,8 +74,10 @@ checked from geometry (`test/helpers/v2-aesthetics.ts`).
   (Z or U through a channel). Never more than needed, never a jog of a few
   pixels.
 - **A6 Tidy merges.** Edges into a shared target (End) arrive on different
-  sides where they can (N, then W/E toward the source). Edges that must share
-  a side join on one trunk and meet at the center point, not as a fan.
+  sides where they can (N, then W/E toward the source). When two must share
+  a side, the first keeps the arrow and the other stops where it meets that
+  line (a T-join, no second arrowhead), so no two lines run on top of each
+  other.
 - **A7 Side-step merges.** When a decision's branch B goes to one node and
   comes straight back to the other branch's target T (`D -no-> B -> T`,
   `D -yes-> T`), B sits on the **same row as T**, beside it. D's branch to T
@@ -198,11 +202,13 @@ route-invariants validator and label wrapping).
 - [x] Editor "Layout" dropdown (docs/editor.html, editor/index.html), also
       `?engine=v2`; both bundles rebuilt.
 - [x] Checked Guy's SOP in the Cloudflare preview (Layout: v2), Dec 17. PR #55 (stacked on #54).
-- [ ] Guy's review of the v2 look; then decide whether v2 becomes the default.
+- [x] Guy approved the v2 look ("Beautiful", Dec 17). v2 is now the default;
+      classic tests pin `@engine classic` via `test/helpers/classic.ts`.
+- [x] A6 merges are T-joins (`RouteResult.noArrow`), fixing End's shared left side.
 
 Known gaps / next steps:
-- Inbound joins (A6) share one center point; the validator's "share a
-  port/trunk" check is relaxed for v2 joins in the v2 test only.
+- The classic validator's "share a port/trunk" check is relaxed for v2
+  T-joins in the v2 test only.
 - Groups: the box is drawn around members but nothing stops a non-member
   from sitting inside it.
 - LR/RL/BT are implemented by rotating the TB placement; no fixture covers

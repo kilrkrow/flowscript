@@ -39,7 +39,7 @@ const SHAPE_KEYWORDS = new Set([
 
 const DIRECTIVE_KEYS = new Set([
   'theme', 'direction', 'spacing', 'font', 'routing', 'corner-radius',
-  'connections', 'line-jumps', 'layout',
+  'connections', 'line-jumps', 'layout', 'engine',
 ]);
 
 /**

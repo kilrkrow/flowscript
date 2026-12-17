@@ -14,7 +14,7 @@ import { routeEdges, findRoute } from '../src/layout/router.js';
 import { getPortForNodeShape } from '../src/layout/shape-ports.js';
 import type { FlowDocument, FlowEdge, FlowNode } from '../src/parser/ast.js';
 import type { RouteResult } from '../src/layout/router.js';
-import { routeViolations } from './helpers/route-invariants.js';
+import { routeViolations, edgeName } from './helpers/route-invariants.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(__dirname, 'fixtures');
@@ -36,6 +36,11 @@ function sideAt(n: FlowNode, p: Pt): Side | null {
   return null;
 }
 
+function onSeg(p: Pt, a: Pt, b: Pt): boolean {
+  if (a.x === b.x) return Math.abs(p.x - a.x) < 0.5 && p.y >= Math.min(a.y, b.y) - 0.5 && p.y <= Math.max(a.y, b.y) + 0.5;
+  return Math.abs(p.y - a.y) < 0.5 && p.x >= Math.min(a.x, b.x) - 0.5 && p.x <= Math.max(a.x, b.x) + 0.5;
+}
+
 function pts(doc: FlowDocument, routes: Map<string, RouteResult>, e: FlowEdge): Pt[] {
   return findRoute(routes, doc, e)!.waypoints!;
 }
@@ -51,7 +56,13 @@ function aestheticViolations(doc: FlowDocument, routes: Map<string, RouteResult>
     // A1 / A2: ports are side centers (diamond tips), never a diamond's N exit.
     const s = sideAt(from, p[0]), t = sideAt(to, p[p.length - 1]);
     if (!s) out.push(`${name(e)}: does not leave from a side center`);
-    if (!t) out.push(`${name(e)}: does not land on a side center`);
+    if (findRoute(routes, doc, e)!.noArrow) {
+      // A6 merge: it must end on the line of another edge into the same node.
+      const end = p[p.length - 1];
+      const onOther = doc.edges.some(o => o !== e && o.to === e.to && !findRoute(routes, doc, o)!.noArrow &&
+        pts(doc, routes, o).some((q, i, arr) => i > 0 && onSeg(end, arr[i - 1], q)));
+      if (!onOther) out.push(`${name(e)}: merge does not meet another edge into the same node`);
+    } else if (!t) out.push(`${name(e)}: does not land on a side center`);
     if (from.shape === 'decision' && s === 'N') out.push(`${name(e)}: decision exits N`);
     // A5: never more than three bends; never a jog shorter than 10px.
     if (p.length - 2 > 3) out.push(`${name(e)}: ${p.length - 2} bends`);
@@ -71,7 +82,7 @@ function aestheticViolations(doc: FlowDocument, routes: Map<string, RouteResult>
     if (e.from === e.to) continue;
     const p = pts(doc, routes, e);
     bump(`${e.from}:${sideAt(doc.nodes.get(e.from)!, p[0])}`, 'out');
-    bump(`${e.to}:${sideAt(doc.nodes.get(e.to)!, p[p.length - 1])}`, 'in');
+    if (!findRoute(routes, doc, e)!.noArrow) bump(`${e.to}:${sideAt(doc.nodes.get(e.to)!, p[p.length - 1])}`, 'in');
     degree.set(e.from, (degree.get(e.from) ?? 0) + 1);
     degree.set(e.to, (degree.get(e.to) ?? 0) + 1);
   }
@@ -84,6 +95,8 @@ function aestheticViolations(doc: FlowDocument, routes: Map<string, RouteResult>
   // Correctness invariants; joins into one target (A6) are allowed to share.
   for (const v of routeViolations(doc, routes)) {
     if (/share a (port|trunk)/.test(v)) continue;
+    // A merge ends on the trunk, which may run inside the target's margin.
+    if (/arrives from inside its target/.test(v) && doc.edges.some(e => findRoute(routes, doc, e)!.noArrow && v.startsWith(edgeName(doc, e.from, e.to, e.condition)))) continue;
     out.push(v);
   }
   return out;
@@ -152,13 +165,22 @@ describe("v2 engine: Guy's Workplace Security SOP", () => {
 });
 
 describe('v2 engine: switch', () => {
-  it('the classic engine stays the default', () => {
-    const doc = parse(readFileSync(join(FIXTURES, 'security-sop.flow'), 'utf8'));
+  const src = readFileSync(join(FIXTURES, 'security-sop.flow'), 'utf8');
+  const n = (doc: FlowDocument, p: string) => [...doc.nodes.values()].find(x => x.label.startsWith(p))!;
+
+  it('v2 is the default', () => {
+    const doc = parse(src);
+    layoutDocument(doc);
+    routeEdges(doc);
+    expect(n(doc, 'Employee registers').y).toBe(n(doc, 'Show government ID').y);
+  });
+
+  it('@engine classic switches back to the classic engine', () => {
+    const doc = parse('@engine classic\n' + src.replace(/^---[\s\S]*?---\n/, ''));
     layoutDocument(doc);
     const routes = routeEdges(doc);
-    // Classic dagre fallback does not put the side-stepped node beside its target.
-    const n = (p: string) => [...doc.nodes.values()].find(x => x.label.startsWith(p))!;
-    expect(n('Employee registers').y).not.toBe(n('Show government ID').y);
+    // The classic dagre fallback does not put the side-stepped node beside its target.
+    expect(n(doc, 'Employee registers').y).not.toBe(n(doc, 'Show government ID').y);
     expect(routes.size).toBe(doc.edges.length);
   });
 });

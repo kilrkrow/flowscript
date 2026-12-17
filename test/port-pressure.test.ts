@@ -17,9 +17,9 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument } from '../src/layout/dagre-layout.js';
+import { layoutDocument } from './helpers/classic.js';
 import { routeEdges, findRoute } from '../src/layout/router.js';
-import { render } from '../src/index.js';
+import { render } from './helpers/classic.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

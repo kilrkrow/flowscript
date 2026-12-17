@@ -40,6 +40,8 @@ export interface RouteResult {
    * when crossings happen. Retry/dashed edges yield to normal edges.
    */
   yieldOnCross?: boolean;
+  /** The edge ends on another edge's line (a merge) and draws no arrowhead. */
+  noArrow?: boolean;
 }
 
 export interface RouterStrategy {

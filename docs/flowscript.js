@@ -50,7 +50,8 @@ var DIRECTIVE_KEYS = new Set([
   "corner-radius",
   "connections",
   "line-jumps",
-  "layout"
+  "layout",
+  "engine"
 ]);
 function tokenize(source) {
   const tokens = [];
@@ -5115,7 +5116,10 @@ var STUB_HALF = 8;
 var PARALLEL_MIN = 10;
 var routesForDoc = new WeakMap;
 function isV2(doc) {
-  return getDirective(doc, "engine", "classic").toLowerCase() === "v2";
+  const engine = getDirective(doc, "engine", "").toLowerCase();
+  if (engine)
+    return engine !== "classic";
+  return getRouting(doc) === "orthogonal";
 }
 function getV2Routes(doc) {
   return routesForDoc.get(doc);
@@ -5558,6 +5562,12 @@ function simplify2(pts) {
   }
   return out;
 }
+function pathLen(pts) {
+  let s = 0;
+  for (let i = 1;i < pts.length; i++)
+    s += Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y);
+  return s;
+}
 function rawBase(pts) {
   let len = 0, bends = 0, pdx = 0, pdy = 0;
   for (let i = 1;i < pts.length; i++) {
@@ -5723,12 +5733,32 @@ function routeAll(doc, g, rank, dir, routes) {
     results.set(ge.i, simplify2(pts));
     sidesOf.set(ge.i, [side, "N"]);
   }
+  const joined = new Set;
+  const trunkOf = new Map;
+  const byIndex = new Map(g.edges.map((ge) => [ge.i, ge]));
+  for (const [i, pts] of results) {
+    const ge = byIndex.get(i);
+    if (ge.from === ge.to)
+      continue;
+    const key = `${ge.to}:${sidesOf.get(i)[1]}`;
+    const trunk = trunkOf.get(key);
+    if (!trunk) {
+      trunkOf.set(key, pts);
+      continue;
+    }
+    const cut = joinPoint(pts, trunk);
+    if (cut) {
+      results.set(i, cut);
+      joined.add(i);
+    }
+  }
   for (const ge of g.edges) {
     const pts = results.get(ge.i);
     if (!pts)
       continue;
     const text = ge.e.label ?? ge.e.condition;
     routes.set(edgeId(ge.i, ge.e), {
+      ...joined.has(ge.i) ? { noArrow: true } : {},
       pathData: waypointsToRoundedPath(pts, radius),
       labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from))) : pts[0],
       waypoints: pts.map((p) => ({ x: p.x, y: p.y })),
@@ -5738,6 +5768,36 @@ function routeAll(doc, g, rank, dir, routes) {
   if (getDirective(doc, "line-jumps", "on").toLowerCase() !== "off")
     applyLineJumps(doc, routes, radius);
   return failed;
+}
+function onSeg(p, a, b) {
+  const eps = 0.5;
+  if (Math.abs(a.x - b.x) < eps)
+    return Math.abs(p.x - a.x) < eps && p.y >= Math.min(a.y, b.y) - eps && p.y <= Math.max(a.y, b.y) + eps;
+  return Math.abs(p.y - a.y) < eps && p.x >= Math.min(a.x, b.x) - eps && p.x <= Math.max(a.x, b.x) + eps;
+}
+function onPath(p, path) {
+  for (let i = 1;i < path.length; i++)
+    if (onSeg(p, path[i - 1], path[i]))
+      return true;
+  return false;
+}
+function joinPoint(pts, trunk) {
+  let k = pts.length - 1;
+  if (!onPath(pts[k], trunk))
+    return null;
+  while (k > 0 && onPath(pts[k - 1], trunk))
+    k--;
+  if (k === 0)
+    return null;
+  const a = pts[k - 1], b = pts[k];
+  const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const dx = Math.sign(a.x - b.x), dy = Math.sign(a.y - b.y);
+  let t = 0;
+  while (t + 1 <= len && onPath({ x: b.x + dx * (t + 1), y: b.y + dy * (t + 1) }, trunk))
+    t++;
+  const cut = { x: b.x + dx * t, y: b.y + dy * t };
+  const out = [...pts.slice(0, k), cut];
+  return out.length >= 2 && pathLen(out) < pathLen(pts) ? simplify2(out) : null;
 }
 function around(vals, a, b) {
   const lo = Math.min(a, b) - 4 * TRACK, hi = Math.max(a, b) + 4 * TRACK;
@@ -6636,7 +6696,7 @@ function renderEdges(doc, routes, theme) {
       fill: "none",
       stroke: semanticStroke,
       "stroke-width": theme.edge.strokeWidth,
-      "marker-end": `url(#${markerId})`,
+      ...route.noArrow ? {} : { "marker-end": `url(#${markerId})` },
       class: ["fs-edge-path", semanticClass].filter(Boolean).join(" "),
       ...isDashed ? { "stroke-dasharray": "6,3" } : {}
     }));

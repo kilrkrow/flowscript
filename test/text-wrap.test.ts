@@ -9,8 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { wrapLabelBalanced } from '../src/layout/text-wrap.js';
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument } from '../src/layout/dagre-layout.js';
-import { render } from '../src/index.js';
+import { layoutDocument } from './helpers/classic.js';
+import { render } from './helpers/classic.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

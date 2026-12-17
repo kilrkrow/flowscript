@@ -12,7 +12,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument, getGridMeta } from '../src/layout/dagre-layout.js';
+import { layoutDocument, getGridMeta } from './helpers/classic.js';
 import { routeEdges } from '../src/layout/router.js';
 import type { FlowDocument } from '../src/parser/ast.js';
 import type { RouteResult } from '../src/layout/router.js';

@@ -346,7 +346,7 @@ function renderEdges(doc: FlowDocument, routes: Map<string, RouteResult>, theme:
       fill: 'none',
       stroke: semanticStroke,
       'stroke-width': theme.edge.strokeWidth,
-      'marker-end': `url(#${markerId})`,
+      ...(route.noArrow ? {} : { 'marker-end': `url(#${markerId})` }),
       class: ['fs-edge-path', semanticClass].filter(Boolean).join(' '),
       ...(isDashed ? { 'stroke-dasharray': '6,3' } : {}),
     }));

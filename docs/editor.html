@@ -375,8 +375,8 @@ html, body {
     <option value="clean-dark" selected>Diagram: Dark</option>
   </select>
   <select id="layoutEngine" title="Layout engine (docs/layout-spec.md)">
+    <option value="v2">Layout: v2</option>
     <option value="classic">Layout: Classic</option>
-    <option value="v2">Layout: v2 (preview)</option>
   </select>
   <div class="spacer"></div>
   <span class="status" id="status"></span>
@@ -709,10 +709,11 @@ let lastSvg = '';
 // Diagram theme — independent of shell light/dark toggle.
 // Defaults to match the initial shell theme (set by initTheme before Monaco loads).
 let diagramThemeName = localStorage.getItem('fs-diagram-theme') ?? 'clean-dark';
-// Layout engine: ?engine=v2 in the URL wins, then the saved choice.
+// Layout engine: ?engine=classic in the URL wins, then the saved choice.
+// v2 is the default (docs/layout-spec.md).
 let layoutEngine = new URLSearchParams(location.search).get('engine')
-  ?? localStorage.getItem('fs-layout-engine') ?? 'classic';
-if (layoutEngine !== 'v2') layoutEngine = 'classic';
+  ?? localStorage.getItem('fs-layout-engine') ?? 'v2';
+if (layoutEngine !== 'classic') layoutEngine = 'v2';
 
 // ============================================================
 // Monaco setup

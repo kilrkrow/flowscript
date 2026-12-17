@@ -10,7 +10,7 @@
 
 import { describe, it, expect } from 'bun:test';
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument as layout } from '../src/layout/dagre-layout.js';
+import { layoutDocument as layout } from './helpers/classic.js';
 import { routeEdges as route, findRoute } from '../src/layout/router.js';
 
 function pipeline(source: string) {

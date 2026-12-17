@@ -10,7 +10,7 @@
  */
 
 import type { FlowDocument, FlowNode, FlowEdge, Direction } from '../../parser/ast.js';
-import { getDirection, getDirective } from '../../parser/ast.js';
+import { getDirection, getDirective, getRouting } from '../../parser/ast.js';
 import { getPortForNodeShape } from '../shape-ports.js';
 import { sizeNodeForLayout } from '../dagre-layout.js';
 import { wrapLabelBalanced } from '../text-wrap.js';
@@ -40,7 +40,11 @@ const PARALLEL_MIN = 10;    // closest two parallel edges may run
 const routesForDoc: WeakMap<FlowDocument, Map<string, RouteResult>> = new WeakMap();
 
 export function isV2(doc: FlowDocument): boolean {
-  return getDirective(doc, 'engine', 'classic').toLowerCase() === 'v2';
+  const engine = getDirective(doc, 'engine', '').toLowerCase();
+  if (engine) return engine !== 'classic';
+  // v2 is the default; it draws orthogonal edges only, so bezier/polyline
+  // documents keep the classic engine unless they ask for v2.
+  return getRouting(doc) === 'orthogonal';
 }
 
 export function getV2Routes(doc: FlowDocument): Map<string, RouteResult> | undefined {
@@ -643,11 +647,34 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
     sidesOf.set(ge.i, [side, 'N']);
   }
 
+  // A6 tidy merges: when several edges land on one side of a node, the one
+  // with the longest final run keeps the arrow; the others stop where they
+  // meet its line (a T-join), so no two lines run on top of each other.
+  const joined = new Set<number>();
+  const groups = new Map<string, number[]>();
+  for (const ge of g.edges) {
+    if (ge.from === ge.to || !results.has(ge.i)) continue;
+    const key = `${ge.to}:${sidesOf.get(ge.i)![1]}`;
+    groups.set(key, [...(groups.get(key) ?? []), ge.i]);
+  }
+  const lastRun = (p: Pt[]) => Math.abs(p[p.length - 1].x - p[p.length - 2].x) + Math.abs(p[p.length - 1].y - p[p.length - 2].y);
+  for (const members of groups.values()) {
+    if (members.length < 2) continue;
+    const trunkI = members.reduce((a, b) => lastRun(results.get(b)!) > lastRun(results.get(a)!) ? b : a);
+    const trunk = results.get(trunkI)!;
+    for (const i of members) {
+      if (i === trunkI) continue;
+      const cut = joinPoint(results.get(i)!, trunk);
+      if (cut) { results.set(i, cut); joined.add(i); }
+    }
+  }
+
   for (const ge of g.edges) {
     const pts = results.get(ge.i);
     if (!pts) continue;
     const text = ge.e.label ?? ge.e.condition;
     routes.set(edgeId(ge.i, ge.e), {
+      ...(joined.has(ge.i) ? { noArrow: true } : {}),
       pathData: waypointsToRoundedPath(pts, radius),
       labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from))) : pts[0],
       waypoints: pts.map(p => ({ x: p.x, y: p.y })),
@@ -656,6 +683,37 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
   }
   if (getDirective(doc, 'line-jumps', 'on').toLowerCase() !== 'off') applyLineJumps(doc, routes, radius);
   return failed;
+}
+
+function onSeg(p: Pt, a: Pt, b: Pt): boolean {
+  const eps = 0.5;
+  if (Math.abs(a.x - b.x) < eps) return Math.abs(p.x - a.x) < eps && p.y >= Math.min(a.y, b.y) - eps && p.y <= Math.max(a.y, b.y) + eps;
+  return Math.abs(p.y - a.y) < eps && p.x >= Math.min(a.x, b.x) - eps && p.x <= Math.max(a.x, b.x) + eps;
+}
+function onPath(p: Pt, path: Pt[]): boolean {
+  for (let i = 1; i < path.length; i++) if (onSeg(p, path[i - 1], path[i])) return true;
+  return false;
+}
+
+/**
+ * Cut `pts` where it first meets `trunk` for good: the returned path ends on
+ * the trunk's line, and everything after that point (which ran along the
+ * trunk) is dropped. Null when the two paths do not share their last stretch.
+ */
+function joinPoint(pts: Pt[], trunk: Pt[]): Pt[] | null {
+  let k = pts.length - 1;
+  if (!onPath(pts[k], trunk)) return null;
+  while (k > 0 && onPath(pts[k - 1], trunk)) k--;
+  if (k === 0) return null;                 // the whole path is the trunk
+  const a = pts[k - 1], b = pts[k];
+  // Walk from b back toward a while still on the trunk; stop at the first gap.
+  const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const dx = Math.sign(a.x - b.x), dy = Math.sign(a.y - b.y);
+  let t = 0;
+  while (t + 1 <= len && onPath({ x: b.x + dx * (t + 1), y: b.y + dy * (t + 1) }, trunk)) t++;
+  const cut = { x: b.x + dx * t, y: b.y + dy * t };
+  const out = [...pts.slice(0, k), cut];
+  return out.length >= 2 && pathLen(out) < pathLen(pts) ? simplify(out) : null;
 }
 
 /** Tracks for the middle leg: those spanning a..b (plus a little), and the outer ones. */
