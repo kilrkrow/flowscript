@@ -82,9 +82,10 @@ checked from geometry (`test/helpers/v2-aesthetics.ts`).
   center with one straight horizontal. (Guy's example: "no" from
   "Pre-registered in Visitor System?" → top of "Employee registers visitor",
   whose right side feeds "Show government ID".)
-- **A8 Branch sides.** `no`/`false` goes West, `yes`/`true` goes straight down
-  (or East when the down slot belongs to the other branch per A7). Extra
-  custom branches go E, then W. Side-stepped branches go to the no-side.
+- **A8 Branch sides.** `no`/`false` goes West, `yes`/`true` goes straight down.
+  In a side-step (A7) the branch that goes straight to the shared target T
+  goes down; the side-stepped branch goes West if it is `no`, East if it is
+  `yes`. Extra custom branches go W, then E.
 - **A9 Loops.** Back-edges leave a side, run up a channel outside every box
   they pass, and land on the target's side center facing that channel
   (U shape, two bends). They never cut back through the column.
@@ -182,10 +183,28 @@ the classic post-pass.
 
 ## STATUS (resume notes)
 
-Kept current so a resumed run can pick up.
+Kept current so a resumed run can pick up. Branch `claude/project-thread-rh144g`
+(built on PR 54's branch, so it includes the dagre-router, the
+route-invariants validator and label wrapping).
 
 - [x] Spec drafted
-- [ ] v2 engine (`src/layout/v2/`) behind `@engine v2`
-- [ ] Tests
-- [ ] Side-by-side renders of all fixtures
-- [ ] Editor engine dropdown, bundles rebuilt, preview checked
+- [x] v2 engine in `src/layout/v2/engine.ts`, behind `@engine v2` /
+      `render(src, { engine: 'v2' })`. Hooks: `layoutDocument` (dagre-layout.ts)
+      calls `layoutV2`, `routeEdges` (router.ts) returns the routes v2 made.
+- [x] Tests: `test/v2-engine.test.ts` (A1, A2, A4, A5, invariants on every
+      fixture; A3/A7/A10 on Guy's SOP). Full suite green.
+- [x] Side by side: `bun scripts/compare-engines.ts` writes
+      `test/output/compare/<fixture>.html` (classic | v2).
+- [x] Editor "Layout" dropdown (docs/editor.html, editor/index.html), also
+      `?engine=v2`; both bundles rebuilt.
+- [ ] Check Guy's SOP in the Cloudflare branch preview with v2 selected.
+
+Known gaps / next steps:
+- Inbound joins (A6) share one center point; the validator's "share a
+  port/trunk" check is relaxed for v2 joins in the v2 test only.
+- Groups: the box is drawn around members but nothing stops a non-member
+  from sitting inside it.
+- LR/RL/BT are implemented by rotating the TB placement; no fixture covers
+  them yet.
+- Speed: ~120 ms warm for the SOP (classic ~50 ms). Candidate search could
+  be narrowed further if the editor feels sluggish.

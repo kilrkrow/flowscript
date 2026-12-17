@@ -11,6 +11,10 @@ import type { FlowDocument, FlowNode, FlowLane, Direction } from '../parser/ast.
 import { wrapLabelBalanced } from './text-wrap.js';
 import { getDirection, getDirective } from '../parser/ast.js';
 import { gridLayout, shouldUseGridLayout, type GridLayoutMeta } from './grid-layout.js';
+import { isV2, layoutV2 } from './v2/engine.js';
+
+/** Node sizing (balanced label wrap) shared with the v2 engine. */
+export { sizeDagreNode as sizeNodeForLayout };
 
 /**
  * Last grid layout metadata from the most recent call to layoutDocument
@@ -63,7 +67,7 @@ const MAX_DECISION_LINE_CHARS = 20;
  * narrow and grow in height instead; the lines are stored on the node so
  * the renderer draws exactly what was measured.
  */
-function sizeDagreNode(node: FlowNode): { width: number; height: number } {
+export function sizeDagreNode(node: FlowNode): { width: number; height: number } {
   const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
   if (node.shape === 'circle') {
     node.labelLines = undefined;
@@ -98,6 +102,12 @@ function sizeDagreNode(node: FlowNode): { width: number; height: number } {
  * Run dagre layout on the document, assigning positions to all nodes.
  */
 export function layoutDocument(doc: FlowDocument): void {
+  // Layout engine v2 (docs/layout-spec.md) places and routes in one pass.
+  if (isV2(doc)) {
+    gridMetaForDoc.delete(doc);
+    layoutV2(doc);
+    return;
+  }
   // Structured grid layout is the default for plain TB flows. It does
   // its own footprint sizing and placement; dagre is bypassed.
   if (shouldUseGridLayout(doc)) {

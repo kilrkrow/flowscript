@@ -22,6 +22,7 @@ import {
 import {
   createDagreRouteContext, adjustDecisionExitsForDagre, routeDagreEdge, placeDagreLabel,
 } from './dagre-router.js';
+import { isV2, getV2Routes } from './v2/engine.js';
 
 export interface RouteResult {
   /** SVG path data string (M, L, Q, C commands) */
@@ -49,6 +50,9 @@ export interface RouterStrategy {
  * Route all edges in the document using the configured routing style.
  */
 export function routeEdges(doc: FlowDocument): Map<string, RouteResult> {
+  // v2 routes during layout; hand back its result.
+  const v2 = isV2(doc) ? getV2Routes(doc) : undefined;
+  if (v2) return v2;
   const style = getRouting(doc);
   const cornerRadius = parseInt(getDirective(doc, 'corner-radius', '8'), 10);
   const routes = new Map<string, RouteResult>();
@@ -1855,7 +1859,7 @@ function buildOrthogonalWaypoints(
  * Convert a series of waypoints into an SVG path with rounded corners
  * using quadratic Bezier curves at bends.
  */
-function waypointsToRoundedPath(points: Port[], radius: number): string {
+export function waypointsToRoundedPath(points: Port[], radius: number): string {
   if (points.length < 2) return '';
   if (points.length === 2) {
     return `M${points[0].x},${points[0].y} L${points[1].x},${points[1].y}`;
@@ -2019,7 +2023,7 @@ interface Segment {
  * later edge in the document yields. This keeps the visual deterministic
  * without requiring a full ranking pass.
  */
-function applyLineJumps(
+export function applyLineJumps(
   doc: FlowDocument,
   routes: Map<string, RouteResult>,
   cornerRadius: number,

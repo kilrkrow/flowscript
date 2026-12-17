@@ -321,6 +321,10 @@ html, body {
     <option value="clean">Diagram: Light</option>
     <option value="clean-dark" selected>Diagram: Dark</option>
   </select>
+  <select id="layoutEngine" title="Layout engine (docs/layout-spec.md)">
+    <option value="classic">Layout: Classic</option>
+    <option value="v2">Layout: v2 (preview)</option>
+  </select>
   <div class="spacer"></div>
   <span class="status" id="status"></span>
   <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
@@ -645,6 +649,10 @@ let lastSvg = '';
 // Diagram theme — independent of shell light/dark toggle.
 // Defaults to match the initial shell theme (set by initTheme before Monaco loads).
 let diagramThemeName = localStorage.getItem('fs-diagram-theme') ?? 'clean-dark';
+// Layout engine: ?engine=v2 in the URL wins, then the saved choice.
+let layoutEngine = new URLSearchParams(location.search).get('engine')
+  ?? localStorage.getItem('fs-layout-engine') ?? 'classic';
+if (layoutEngine !== 'v2') layoutEngine = 'classic';
 
 // ============================================================
 // Monaco setup
@@ -788,7 +796,7 @@ function doRender() {
 
   const t0 = performance.now();
   try {
-    const svg = render(source, { theme: resolveTheme(diagramThemeName) });
+    const svg = render(source, { engine: layoutEngine, theme: resolveTheme(diagramThemeName) });
     const elapsed = (performance.now() - t0).toFixed(1);
     lastSvg = svg;
 
@@ -976,6 +984,13 @@ document.addEventListener('mouseup', () => {
 const themeToggle = document.getElementById('themeToggle');
 
 const diagramThemeSelect = document.getElementById('diagramTheme');
+const layoutEngineSelect = document.getElementById('layoutEngine');
+layoutEngineSelect.value = layoutEngine;
+layoutEngineSelect.addEventListener('change', () => {
+  layoutEngine = layoutEngineSelect.value;
+  localStorage.setItem('fs-layout-engine', layoutEngine);
+  doRender();
+});
 
 function applyDiagramTheme(name) {
   diagramThemeName = name;

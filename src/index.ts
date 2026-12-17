@@ -40,6 +40,8 @@ export interface RenderToSVGOptions {
   theme?:     Theme;
   padding?:   number;
   watermark?: WatermarkConfig;
+  /** Layout engine: 'classic' (default) or 'v2'. Overrides `@engine`. */
+  engine?:    'classic' | 'v2';
 }
 
 /**
@@ -47,6 +49,10 @@ export interface RenderToSVGOptions {
  */
 export function render(source: string, options: RenderToSVGOptions = {}): string {
   const doc = parse(source);
+  if (options.engine) {
+    doc.directives = doc.directives.filter(d => d.key !== 'engine');
+    doc.directives.push({ key: 'engine', value: options.engine });
+  }
   layoutDocument(doc);
   const routes = routeEdges(doc);
   // Theme priority: explicit option → @theme directive → 'clean' default

@@ -50,6 +50,8 @@ src/themes/      clean.ts             → stroke, fill, font tokens
 
 `getGridMeta(doc)` returns the `GridLayoutMeta` if grid layout ran, or `undefined` for dagre.
 
+- **Layout engine v2** (`src/layout/v2/engine.ts`, opt-in via `@engine v2` or `render(src, { engine: 'v2' })`): places and routes in one pass per `docs/layout-spec.md` (the "normal Visio" rules). None of the classic rules below apply to it. Compare engines with `bun scripts/compare-engines.ts`; tests in `test/v2-engine.test.ts`.
+
 ### Router — three edge classes
 
 1. **Local edges** (`routeGridLocal`): same-column forward edges within one row step. L-shaped or straight.
