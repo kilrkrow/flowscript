@@ -285,6 +285,11 @@ function parse(source) {
   const parser = new Parser(tokens);
   return parser.parse();
 }
+function parseDetailed(source) {
+  const parser = new Parser(tokenize(source));
+  const doc = parser.parse();
+  return { doc, occurrences: parser.occurrences, aliases: parser.aliasOccurrences };
+}
 
 class Parser {
   pos = 0;
@@ -295,6 +300,8 @@ class Parser {
   implicitPrev = null;
   nodeCounter = 0;
   idMap = new Map;
+  occurrences = [];
+  aliasOccurrences = [];
   constructor(tokens) {
     this.tokens = tokens;
     this.doc = {
@@ -517,15 +524,21 @@ class Parser {
     const shapeToken = this.advance();
     const shape = shapeToken.value;
     let label = "";
+    let firstTok = null;
+    let lastTok = null;
     if (this.peek().type === "STRING") {
-      label = this.advance().value;
+      firstTok = lastTok = this.advance();
+      label = firstTok.value;
     } else if (this.peek().type === "TEXT") {
-      label = this.advance().value;
+      firstTok = lastTok = this.advance();
+      label = firstTok.value;
       while (this.peek().type === "COLON") {
         const savedPos = this.pos;
+        const prevLast = lastTok;
         this.advance();
         if (this.peek().type === "TEXT") {
-          label += ": " + this.advance().value;
+          lastTok = this.advance();
+          label += ": " + lastTok.value;
         } else {
           this.pos = savedPos;
           break;
@@ -533,6 +546,7 @@ class Parser {
         if (this.isArrow(this.peek().type)) {
           const lastColon = label.lastIndexOf(": ");
           label = label.slice(0, lastColon);
+          lastTok = prevLast;
           this.pos = savedPos;
           break;
         }
@@ -542,6 +556,8 @@ class Parser {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
+    if (firstTok && lastTok)
+      this.noteLabel(nodeId, firstTok, lastTok, "definition");
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -567,6 +583,7 @@ class Parser {
       return null;
     const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, "process", labelToken.line);
+    this.noteLabel(nodeId, labelToken, labelToken, "definition");
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -593,15 +610,18 @@ class Parser {
       shape = this.advance().value;
     }
     let label = "";
-    if (this.peek().type === "TEXT") {
-      label = this.advance().value;
-    } else if (this.peek().type === "STRING") {
-      label = this.advance().value;
+    let labelTok = null;
+    if (this.peek().type === "TEXT" || this.peek().type === "STRING") {
+      labelTok = this.advance();
+      label = labelTok.value;
     }
     if (!label)
       label = atId;
     const nodeId = this.ensureNode(label, shape, idToken.line);
     this.idMap.set(atId, nodeId);
+    this.noteAlias(idToken, nodeId, "definition");
+    if (labelTok)
+      this.noteLabel(nodeId, labelTok, labelTok, "definition");
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -640,9 +660,13 @@ class Parser {
       }
       let targetLabel = "";
       let targetShape = "process";
+      let targetFirst = null;
+      let targetLast = null;
       if (this.peek().type === "AT_ID") {
-        const refId = this.advance().value;
+        const refTok = this.advance();
+        const refId = refTok.value;
         const resolvedId = this.idMap.get(refId);
+        this.noteAlias(refTok, resolvedId, "reference");
         if (resolvedId) {
           if (this.peek().type === "COLON") {
             this.advance();
@@ -662,23 +686,27 @@ class Parser {
         targetLabel = refId;
       } else if (this.peek().type === "SHAPE_KEYWORD") {
         targetShape = this.advance().value;
-        if (this.peek().type === "TEXT")
-          targetLabel = this.advance().value;
-        else if (this.peek().type === "STRING")
-          targetLabel = this.advance().value;
-        else
+        if (this.peek().type === "TEXT" || this.peek().type === "STRING") {
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
+        } else
           targetLabel = targetShape.charAt(0).toUpperCase() + targetShape.slice(1);
       } else if (this.peek().type === "TEXT") {
-        targetLabel = this.advance().value;
+        targetFirst = targetLast = this.advance();
+        targetLabel = targetFirst.value;
         while (this.peek().type === "TEXT") {
-          targetLabel += " " + this.advance().value;
+          targetLast = this.advance();
+          targetLabel += " " + targetLast.value;
         }
       } else if (this.peek().type === "STRING") {
-        targetLabel = this.advance().value;
+        targetFirst = targetLast = this.advance();
+        targetLabel = targetFirst.value;
       }
       if (!targetLabel)
         continue;
       const targetId = this.ensureNode(targetLabel, targetShape, arrowTok.line);
+      if (targetFirst && targetLast)
+        this.noteLabel(targetId, targetFirst, targetLast, "reference");
       if (this.peek().type === "COLON") {
         this.advance();
         if (this.peek().type === "STRING")
@@ -722,27 +750,36 @@ class Parser {
         }
         let targetLabel = "";
         let targetShape = "process";
+        let targetFirst = null;
+        let targetLast = null;
         if (this.peek().type === "SHAPE_KEYWORD") {
           targetShape = this.advance().value;
-          if (this.peek().type === "TEXT")
-            targetLabel = this.advance().value;
-          else if (this.peek().type === "STRING")
-            targetLabel = this.advance().value;
+          if (this.peek().type === "TEXT" || this.peek().type === "STRING") {
+            targetFirst = targetLast = this.advance();
+            targetLabel = targetFirst.value;
+          }
         } else if (this.peek().type === "TEXT") {
-          targetLabel = this.advance().value;
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
           while (this.peek().type === "TEXT") {
-            targetLabel += " " + this.advance().value;
+            targetLast = this.advance();
+            targetLabel += " " + targetLast.value;
           }
         } else if (this.peek().type === "STRING") {
-          targetLabel = this.advance().value;
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
         } else if (this.peek().type === "AT_ID") {
-          const refId = this.advance().value;
+          const refTok = this.advance();
+          const refId = refTok.value;
           const resolvedId = this.idMap.get(refId);
+          this.noteAlias(refTok, resolvedId, "reference");
           targetLabel = resolvedId ?? refId;
         }
         if (!targetLabel)
           continue;
         const targetId = this.ensureNode(targetLabel, targetShape, arrowTok.line);
+        if (targetFirst && targetLast)
+          this.noteLabel(targetId, targetFirst, targetLast, "reference");
         if (this.peek().type === "COLON") {
           this.advance();
           if (this.peek().type === "STRING")
@@ -844,6 +881,22 @@ class Parser {
       label,
       condition,
       retry: retry || isMagicRetry || undefined
+    });
+  }
+  noteLabel(nodeId, first, last, kind) {
+    const quoted = first.type === "STRING";
+    const startCol = quoted ? first.col + 1 : first.col;
+    const endCol = (last.type === "STRING" ? last.col + 1 : last.col) + last.value.length;
+    this.occurrences.push({ nodeId, line: first.line, startCol, endCol, kind, quoted });
+  }
+  noteAlias(tok, nodeId, kind) {
+    this.aliasOccurrences.push({
+      name: tok.value,
+      nodeId,
+      line: tok.line,
+      startCol: tok.col,
+      endCol: tok.col + 1 + tok.value.length,
+      kind
     });
   }
   nodeExistsByLabel(label) {
@@ -5561,6 +5614,417 @@ function resolveTheme(name) {
 function listThemes() {
   return Object.keys(registry);
 }
+// src/language/analyze.ts
+function analyze(source) {
+  try {
+    const { doc, occurrences, aliases } = parseDetailed(source);
+    return { doc, occurrences, aliases };
+  } catch (err) {
+    const e = err;
+    const line = err instanceof ParseError ? err.line : 1;
+    const col = err instanceof ParseError ? err.col : 1;
+    return { doc: null, occurrences: [], aliases: [], error: { message: e.message, line, col } };
+  }
+}
+function contains(r, line, col) {
+  return r.line === line && col >= r.startCol && col <= r.endCol;
+}
+function symbolAt(index, line, col) {
+  if (!index.doc)
+    return null;
+  for (const a of index.aliases) {
+    if (contains(a, line, col))
+      return { kind: "alias", name: a.name, nodeId: a.nodeId, occurrence: a };
+  }
+  for (const o of index.occurrences) {
+    if (contains(o, line, col)) {
+      const node = index.doc.nodes.get(o.nodeId);
+      if (node)
+        return { kind: "node", nodeId: o.nodeId, label: node.label, occurrence: o };
+    }
+  }
+  return null;
+}
+function occurrencesOf(index, symbol) {
+  const list = symbol.kind === "node" ? index.occurrences.filter((o) => o.nodeId === symbol.nodeId) : index.aliases.filter((a) => a.name === symbol.name);
+  return dedupeRanges(list);
+}
+function definitionOf(index, symbol) {
+  const all = symbol.kind === "node" ? index.occurrences.filter((o) => o.nodeId === symbol.nodeId) : index.aliases.filter((a) => a.name === symbol.name);
+  return all.find((o) => o.kind === "definition") ?? all[0] ?? symbol.occurrence;
+}
+function nodeOccurrences(index, nodeId) {
+  return index.occurrences.filter((o) => o.nodeId === nodeId);
+}
+function dedupeRanges(list) {
+  const seen = new Set;
+  const out = [];
+  for (const r of list) {
+    const k = `${r.line}:${r.startCol}:${r.endCol}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(r);
+    }
+  }
+  return out.sort((a, b) => a.line - b.line || a.startCol - b.startCol);
+}
+function lineOf(source, line) {
+  return source.split(`
+`)[line - 1] ?? "";
+}
+function textAt(source, r) {
+  return lineOf(source, r.line).slice(r.startCol - 1, r.endCol - 1);
+}
+function linkedRanges(source, index, line, col) {
+  const sym = symbolAt(index, line, col);
+  if (!sym || sym.kind !== "node")
+    return null;
+  const ranges = occurrencesOf(index, sym).filter((r) => textAt(source, r) === sym.label);
+  if (ranges.length < 2)
+    return null;
+  if (!ranges.some((r) => contains(r, line, col)))
+    return null;
+  return ranges;
+}
+// src/language/rename.ts
+function needsQuotes(name) {
+  return /[,:{}"@#']|->|~>|(^|\s)\/\//.test(name);
+}
+function applyEdits(source, edits) {
+  const lines = source.split(`
+`);
+  const sorted = [...edits].sort((a, b) => b.range.line - a.range.line || b.range.startCol - a.range.startCol);
+  for (const e of sorted) {
+    const i = e.range.line - 1;
+    const l = lines[i] ?? "";
+    lines[i] = l.slice(0, e.range.startCol - 1) + e.text + l.slice(e.range.endCol - 1);
+  }
+  return lines.join(`
+`);
+}
+function startsPlainLine(source, r) {
+  const l = lineOf(source, r.line);
+  return l.slice(0, r.startCol - 1).trim() === "";
+}
+function edgeSignatures(doc, labelOf) {
+  return doc.edges.map((e) => [labelOf(e.from), labelOf(e.to), e.condition ?? "", e.label ?? "", e.retry ? "r" : ""].join("\x01")).sort();
+}
+function renameAt(source, index, line, col, newName) {
+  if (!index.doc)
+    return { ok: false, error: "Fix the parse error first, then rename." };
+  const sym = symbolAt(index, line, col);
+  if (!sym)
+    return { ok: false, error: "Put the cursor on a shape name or an @id to rename it." };
+  if (sym.kind === "alias")
+    return renameAlias(index, sym.name, newName);
+  return renameNode(source, index, sym.nodeId, newName);
+}
+function renameNode(source, index, nodeId, rawName) {
+  const doc = index.doc;
+  if (!doc)
+    return { ok: false, error: "Fix the parse error first, then rename." };
+  const node = doc.nodes.get(nodeId);
+  if (!node)
+    return { ok: false, error: "Unknown shape." };
+  const newName = rawName.trim();
+  if (!newName)
+    return { ok: false, error: "A shape name cannot be empty." };
+  if (/[\r\n]/.test(newName))
+    return { ok: false, error: "A shape name must fit on one line." };
+  if (newName.includes('"'))
+    return { ok: false, error: "Double quotes are not supported in shape names yet." };
+  if (newName === node.label)
+    return { ok: true, edits: [] };
+  const occs = nodeOccurrences(index, nodeId);
+  if (occs.length === 0) {
+    return { ok: false, error: `"${node.label}" is not spelled out in the text (it is a default or @id label), so there is nothing to rename.` };
+  }
+  const quote = needsQuotes(newName);
+  const edits = [];
+  for (const o of occsDeduped(index, nodeId)) {
+    if (o.quoted) {
+      edits.push({ range: o, text: newName });
+    } else if (quote) {
+      if (startsPlainLine(source, o)) {
+        return {
+          ok: false,
+          error: `"${newName}" needs quotes, and line ${o.line} starts with this name unquoted, where quotes are not allowed. ` + `Avoid , : { } @ # ' -> ~> // in the name, or start that line with #process "${newName}".`
+        };
+      }
+      edits.push({ range: o, text: `"${newName}"` });
+    } else {
+      edits.push({ range: o, text: newName });
+    }
+  }
+  let mergesWith;
+  for (const other of doc.nodes.values()) {
+    if (other.id !== nodeId && other.label === newName) {
+      const first = nodeOccurrences(index, other.id)[0];
+      mergesWith = { label: other.label, line: first?.line ?? other.line ?? 0 };
+    }
+  }
+  const after = analyze(applyEdits(source, edits));
+  if (!after.doc)
+    return { ok: false, error: `The renamed text would not parse: ${after.error?.message}` };
+  const oldLabel = (id) => id === nodeId ? newName : doc.nodes.get(id)?.label ?? id;
+  const newLabel = (id) => after.doc.nodes.get(id)?.label ?? id;
+  const before = edgeSignatures(doc, oldLabel);
+  const now = edgeSignatures(after.doc, newLabel);
+  const same = mergesWith ? sameSet(before, now) : before.length === now.length && before.every((s, i) => s === now[i]);
+  const expectedNodes = doc.nodes.size - (mergesWith ? 1 : 0);
+  if (!same || after.doc.nodes.size !== expectedNodes) {
+    const hint = newName.length <= 10 && !quote ? ` A short name before a colon reads as a branch condition; try a longer name, or quote the condition ('${newName}').` : "";
+    return { ok: false, error: `Renaming to "${newName}" would change the diagram's arrows.${hint}` };
+  }
+  return { ok: true, edits, mergesWith };
+}
+function occsDeduped(index, nodeId) {
+  const seen = new Set;
+  return nodeOccurrences(index, nodeId).filter((o) => {
+    const k = `${o.line}:${o.startCol}`;
+    if (seen.has(k))
+      return false;
+    seen.add(k);
+    return true;
+  });
+}
+function sameSet(a, b) {
+  const sa = new Set(a), sb = new Set(b);
+  if (sa.size !== sb.size)
+    return false;
+  for (const x of sa)
+    if (!sb.has(x))
+      return false;
+  return true;
+}
+function renameAlias(index, oldName, rawName) {
+  const newName = rawName.trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9_-]+$/.test(newName)) {
+    return { ok: false, error: "An @id may contain only letters, digits, _ and -." };
+  }
+  if (DIRECTIVE_KEYS.has(newName))
+    return { ok: false, error: `@${newName} is a directive name.` };
+  if (newName === oldName)
+    return { ok: true, edits: [] };
+  if (index.aliases.some((a) => a.name === newName))
+    return { ok: false, error: `@${newName} is already used.` };
+  const sym = index.aliases.find((a) => a.name === oldName);
+  if (!sym)
+    return { ok: false, error: `Unknown @${oldName}.` };
+  const edits = occurrencesOf(index, { kind: "alias", name: oldName, occurrence: sym }).map((r) => ({ range: r, text: "@" + newName }));
+  return { ok: true, edits };
+}
+// src/language/complete.ts
+var DIRECTIVE_VALUES = {
+  direction: ["TB", "LR", "BT", "RL"],
+  layout: ["grid", "dagre"],
+  routing: ["orthogonal", "bezier", "polyline"],
+  connections: ["implicit", "explicit"],
+  "line-jumps": ["on", "off"]
+};
+var NODE_SHAPES = [...SHAPE_KEYWORDS];
+function inFrontmatter(lines, line) {
+  let open = false;
+  let seen = 0;
+  for (let i = 0;i < line - 1; i++) {
+    if (lines[i].trim() === "---") {
+      seen++;
+      open = seen === 1;
+      if (seen === 2)
+        return false;
+    }
+  }
+  return open;
+}
+function completionContext(source, line, col) {
+  const lines = source.split(`
+`);
+  if (inFrontmatter(lines, line))
+    return null;
+  const prefix = (lines[line - 1] ?? "").slice(0, col - 1);
+  if (/^\s*\/\//.test(prefix) || /\s\/\/.*$/.test(prefix))
+    return null;
+  let m;
+  if (m = prefix.match(/^(\s*)@([\w-]*)$/)) {
+    return { kind: "directive", startCol: m[1].length + 1 };
+  }
+  if ((m = prefix.match(/^\s*@([\w-]+)\s+(\S*)$/)) && DIRECTIVE_KEYS.has(m[1])) {
+    return { kind: "directive-value", key: m[1], startCol: col - m[2].length };
+  }
+  if (/\{[^}]*$/.test(prefix))
+    return null;
+  if (m = prefix.match(/(^\s*|(?:->|~>)\s*(?:'[^']*'\s*|[^\s:,'"]{1,10}\s*:\s*)?)#([a-zA-Z]*)$/)) {
+    return { kind: "shape-keyword", startCol: col - m[2].length - 1 };
+  }
+  if (m = prefix.match(/(?:->|~>)\s*(?:'[^']*'\s*|[^\s:,'"]{1,10}\s*:\s*)?@([\w-]*)$/)) {
+    return { kind: "alias", startCol: col - m[1].length - 1 };
+  }
+  if (/->|~>/.test(prefix) && (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)([^,:{}"@#]*)$/))) {
+    const typed = m[4].replace(/^\s+/, "");
+    return {
+      kind: "node-name",
+      startCol: col - typed.length,
+      conditionAllowed: !m[1] && !m[2] && !m[3],
+      quoted: m[3] === '"'
+    };
+  }
+  if (m = prefix.match(/^(\s*)([^,:{}"@#\-~'/][^,:{}"@#]*)?$/)) {
+    return { kind: "line-start", startCol: m[1].length + 1 };
+  }
+  return null;
+}
+function completionCandidates(source, index, line, col, ctx) {
+  switch (ctx.kind) {
+    case "directive":
+      return [...DIRECTIVE_KEYS].map((k, i) => ({ label: "@" + k, kind: "directive", rank: i }));
+    case "directive-value": {
+      const values = ctx.key === "theme" ? listThemes() : DIRECTIVE_VALUES[ctx.key ?? ""] ?? [];
+      return values.map((v, i) => ({ label: v, kind: "value", rank: i }));
+    }
+    case "shape-keyword":
+      return NODE_SHAPES.map((k, i) => ({ label: "#" + k, kind: "keyword", rank: i }));
+    case "alias": {
+      const seen = new Set;
+      const out = [];
+      for (const a of index.aliases) {
+        if (a.kind !== "definition" || seen.has(a.name))
+          continue;
+        seen.add(a.name);
+        const label = a.nodeId ? index.doc?.nodes.get(a.nodeId)?.label : undefined;
+        out.push({ label: "@" + a.name, detail: label, kind: "alias", rank: 0 });
+      }
+      return out;
+    }
+    case "node-name":
+    case "line-start": {
+      const out = nodeCandidates(index, line, col, ctx);
+      if (ctx.kind === "node-name" && ctx.conditionAllowed) {
+        out.push(...conditionCandidates(index));
+      }
+      if (ctx.kind === "line-start" || ctx.conditionAllowed) {
+        out.push(...NODE_SHAPES.map((k, i) => ({ label: "#" + k, kind: "keyword", rank: 2000 + i })));
+      }
+      return out;
+    }
+  }
+}
+function nodeCandidates(index, line, col, ctx) {
+  const doc = index.doc;
+  if (!doc)
+    return [];
+  const out = [];
+  for (const node of doc.nodes.values()) {
+    const occs = index.occurrences.filter((o) => o.nodeId === node.id);
+    const elsewhere = occs.filter((o) => !(o.line === line && o.startCol <= col && o.endCol >= ctx.startCol));
+    if (occs.length > 0 && elsewhere.length === 0)
+      continue;
+    const nearest = elsewhere.filter((o) => o.line !== line).reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
+    const needsQuote = /[,:{}"@#']|->|~>|(^|\s)\/\//.test(node.label);
+    const insertText = needsQuote && !ctx.quoted && ctx.kind === "node-name" ? `"${node.label}"` : undefined;
+    out.push({
+      label: node.label,
+      insertText,
+      detail: `${node.shape}${elsewhere[0] ? ` · line ${elsewhere[0].line}` : ""}`,
+      kind: "node",
+      rank: Number.isFinite(nearest) ? nearest : 1000
+    });
+  }
+  return out;
+}
+function conditionCandidates(index) {
+  const byKey = new Map;
+  for (const e of index.doc?.edges ?? []) {
+    if (e.condition && !byKey.has(e.condition.toLowerCase()))
+      byKey.set(e.condition.toLowerCase(), e.condition);
+  }
+  for (const c of ["yes", "no"])
+    if (!byKey.has(c))
+      byKey.set(c, c);
+  return [...byKey.values()].map((c, i) => ({
+    label: `'${c}'`,
+    insertText: `'${c}' `,
+    detail: "branch condition",
+    kind: "condition",
+    rank: 1500 + i
+  }));
+}
+// src/language/diagnostics.ts
+function norm(s) {
+  return s.toLowerCase().replace(/\s+/g, " ").trim();
+}
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max)
+    return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1;i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1;j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > max)
+      return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function nearDuplicate(a, b) {
+  if (a === b)
+    return false;
+  const na = norm(a), nb = norm(b);
+  if (na === nb)
+    return true;
+  return Math.min(na.length, nb.length) >= 8 && editDistance(na, nb, 2) <= 2;
+}
+function diagnose(index) {
+  const doc = index.doc;
+  if (!doc)
+    return [];
+  const out = [];
+  const nodes = [...doc.nodes.values()];
+  const count = new Map(nodes.map((n) => [n.id, nodeOccurrences(index, n.id).length]));
+  for (let i = 0;i < nodes.length; i++) {
+    for (let j = i + 1;j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      if (!nearDuplicate(a.label, b.label))
+        continue;
+      const [minor, major] = (count.get(a.id) ?? 0) > (count.get(b.id) ?? 0) ? [b, a] : [a, b];
+      const majorLine = nodeOccurrences(index, major.id)[0]?.line;
+      for (const o of nodeOccurrences(index, minor.id)) {
+        const text = o.quoted || !needsQuotes(major.label) ? major.label : null;
+        out.push({
+          range: o,
+          severity: "warning",
+          message: `"${minor.label}" is a different shape from "${major.label}"${majorLine ? ` (line ${majorLine})` : ""}. Labels must match exactly to connect.`,
+          fix: text ? { title: `Change to "${major.label}"`, text } : undefined
+        });
+      }
+    }
+  }
+  const incoming = new Set(doc.edges.map((e) => e.to));
+  const firstId = nodes[0]?.id;
+  for (const n of nodes) {
+    if (n.shape === "start" || n.shape === "note" || n.id === firstId || incoming.has(n.id))
+      continue;
+    const def = nodeOccurrences(index, n.id)[0];
+    if (!def)
+      continue;
+    out.push({ range: def, severity: "info", message: `No arrow leads to "${n.label}".` });
+  }
+  return out;
+}
+function describeNode(index, nodeId) {
+  const node = index.doc?.nodes.get(nodeId);
+  if (!node)
+    return null;
+  const inn = index.doc.edges.filter((e) => e.to === nodeId).length;
+  const outn = index.doc.edges.filter((e) => e.from === nodeId).length;
+  const spelled = nodeOccurrences(index, nodeId).length;
+  return `**${node.label}** · #${node.shape}
+
+${inn} in · ${outn} out · named ${spelled}×`;
+}
 // src/index.ts
 function render(source, options = {}) {
   const doc = parse(source);
@@ -5574,14 +6038,27 @@ function render(source, options = {}) {
   });
 }
 export {
+  analyze,
+  applyEdits,
   cleanDarkTheme,
   cleanTheme,
+  completionCandidates,
+  completionContext,
+  definitionOf,
+  describeNode,
+  diagnose,
   jsonToFlow,
   layoutDocument as layout,
+  linkedRanges,
   listThemes,
+  needsQuotes,
+  occurrencesOf,
   parse,
+  renameAt,
   render,
   renderSVG,
   resolveTheme,
-  routeEdges as route
+  routeEdges as route,
+  symbolAt,
+  textAt
 };

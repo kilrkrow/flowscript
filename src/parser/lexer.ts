@@ -32,12 +32,12 @@ export interface Token {
   col: number;
 }
 
-const SHAPE_KEYWORDS = new Set([
+export const SHAPE_KEYWORDS = new Set([
   'start', 'end', 'decision', 'process', 'subprocess',
   'io', 'data', 'circle', 'note', 'group', 'lane', 'manual', 'delay',
 ]);
 
-const DIRECTIVE_KEYS = new Set([
+export const DIRECTIVE_KEYS = new Set([
   'theme', 'direction', 'spacing', 'font', 'routing', 'corner-radius',
   'connections', 'line-jumps', 'layout',
 ]);
