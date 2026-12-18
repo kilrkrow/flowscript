@@ -14,6 +14,7 @@
  */
 
 import type { JsonGraph } from '../src/compiler/json-to-flow.js';
+import type { LineRange } from './ingest.js';
 
 const BASE_URL = (process.env.LLM_BASE_URL ?? 'https://api.openai.com/v1').replace(/\/$/, '');
 const MODEL    = process.env.LLM_MODEL    ?? 'gpt-4o-mini';
@@ -48,34 +49,7 @@ Rules:
 - Extract only the procedural steps — omit scope statements, definitions, and policy references.`;
 
 export async function extractGraph(sopText: string): Promise<JsonGraph> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  if (API_KEY) headers['Authorization'] = `Bearer ${API_KEY}`;
-
-  const body = JSON.stringify({
-    model: MODEL,
-    messages: [
-      { role: 'system', content: SYSTEM_PROMPT },
-      { role: 'user',   content: sopText },
-    ],
-    temperature: 0.1,   // low temp for deterministic extraction
-    max_tokens: 4096,
-  });
-
-  const res = await fetch(`${BASE_URL}/chat/completions`, { method: 'POST', headers, body });
-
-  if (!res.ok) {
-    const err = await res.text();
-    throw new Error(`LLM API error ${res.status}: ${err}`);
-  }
-
-  const data = await res.json() as {
-    choices: Array<{ message: { content: string } }>;
-  };
-
-  const raw = data.choices[0]?.message?.content ?? '';
-  return parseJsonGraph(raw);
+  return parseJsonGraph(await complete(SYSTEM_PROMPT, sopText, 4096));
 }
 
 function parseJsonGraph(raw: string): JsonGraph {
@@ -97,6 +71,78 @@ function parseJsonGraph(raw: string): JsonGraph {
   }
 }
 
+const LOCATE_PROMPT = `\
+You split a document that may contain several procedures.
+Return ONLY a JSON array. No markdown, no explanation.
+Each item is { "title": string, "startLine": number, "endLine": number }.
+Line numbers are 1-based and inclusive. Ranges must not overlap.
+Include every real procedure. Omit the table of contents, revision history, and cover page.
+If the document is one procedure, return one item covering it.`;
+
+/** Ask the model where the procedures are. Used only when the heuristic is unsure. */
+export async function locateProcedures(text: string): Promise<LineRange[]> {
+  const numbered = text.split(/\r?\n/).map((line, i) => `${i + 1}|${line}`).join('\n');
+  const raw = await complete(LOCATE_PROMPT, numbered, 2048);
+  return parseProcedureRanges(raw);
+}
+
+export function parseProcedureRanges(raw: string): LineRange[] {
+  const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+  const parsed = parseLoose(cleaned);
+  const list = Array.isArray(parsed) ? parsed : (parsed as { procedures?: unknown }).procedures;
+  if (!Array.isArray(list)) {
+    throw new Error(`LLM returned no procedure list. Raw response:\n${raw.slice(0, 500)}`);
+  }
+  return list.flatMap(item => {
+    if (!item || typeof item !== 'object') return [];
+    const row = item as { title?: unknown; startLine?: unknown; endLine?: unknown };
+    const title = typeof row.title === 'string' ? row.title.trim() : '';
+    const startLine = Number(row.startLine);
+    const endLine = Number(row.endLine);
+    if (!title || !Number.isFinite(startLine) || !Number.isFinite(endLine)) return [];
+    return [{ title, startLine, endLine }];
+  });
+}
+
+async function complete(system: string, user: string, maxTokens: number): Promise<string> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (API_KEY) headers['Authorization'] = `Bearer ${API_KEY}`;
+  const res = await fetch(`${BASE_URL}/chat/completions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+      temperature: 0.1,
+      max_tokens: maxTokens,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.text();
+    throw new Error(`LLM API error ${res.status}: ${err}`);
+  }
+  const data = await res.json() as { choices: Array<{ message: { content: string } }> };
+  return data.choices[0]?.message?.content ?? '';
+}
+
+function parseLoose(cleaned: string): unknown {
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/[[{][\s\S]*[\]}]/);
+    if (match) return JSON.parse(match[0]);
+    throw new Error(`LLM returned invalid JSON. Raw response:\n${cleaned.slice(0, 500)}`);
+  }
+}
+
 export function hasApiKey(): boolean {
   return !!API_KEY || BASE_URL.includes('localhost'); // Ollama needs no key
+}
+
+/** True when diagrams should be built from the text instead of calling a model. */
+export function useStubGraph(): boolean {
+  return process.env.LLM_STUB === '1' || !hasApiKey();
 }
