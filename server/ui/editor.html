@@ -22,6 +22,7 @@
   --accent-hover: #28969e;
   --preview-bg: #1a1a2e;
   --toolbar-h: 48px;
+  --tabstrip-h: 38px;
 }
 
 [data-theme="light"] {
@@ -155,9 +156,41 @@ html, body {
 }
 
 /* ---- Split Pane ---- */
+.tabstrip {
+  height: var(--tabstrip-h);
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  overflow-x: auto;
+}
+.tabstrip button {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.tabstrip button.active {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.tabstrip .tab-x { color: var(--text-faint); font-size: 14px; line-height: 1; }
+.tabstrip .tab-add { font-size: 16px; padding: 0 10px; }
+
 .split-container {
   display: flex;
-  height: calc(100vh - var(--toolbar-h));
+  height: calc(100vh - var(--toolbar-h) - var(--tabstrip-h));
 }
 
 .editor-pane {
@@ -344,7 +377,9 @@ html, body {
   <span class="status" id="status"></span>
   <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
   <button id="exportBtn">Export SVG</button>
+  <button id="exportAllBtn" title="Zip every procedure's .flow and .svg">Export all</button>
 </div>
+<div class="tabstrip" id="tabstrip"></div>
 
 <!-- Split Pane -->
 <div class="split-container">
@@ -546,19 +581,70 @@ Explore Solo
 };
 
 // ============================================================
-// Resolve initial content — URL hash takes priority over examples
-// (hash = encoded .flow handed off from the generator page)
+// Procedures. A hash handoff is a set; a bare hash is one .flow.
+// Refresh restores the last set from localStorage.
 // ============================================================
-let _initialValue = EXAMPLES.security;
-const _rawHash = window.location.hash.slice(1);
-if (_rawHash) {
-  try {
-    _initialValue = decodeURIComponent(_rawHash);
-    // Clean the hash from the URL so refresh doesn't re-load stale content
-    history.replaceState(null, '', '/editor');
-  } catch {
-    // Malformed hash — fall through to default example
+function titleOf(source) {
+  const fm = source.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (fm) {
+    const line = fm[1].match(/^title:\s*(.+)$/m);
+    if (line) return line[1].trim().replace(/^["']|["']$/g, '');
   }
+  const shape = source.match(/^#\w+\s+(.+)$/m);
+  return shape ? shape[1].trim() : 'Procedure';
+}
+
+function readHandoff(raw) {
+  if (!raw) return null;
+  if (raw.startsWith('handoff=')) {
+    try {
+      const key = decodeURIComponent(raw.slice('handoff='.length));
+      const data = JSON.parse(localStorage.getItem(key) || 'null');
+      if (data?.procedures?.length) return data.procedures;
+    } catch { /* ignore a bad handoff */ }
+    return null;
+  }
+  try {
+    const flow = decodeURIComponent(raw);
+    return [{ id: 'p1', title: titleOf(flow), flow }];
+  } catch {
+    return null;
+  }
+}
+
+function loadInitialProcedures() {
+  const raw = window.location.hash.slice(1);
+  const handed = readHandoff(raw);
+  if (handed) {
+    history.replaceState(null, '', '/editor');
+    return handed;
+  }
+  if (!raw) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('fs-project') || 'null');
+      if (saved?.procedures?.length) return saved.procedures;
+    } catch { /* first visit */ }
+  }
+  return [{ id: 'p1', title: titleOf(EXAMPLES.security), flow: EXAMPLES.security }];
+}
+
+let flowTabs = [];
+let activeTabIndex = 0;
+let switchFlowTab = () => {};
+let exportAllFlows = async () => {};
+
+function bindSubprocessLinks() {
+  const preview = document.getElementById('preview');
+  preview.querySelectorAll('.fs-node[data-shape="subprocess"]').forEach(node => {
+    const label = (node.textContent || '').replace(/\s+/g, ' ').trim();
+    const idx = flowTabs.findIndex((tab, i) => i !== activeTabIndex && tab.title === label);
+    if (idx < 0) return;
+    node.style.cursor = 'pointer';
+    node.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      switchFlowTab(idx);
+    });
+  });
 }
 
 // ============================================================
@@ -634,8 +720,17 @@ window.require(['vs/editor/editor.main'], function (monaco) {
   const initialMonacoTheme = (document.documentElement.dataset.theme === 'light')
     ? 'flowscript-light' : 'flowscript-dark';
 
+  const initial = loadInitialProcedures();
+  flowTabs = initial.map((proc, i) => ({
+    id: proc.id || `p${i + 1}`,
+    title: proc.title || titleOf(proc.flow || ''),
+    model: monaco.editor.createModel(proc.flow || '', 'flowscript'),
+    view: null,
+  }));
+  activeTabIndex = 0;
+
   editor = monaco.editor.create(document.getElementById('editor'), {
-    value: _initialValue,
+    model: flowTabs[0].model,
     language: 'flowscript',
     theme: initialMonacoTheme,
     fontSize: 14,
@@ -659,11 +754,137 @@ window.require(['vs/editor/editor.main'], function (monaco) {
     highlightNodeAtLine(e.position.lineNumber);
   });
 
+  function persistProject() {
+    const procedures = flowTabs.map(tab => ({
+      id: tab.id,
+      title: tab.title,
+      flow: tab.model.getValue(),
+    }));
+    localStorage.setItem('fs-project', JSON.stringify({ procedures }));
+  }
+
+  function renderTabStrip() {
+    const bar = document.getElementById('tabstrip');
+    bar.innerHTML = '';
+    flowTabs.forEach((tab, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'doctab' + (i === activeTabIndex ? ' active' : '');
+      btn.type = 'button';
+      btn.draggable = true;
+      const label = document.createElement('span');
+      label.className = 'tab-label';
+      label.textContent = tab.title;
+      btn.appendChild(label);
+      if (flowTabs.length > 1) {
+        const x = document.createElement('span');
+        x.className = 'tab-x';
+        x.textContent = '×';
+        x.addEventListener('click', (ev) => { ev.stopPropagation(); closeTab(i); });
+        btn.appendChild(x);
+      }
+      btn.addEventListener('click', () => switchFlowTab(i));
+      btn.addEventListener('dragstart', (ev) => ev.dataTransfer.setData('text/plain', String(i)));
+      btn.addEventListener('dragover', (ev) => ev.preventDefault());
+      btn.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        moveTab(Number(ev.dataTransfer.getData('text/plain')), i);
+      });
+      bar.appendChild(btn);
+    });
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'tab-add';
+    add.textContent = '+';
+    add.title = 'New procedure';
+    add.addEventListener('click', addTab);
+    bar.appendChild(add);
+  }
+
+  function syncActiveTitle() {
+    const title = titleOf(editor.getValue());
+    flowTabs[activeTabIndex].title = title;
+    const label = document.querySelector(`#tabstrip .doctab:nth-child(${activeTabIndex + 1}) .tab-label`);
+    if (label) label.textContent = title;
+    persistProject();
+  }
+
+  switchFlowTab = function (i) {
+    if (!flowTabs[i] || !editor) return;
+    if (i !== activeTabIndex) {
+      flowTabs[activeTabIndex].view = editor.saveViewState();
+      flowTabs[activeTabIndex].title = titleOf(flowTabs[activeTabIndex].model.getValue());
+      activeTabIndex = i;
+      editor.setModel(flowTabs[i].model);
+      if (flowTabs[i].view) editor.restoreViewState(flowTabs[i].view);
+      editor.focus();
+    }
+    renderTabStrip();
+    doRender();
+    persistProject();
+  };
+
+  function closeTab(i) {
+    if (flowTabs.length === 1) return;
+    const [removed] = flowTabs.splice(i, 1);
+    if (activeTabIndex === i) {
+      activeTabIndex = Math.max(0, i - 1);
+      editor.setModel(flowTabs[activeTabIndex].model);
+    } else if (activeTabIndex > i) {
+      activeTabIndex--;
+    }
+    removed.model.dispose();
+    renderTabStrip();
+    doRender();
+    persistProject();
+  }
+
+  function addTab() {
+    const source = '---\ntitle: New procedure\n---\n\n#start Start\n#end End\n';
+    flowTabs.push({
+      id: 'p' + Date.now(),
+      title: 'New procedure',
+      model: monaco.editor.createModel(source, 'flowscript'),
+      view: null,
+    });
+    switchFlowTab(flowTabs.length - 1);
+  }
+
+  function moveTab(from, to) {
+    if (from === to || !flowTabs[from] || !flowTabs[to]) return;
+    const [tab] = flowTabs.splice(from, 1);
+    flowTabs.splice(to, 0, tab);
+    if (activeTabIndex === from) activeTabIndex = to;
+    else if (from < activeTabIndex && to >= activeTabIndex) activeTabIndex--;
+    else if (from > activeTabIndex && to <= activeTabIndex) activeTabIndex++;
+    renderTabStrip();
+    persistProject();
+  }
+
+  exportAllFlows = async () => {
+    const procedures = flowTabs.map(tab => ({ title: tab.title, flow: tab.model.getValue() }));
+    const res = await fetch('/ingest/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ procedures }),
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'procedures.zip';
+    a.click();
+  };
+
   editor.onDidChangeModelContent(() => {
     clearTimeout(renderTimer);
-    renderTimer = setTimeout(doRender, 250);
+    renderTimer = setTimeout(() => {
+      syncActiveTitle();
+      doRender();
+    }, 250);
   });
 
+  renderTabStrip();
+  persistProject();
   doRender();
 });
 
@@ -708,6 +929,7 @@ function doRender() {
     const nodes = preview.querySelectorAll('.fs-node').length;
     const edges = preview.querySelectorAll('.fs-edge').length;
     status.textContent = `${nodes} nodes · ${edges} edges · ${elapsed}ms`;
+    bindSubprocessLinks();
 
     if (editor) highlightNodeAtLine(editor.getPosition().lineNumber);
   } catch (err) {
@@ -794,6 +1016,8 @@ document.getElementById('examples').addEventListener('change', (e) => {
 // ============================================================
 // Export SVG
 // ============================================================
+document.getElementById('exportAllBtn').addEventListener('click', () => { exportAllFlows(); });
+
 document.getElementById('exportBtn').addEventListener('click', () => {
   if (!lastSvg) return;
   const blob = new Blob([lastSvg], { type: 'image/svg+xml' });

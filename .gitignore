@@ -6,3 +6,5 @@ bun.lockb
 package-lock.json
 .claude/settings.local.json
 .claude/worktrees/
+# Local pass-down notes for other AI models (never commit)
+.handoff/
