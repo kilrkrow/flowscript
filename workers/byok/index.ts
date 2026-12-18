@@ -32,7 +32,7 @@ export type Provider = 'claude' | 'openai' | 'grok';
 export const MODELS: Record<Provider, readonly string[]> = {
   claude: ['claude-haiku-5-5', 'claude-sonnet-5-5'],
   openai: ['gpt-6-luna', 'gpt-6.1-terra'],
-  grok:   ['grok-4.7'],
+  grok:   ['grok-4.20-0309-non-reasoning', 'grok-4.7'],
 };
 
 /** Fixed endpoints. There is no caller-supplied base URL. */
@@ -214,7 +214,9 @@ function responsesRequest(provider: Provider, model: string, key: string, system
     max_output_tokens: maxTokens,
     store: false,
   };
-  if (provider === 'openai') body.reasoning = { effort: 'low' };
+  // grok-4.7 always reasons and defaults to high effort, which is slow; the
+  // non-reasoning Grok default takes no effort setting.
+  if (provider === 'openai' || model === 'grok-4.7') body.reasoning = { effort: 'low' };
   return {
     method: 'POST',
     headers: {
