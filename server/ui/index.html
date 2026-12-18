@@ -687,6 +687,7 @@
     fillModels();
     updateGenerateBtn();
     // /generate/#sample (the homepage's "Start here"): draw the examples straight away.
+    if (location.hash === '#key') document.getElementById('modelDetails').open = true;
     if (location.hash === '#sample') {
       document.getElementById('sampleBtn').click();
       await findProcedures();
