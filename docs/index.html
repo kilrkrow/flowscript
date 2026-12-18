@@ -27,7 +27,7 @@ p{margin:0}
 <a href="#deploy" style="color: #141416; text-decoration: none">Run it yourself</a>
 <a href="#safe" style="color: #141416; text-decoration: none">Is my data safe?</a>
 <a href="#later" style="color: #141416; text-decoration: none; border: 1px solid #c9cfd1; padding: 9px 16px; border-radius: 8px">Sign in <span style="font-size: 12px; color: #4d5558">(soon)</span></a>
-<a href="/generate/" style="background: #141416; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600">Try the demo</a>
+<a href="/generate/#sample" style="background: #141416; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600">Try the demo</a>
 </div>
 </nav>
 
@@ -37,8 +37,8 @@ p{margin:0}
 <p style="font-size: 19px; color: #3a4245; max-width: 640px; margin-top: 18px">Type your steps, or hand over the document they're already written in. FlowScript draws the boxes and arrows, and you can tidy the result before you download it.</p>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 28px">
 <p style="font-weight: 600">Just want to try it?</p>
-<a href="/generate/" style="background: #1d7a80; color: #ffffff; text-decoration: none; padding: 14px 22px; border-radius: 8px; font-weight: 600">Start here</a>
-<p style="color: #4d5558; font-size: 15px">Press Load sample and it draws three examples. No account, no AI key.</p>
+<a href="/generate/#sample" style="background: #1d7a80; color: #ffffff; text-decoration: none; padding: 14px 22px; border-radius: 8px; font-weight: 600">Start here</a>
+<p style="color: #4d5558; font-size: 15px">It opens with three example procedures already drawn. No account, no AI key.</p>
 </div>
 </section>
 
@@ -47,8 +47,8 @@ p{margin:0}
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px">
 <div style="background: #e3f3f2; border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px">
 <h3 style="font-size: 21px">I just want to see what it does</h3>
-<p style="color: #2f3739">Nothing to install and nothing to sign up for. Open the demo and load the built-in examples: a visitor check-in, an incident report and an equipment checkout.</p>
-<a href="/generate/" style="margin-top: auto; align-self: flex-start; background: #1d7a80; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Open the demo</a>
+<p style="color: #2f3739">Nothing to install and nothing to sign up for. The demo opens with three examples already drawn: a visitor check-in, an incident report and an equipment checkout.</p>
+<a href="/generate/#sample" style="margin-top: auto; align-self: flex-start; background: #1d7a80; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Open the demo</a>
 </div>
 <div style="background: #f2f4f4; border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px">
 <h3 style="font-size: 21px">I draw process diagrams for work</h3>
@@ -105,13 +105,15 @@ p{margin:0}
 </section>
 
 <section id="how" style="padding: 64px max(24px, 5vw); max-width: 1240px; margin: 0 auto">
-<h2 style="font-size: 32px">Using your own process</h2>
-<p style="color: #3a4245; margin: 10px 0 28px; max-width: 640px">The demo walks you through three steps.</p>
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px">
-<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">1</p><h3 style="font-size: 20px; margin: 8px 0">Give it your process</h3><p style="color: #3a4245">If it's in a document, upload it: PDF, Word, plain text, Markdown or RTF. If it isn't written anywhere yet, type the steps in order.</p></div>
-<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">2</p><h3 style="font-size: 20px; margin: 8px 0">Pick what to draw</h3><p style="color: #3a4245">FlowScript looks for the separate procedures in your document and lists them. Choose the ones you want as diagrams.</p></div>
-<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">3</p><h3 style="font-size: 20px; margin: 8px 0">Fix it up and take it with you</h3><p style="color: #3a4245">Open any diagram in the editor to change wording or arrows. Download it as an SVG or PNG image, or as a .flow text file you can edit later.</p></div>
+<h2 style="font-size: 32px">How the demo works</h2>
+<p style="color: #3a4245; margin: 10px 0 28px; max-width: 640px">You can stop at any step. The first two need no account and no AI key.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px">
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">1</p><h3 style="font-size: 20px; margin: 8px 0">Look at the examples</h3><p style="color: #3a4245">The demo opens with three example procedures already drawn. Click one to see it full size. Nothing to set up.</p></div>
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">2</p><h3 style="font-size: 20px; margin: 8px 0">Try a few of your own steps</h3><p style="color: #3a4245">Paste or type your steps, one per line, and press the button to draw them. Without an AI key, FlowScript draws them in order, one box after another, up to six steps.</p></div>
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">3</p><h3 style="font-size: 20px; margin: 8px 0">Add a key for the real thing</h3><p style="color: #3a4245">To turn your yes-or-no questions into branches, or to read a whole document, FlowScript needs an AI to read your words. Open "Add an AI key" on the demo page and paste a key from Claude, OpenAI or Grok. You get one on their website, and they bill you for what you use.</p></div>
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">4</p><h3 style="font-size: 20px; margin: 8px 0">Take it with you</h3><p style="color: #3a4245">Open any diagram in the editor to change wording or arrows. Download it as an SVG or PNG picture, or as a .flow text file you can edit later.</p></div>
 </div>
+<a href="/generate/#sample" style="display: inline-block; margin-top: 28px; background: #1d7a80; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Open the demo</a>
 <p style="margin-top: 28px; color: #4d5558; font-size: 15px; max-width: 760px">Wondering where your document and your key go? <a href="#safe">Here's exactly what happens.</a></p>
 </section>
 
