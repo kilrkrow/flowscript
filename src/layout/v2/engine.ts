@@ -32,6 +32,10 @@ let colGap = COL_GAP;
 const LANE_HEADER = 120;
 const TRACK = 14;           // spacing between parallel edges in one gap
 const MARGIN = 10;          // clearance around boxes for edge segments
+// Shortest final leg into a target: arrowhead (10 * 1.5px stroke) plus the
+// rounded bend (8px) plus a few px of straight line, so the line meets the
+// arrowhead's back, not its corner.
+const ENTRY_MIN = 28;
 const STUB_HALF = 8;        // contour half-width of a vertical branch drop
 const PARALLEL_MIN = 10;    // closest two parallel edges may run
 
@@ -724,8 +728,8 @@ function around(vals: number[], a: number, b: number): number[] {
 }
 
 /** The k track coordinates closest to `base` on the `d` side of it. */
-function nearest(vals: number[], base: number, d: number, k: number): number[] {
-  const ok = vals.filter(v => (v - base) * d >= MARGIN).sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
+function nearest(vals: number[], base: number, d: number, k: number, min = MARGIN): number[] {
+  const ok = vals.filter(v => (v - base) * d >= min).sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
   // The closest distinct tracks, plus every outer-channel track.
   const out: number[] = [];
   for (const v of ok) {
@@ -733,7 +737,7 @@ function nearest(vals: number[], base: number, d: number, k: number): number[] {
     if (out.every(o => Math.abs(o - v) >= TRACK / 2)) out.push(v);
   }
   const outer = vals === XS_ALL ? OUTER_X : OUTER_Y;
-  for (const v of outer) if ((v - base) * d >= MARGIN && !out.includes(v)) out.push(v);
+  for (const v of outer) if ((v - base) * d >= min && !out.includes(v)) out.push(v);
   return out;
 }
 
@@ -749,13 +753,14 @@ function bestPath(
   P.x = Math.round(P.x); P.y = Math.round(P.y); Q.x = Math.round(Q.x); Q.y = Math.round(Q.y);
   const dp = VEC[s], dq = VEC[t];
   const beyond = (v: number, base: number, d: number) => (v - base) * d >= MARGIN;
+  const into = (v: number, base: number, d: number) => (v - base) * d >= ENTRY_MIN;
   const cands: Pt[][] = [];
   const ph = dp.x !== 0, qh = dq.x !== 0;
   if (ph && qh) {
     if (P.y === Q.y && dp.x === -dq.x && (Q.x - P.x) * dp.x > 0) cands.push([P, Q]);
-    for (const x of XS) if (beyond(x, P.x, dp.x) && beyond(x, Q.x, dq.x)) cands.push([P, { x, y: P.y }, { x, y: Q.y }, Q]);
+    for (const x of XS) if (beyond(x, P.x, dp.x) && into(x, Q.x, dq.x)) cands.push([P, { x, y: P.y }, { x, y: Q.y }, Q]);
     // Out, across a row gap, back in (3 bends).
-    const X2 = nearest(XS, Q.x, dq.x, 4), MID = around(YS, P.y, Q.y);
+    const X2 = nearest(XS, Q.x, dq.x, 4, ENTRY_MIN), MID = around(YS, P.y, Q.y);
     for (const x1 of nearest(XS, P.x, dp.x, 4)) {
       for (const y of MID) for (const x2 of X2) {
         cands.push([P, { x: x1, y: P.y }, { x: x1, y }, { x: x2, y }, { x: x2, y: Q.y }, Q]);
@@ -763,22 +768,22 @@ function bestPath(
     }
   } else if (!ph && !qh) {
     if (P.x === Q.x && dp.y === -dq.y && (Q.y - P.y) * dp.y > 0) cands.push([P, Q]);
-    for (const y of YS) if (beyond(y, P.y, dp.y) && beyond(y, Q.y, dq.y)) cands.push([P, { x: P.x, y }, { x: Q.x, y }, Q]);
-    const Y2 = nearest(YS, Q.y, dq.y, 4), MID = around(XS, P.x, Q.x);
+    for (const y of YS) if (beyond(y, P.y, dp.y) && into(y, Q.y, dq.y)) cands.push([P, { x: P.x, y }, { x: Q.x, y }, Q]);
+    const Y2 = nearest(YS, Q.y, dq.y, 4, ENTRY_MIN), MID = around(XS, P.x, Q.x);
     for (const y1 of nearest(YS, P.y, dp.y, 4)) {
       for (const x of MID) for (const y2 of Y2) {
         cands.push([P, { x: P.x, y: y1 }, { x, y: y1 }, { x, y: y2 }, { x: Q.x, y: y2 }, Q]);
       }
     }
   } else if (ph && !qh) {
-    if (beyond(Q.x, P.x, dp.x) && beyond(P.y, Q.y, dq.y)) cands.push([P, { x: Q.x, y: P.y }, Q]);
-    const YQ = nearest(YS, Q.y, dq.y, 8);
+    if (beyond(Q.x, P.x, dp.x) && into(P.y, Q.y, dq.y)) cands.push([P, { x: Q.x, y: P.y }, Q]);
+    const YQ = nearest(YS, Q.y, dq.y, 8, ENTRY_MIN);
     for (const x of nearest(XS, P.x, dp.x, 8)) {
       for (const y of YQ) cands.push([P, { x, y: P.y }, { x, y }, { x: Q.x, y }, Q]);
     }
   } else {
-    if (beyond(P.x, Q.x, dq.x) && beyond(Q.y, P.y, dp.y)) cands.push([P, { x: P.x, y: Q.y }, Q]);
-    const XQ = nearest(XS, Q.x, dq.x, 8);
+    if (into(P.x, Q.x, dq.x) && beyond(Q.y, P.y, dp.y)) cands.push([P, { x: P.x, y: Q.y }, Q]);
+    const XQ = nearest(XS, Q.x, dq.x, 8, ENTRY_MIN);
     for (const y of nearest(YS, P.y, dp.y, 8)) {
       for (const x of XQ) cands.push([P, { x: P.x, y }, { x, y }, { x, y: Q.y }, Q]);
     }
