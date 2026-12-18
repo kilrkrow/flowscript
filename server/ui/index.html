@@ -119,6 +119,8 @@
 
     input[type="text"],
     input[type="url"],
+    input[type="password"],
+    select,
     textarea {
       width: 100%;
       background: var(--surface);
@@ -300,6 +302,20 @@
       opacity: 0.3;
     }
 
+    .model-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .model-panel h2 { font-size: 13px; margin: 0; }
+    .model-row { display: flex; gap: 8px; }
+    .model-row > * { flex: 1; min-width: 0; }
+    .model-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .model-note a { color: var(--muted); }
+
     .model-hint {
       font-size: 11px;
       color: var(--muted);
@@ -425,7 +441,7 @@
   <a href="/" style="color:var(--muted);text-decoration:none;font-size:13px;margin-right:4px;">← Home</a>
   <h1>FlowScript</h1>
   <span class="badge">POC</span>
-  <span class="tagline">SOP → Diagram — self-hosted</span>
+  <span class="tagline" id="tagline">SOP → Diagram — self-hosted</span>
 </header>
 
 <main>
@@ -433,6 +449,40 @@
   <div class="panel input-panel">
 
     <div id="serverStatus" class="status" style="display:none"></div>
+
+    <!-- Hosted site only: the visitor's own model key. Never stored. -->
+    <div class="model-panel" id="modelPanel" style="display:none">
+      <h2>Your model</h2>
+      <div class="model-row">
+        <div>
+          <label for="providerSelect">Provider</label>
+          <select id="providerSelect">
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="openai">OpenAI</option>
+            <option value="grok">Grok (xAI)</option>
+          </select>
+        </div>
+        <div>
+          <label for="modelSelect">Model</label>
+          <select id="modelSelect"></select>
+        </div>
+      </div>
+      <div>
+        <label for="keyInput">API key</label>
+        <div class="model-row">
+          <input type="password" id="keyInput" autocomplete="off" spellcheck="false"
+            placeholder="Paste your key (optional)" />
+          <button class="btn btn-sm" id="forgetKey" type="button" style="flex:0 0 auto">Forget</button>
+        </div>
+      </div>
+      <div class="model-note">
+        Your key stays in this tab's memory and is cleared when you close it or press Forget.
+        It is sent only when you generate, through a
+        <a href="https://github.com/kilrkrow/flowscript/tree/master/workers/byok" target="_blank" rel="noopener">small relay</a>
+        that has no database and keeps no copy. Your provider bills you for the calls.
+        Want the key to stay on your own machines? <a href="/#deploy">Run it with Docker</a>.
+      </div>
+    </div>
 
     <div class="tabs">
       <div class="tab active" data-tab="url">URL</div>
@@ -550,6 +600,13 @@
   let found = null;
   let batch = [];
 
+  // Set by docs/generate/index.html on the public site: no server there, so
+  // intake, detection, render, and export run in the browser (web/hosted.ts)
+  // and only the model call goes out, through the BYOK Worker.
+  const HOSTED = window.FLOWSCRIPT_HOSTED || null;
+  let hosted = null;
+  const editorUrl = (hash) => (HOSTED ? 'editor.html#' : '/editor#') + hash;
+
   const SAMPLE = [
     '# Visitor access',
     '',
@@ -565,6 +622,7 @@
 
   // ── Server status check ───────────────────────────────────────────────────
   async function checkStatus() {
+    if (HOSTED) return setupHosted();
     try {
       const r = await fetch('/status');
       const d = await r.json();
@@ -589,6 +647,76 @@
     } catch {
       serverReady = false;
     }
+  }
+
+  async function setupHosted() {
+    try {
+      hosted = await import(HOSTED.module);
+    } catch {
+      showError('Could not load the generator. Reload the page to try again.');
+      return;
+    }
+    serverReady = true;
+    sopLimit = hosted.PUBLIC_LIMIT;
+    document.getElementById('tagline').textContent = 'SOP → Diagram';
+    // URL intake needs a server-side fetch; the hosted page takes text or files.
+    document.querySelector('.tab[data-tab="url"]').style.display = 'none';
+    selectTab('text');
+    document.getElementById('modelPanel').style.display = '';
+    const providerSelect = document.getElementById('providerSelect');
+    providerSelect.addEventListener('change', fillModels);
+    document.getElementById('keyInput').addEventListener('input', updateModelHint);
+    document.getElementById('forgetKey').addEventListener('click', () => {
+      document.getElementById('keyInput').value = '';
+      updateModelHint();
+    });
+    fillModels();
+    updateGenerateBtn();
+  }
+
+  function fillModels() {
+    const provider = document.getElementById('providerSelect').value;
+    const select = document.getElementById('modelSelect');
+    select.innerHTML = '';
+    for (const id of hosted.MODELS[provider]) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = id;
+      select.appendChild(opt);
+    }
+    updateModelHint();
+  }
+
+  function updateModelHint() {
+    document.getElementById('modelHint').textContent = modelChoice()
+      ? `Your ${document.getElementById('modelSelect').value} key · up to ${sopLimit} procedures`
+      : `No key: Load sample shows example diagrams · up to ${sopLimit} procedures`;
+  }
+
+  /** The visitor's model and key, or null when no key is entered. */
+  function modelChoice() {
+    const key = document.getElementById('keyInput').value.trim();
+    if (!key) return null;
+    return {
+      provider: document.getElementById('providerSelect').value,
+      model: document.getElementById('modelSelect').value,
+      key,
+    };
+  }
+
+  async function hostedInputText() {
+    if (activeTab === 'file') {
+      const f = document.getElementById('fileInput').files[0];
+      if (!f) throw new Error('No file selected.');
+      return hosted.readFileText(f);
+    }
+    return document.getElementById('textInput').value.trim();
+  }
+
+  function selectTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === `pane-${name}`));
+    activeTab = name;
   }
 
   checkStatus();
@@ -641,12 +769,8 @@
   }
 
   document.getElementById('sampleBtn').addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
-    document.querySelector('.tab[data-tab="text"]').classList.add('active');
-    document.getElementById('pane-text').classList.add('active');
-    activeTab = 'text';
-    document.getElementById('textInput').value = SAMPLE;
+    selectTab('text');
+    document.getElementById('textInput').value = hosted ? hosted.SAMPLE_TEXT : SAMPLE;
     resetFound();
     updateGenerateBtn();
   });
@@ -682,6 +806,13 @@
     setLoading(true);
     clearError();
     try {
+      if (hosted) {
+        const text = await hostedInputText();
+        if (text.trim().length < 20) throw new Error('Extracted text too short — check the source.');
+        found = await hosted.detect(text, modelChoice());
+        showChecklist();
+        return;
+      }
       const res = await fetch('/ingest/detect', { method: 'POST', body: inputForm() });
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error ?? 'Unknown error');
@@ -740,6 +871,12 @@
     setLoading(true);
     clearError();
     try {
+      if (hosted) {
+        const data = await hosted.generate(segments, modelChoice());
+        batch = data.results;
+        showBatch(data.source);
+        return;
+      }
       const res = await fetch('/ingest/generate', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -783,9 +920,13 @@
     document.getElementById('outputPanel').classList.add('showing-results');
     document.getElementById('batchWrap').style.display = '';
     const ok = batch.filter(r => r.flow).length;
-    document.getElementById('batchHead').textContent = stub
-      ? `${ok} diagram${ok === 1 ? '' : 's'} from the text. Set LLM_API_KEY for a real extraction.`
-      : `${ok} of ${batch.length} ready.`;
+    const n = `${ok} diagram${ok === 1 ? '' : 's'}`;
+    const heads = {
+      example: `${n}: prebuilt examples for the sample. Add your model key to diagram your own document.`,
+      stub: `${n} built from the text alone. Add your model key for a real extraction.`,
+    };
+    document.getElementById('batchHead').textContent = heads[stub]
+      ?? (stub === true ? `${n} from the text. Set LLM_API_KEY for a real extraction.` : `${ok} of ${batch.length} ready.`);
     const list = document.getElementById('batchList');
     list.innerHTML = '';
     batch.forEach((result, index) => {
@@ -823,6 +964,17 @@
       title: batch[index].title,
       text: found.find(s => s.id === batch[index].id)?.text ?? '',
     };
+    if (hosted) {
+      clearError();
+      try {
+        const data = await hosted.generate([seg], modelChoice());
+        batch[index] = data.results[0];
+        showBatch(data.source);
+      } catch (err) {
+        showError(err.message);
+      }
+      return;
+    }
     const res = await fetch('/ingest/generate', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -839,12 +991,19 @@
     if (!procedures.length) return;
     const key = 'fs-handoff-' + Date.now();
     localStorage.setItem(key, JSON.stringify({ procedures }));
-    window.open('/editor#handoff=' + encodeURIComponent(key), '_blank');
+    window.open(editorUrl('handoff=' + encodeURIComponent(key)), '_blank');
   });
 
   document.getElementById('exportAll').addEventListener('click', async () => {
     const procedures = batch.filter(r => r.flow).map(r => ({ title: r.title, flow: r.flow }));
     if (!procedures.length) return;
+    if (hosted) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(hosted.exportZip(procedures));
+      a.download = 'procedures.zip';
+      a.click();
+      return;
+    }
     const res = await fetch('/ingest/export', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1056,7 +1215,7 @@
   });
 
   document.getElementById('editFlow').addEventListener('click', () => {
-    const url = '/editor#' + encodeURIComponent(lastFlow);
+    const url = editorUrl(encodeURIComponent(lastFlow));
     window.open(url, '_blank');
   });
 

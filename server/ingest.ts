@@ -7,10 +7,9 @@
 import { jsonToFlow, type JsonGraph } from '../src/compiler/json-to-flow.js';
 import { segmentDocument, type Segment } from './segment.js';
 import { zipSafeName, zipStore, type ZipFile } from './zip.js';
+import { EXTRACT_CHAR_CAP, LOCATE_CHAR_CAP } from './prompts.js';
 
-export const SEGMENT_CHAR_CAP = 40_000;
-/** Don't send a novel to the locator. Above this, keep the heuristic. */
-const LOCATE_CHAR_CAP = 60_000;
+export const SEGMENT_CHAR_CAP = EXTRACT_CHAR_CAP;
 const PREVIEW_CHARS = 180;
 
 export interface DetectedSegment {

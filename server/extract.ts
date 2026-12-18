@@ -63,7 +63,7 @@ async function extractFromDocx(buffer: Buffer): Promise<string> {
   return htmlToText(result.value);
 }
 
-function stripRtf(rtf: string): string {
+export function stripRtf(rtf: string): string {
   return rtf
     .replace(/\{[^{}]*\}/g, '')         // remove groups
     .replace(/\\[a-z]+[-]?\d* ?/g, ' ') // remove control words
