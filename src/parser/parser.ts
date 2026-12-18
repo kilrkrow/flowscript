@@ -431,7 +431,9 @@ class Parser {
     if (this.implicitPrev && shape !== 'start') {
       this.addEdge(this.implicitPrev, nodeId);
     }
-    this.implicitPrev = nodeId;
+    // An end node closes the chain: the next line starts a new one rather
+    // than becoming a phantom step after the end.
+    this.implicitPrev = shape === 'end' ? null : nodeId;
 
     // Parse decision branches (indented -> yes: / -> no:)
     if (shape === 'decision') {

@@ -568,7 +568,7 @@ class Parser {
     if (this.implicitPrev && shape !== "start") {
       this.addEdge(this.implicitPrev, nodeId);
     }
-    this.implicitPrev = nodeId;
+    this.implicitPrev = shape === "end" ? null : nodeId;
     if (shape === "decision") {
       const branchCount = this.parseDecisionBranches(nodeId);
       if (branchCount > 0) {
@@ -5165,6 +5165,7 @@ var colGap = COL_GAP;
 var LANE_HEADER = 120;
 var TRACK = 14;
 var MARGIN2 = 10;
+var ENTRY_MIN = 28;
 var STUB_HALF = 8;
 var PARALLEL_MIN = 10;
 var routesForDoc = new WeakMap;
@@ -5862,8 +5863,8 @@ function around(vals, a, b) {
   const sorted = [...vals].sort((x, y) => x - y);
   return [...sorted.slice(0, 3), ...sorted.filter((v) => v >= lo && v <= hi), ...sorted.slice(-3)];
 }
-function nearest(vals, base, d, k) {
-  const ok = vals.filter((v) => (v - base) * d >= MARGIN2).sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
+function nearest(vals, base, d, k, min = MARGIN2) {
+  const ok = vals.filter((v) => (v - base) * d >= min).sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
   const out = [];
   for (const v of ok) {
     if (out.length >= k)
@@ -5873,7 +5874,7 @@ function nearest(vals, base, d, k) {
   }
   const outer = vals === XS_ALL ? OUTER_X : OUTER_Y;
   for (const v of outer)
-    if ((v - base) * d >= MARGIN2 && !out.includes(v))
+    if ((v - base) * d >= min && !out.includes(v))
       out.push(v);
   return out;
 }
@@ -5888,15 +5889,16 @@ function bestPath(from, to, s, t, ge, XS, YS, boxes, segs, nodes, bound) {
   Q.y = Math.round(Q.y);
   const dp = VEC2[s], dq = VEC2[t];
   const beyond = (v, base, d) => (v - base) * d >= MARGIN2;
+  const into = (v, base, d) => (v - base) * d >= ENTRY_MIN;
   const cands = [];
   const ph = dp.x !== 0, qh = dq.x !== 0;
   if (ph && qh) {
     if (P.y === Q.y && dp.x === -dq.x && (Q.x - P.x) * dp.x > 0)
       cands.push([P, Q]);
     for (const x of XS)
-      if (beyond(x, P.x, dp.x) && beyond(x, Q.x, dq.x))
+      if (beyond(x, P.x, dp.x) && into(x, Q.x, dq.x))
         cands.push([P, { x, y: P.y }, { x, y: Q.y }, Q]);
-    const X2 = nearest(XS, Q.x, dq.x, 4), MID = around(YS, P.y, Q.y);
+    const X2 = nearest(XS, Q.x, dq.x, 4, ENTRY_MIN), MID = around(YS, P.y, Q.y);
     for (const x1 of nearest(XS, P.x, dp.x, 4)) {
       for (const y of MID)
         for (const x2 of X2) {
@@ -5907,9 +5909,9 @@ function bestPath(from, to, s, t, ge, XS, YS, boxes, segs, nodes, bound) {
     if (P.x === Q.x && dp.y === -dq.y && (Q.y - P.y) * dp.y > 0)
       cands.push([P, Q]);
     for (const y of YS)
-      if (beyond(y, P.y, dp.y) && beyond(y, Q.y, dq.y))
+      if (beyond(y, P.y, dp.y) && into(y, Q.y, dq.y))
         cands.push([P, { x: P.x, y }, { x: Q.x, y }, Q]);
-    const Y2 = nearest(YS, Q.y, dq.y, 4), MID = around(XS, P.x, Q.x);
+    const Y2 = nearest(YS, Q.y, dq.y, 4, ENTRY_MIN), MID = around(XS, P.x, Q.x);
     for (const y1 of nearest(YS, P.y, dp.y, 4)) {
       for (const x of MID)
         for (const y2 of Y2) {
@@ -5917,17 +5919,17 @@ function bestPath(from, to, s, t, ge, XS, YS, boxes, segs, nodes, bound) {
         }
     }
   } else if (ph && !qh) {
-    if (beyond(Q.x, P.x, dp.x) && beyond(P.y, Q.y, dq.y))
+    if (beyond(Q.x, P.x, dp.x) && into(P.y, Q.y, dq.y))
       cands.push([P, { x: Q.x, y: P.y }, Q]);
-    const YQ = nearest(YS, Q.y, dq.y, 8);
+    const YQ = nearest(YS, Q.y, dq.y, 8, ENTRY_MIN);
     for (const x of nearest(XS, P.x, dp.x, 8)) {
       for (const y of YQ)
         cands.push([P, { x, y: P.y }, { x, y }, { x: Q.x, y }, Q]);
     }
   } else {
-    if (beyond(P.x, Q.x, dq.x) && beyond(Q.y, P.y, dp.y))
+    if (into(P.x, Q.x, dq.x) && beyond(Q.y, P.y, dp.y))
       cands.push([P, { x: P.x, y: Q.y }, Q]);
-    const XQ = nearest(XS, Q.x, dq.x, 8);
+    const XQ = nearest(XS, Q.x, dq.x, 8, ENTRY_MIN);
     for (const y of nearest(YS, P.y, dp.y, 8)) {
       for (const x of XQ)
         cands.push([P, { x: P.x, y }, { x, y }, { x, y: Q.y }, Q]);
