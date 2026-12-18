@@ -149,6 +149,34 @@ html, body {
   border-color: var(--border-light);
 }
 
+/* Export menu */
+.export-wrap { position: relative; display: inline-flex; }
+.export-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 150px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  z-index: 100;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+.export-menu.open { display: block; }
+.toolbar .export-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border-radius: 0;
+  padding: 9px 14px;
+  font-weight: 400;
+}
+.toolbar .export-menu button:hover { background: var(--accent); color: #fff; }
+
 .toolbar .status {
   font-size: 12px;
   color: var(--text-faint);
@@ -376,7 +404,15 @@ html, body {
   <div class="spacer"></div>
   <span class="status" id="status"></span>
   <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
-  <button id="exportBtn">Export SVG</button>
+  <div class="export-wrap">
+    <button id="exportBtn" type="button">Export ▾</button>
+    <div class="export-menu" id="exportMenu">
+      <button id="exportSvg" type="button">SVG</button>
+      <button id="exportPng" type="button">PNG</button>
+      <button id="copyImage" type="button">Copy image</button>
+      <button id="exportFlow" type="button">.flow file</button>
+    </div>
+  </div>
   <button id="exportAllBtn" title="Zip every procedure's .flow and .svg">Export all</button>
 </div>
 <div class="tabstrip" id="tabstrip"></div>
@@ -616,7 +652,7 @@ function loadInitialProcedures() {
   const raw = window.location.hash.slice(1);
   const handed = readHandoff(raw);
   if (handed) {
-    history.replaceState(null, '', '/editor');
+    history.replaceState(null, '', location.pathname);
     return handed;
   }
   if (!raw) {
@@ -1014,19 +1050,92 @@ document.getElementById('examples').addEventListener('change', (e) => {
 });
 
 // ============================================================
-// Export SVG
+// Export: the active procedure as SVG, PNG, image on the clipboard, or .flow
 // ============================================================
 document.getElementById('exportAllBtn').addEventListener('click', () => { exportAllFlows(); });
 
-document.getElementById('exportBtn').addEventListener('click', () => {
-  if (!lastSvg) return;
-  const blob = new Blob([lastSvg], { type: 'image/svg+xml' });
+const exportMenu = document.getElementById('exportMenu');
+document.getElementById('exportBtn').addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  exportMenu.classList.toggle('open');
+});
+document.addEventListener('click', () => exportMenu.classList.remove('open'));
+
+function exportStem() {
+  const title = flowTabs[activeTabIndex]?.title || 'flowscript-diagram';
+  return title.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'flowscript-diagram';
+}
+
+function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'flowscript-diagram.svg';
+  a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The current SVG drawn onto a canvas at 2x, as a PNG blob.
+function svgToPng(scale = 2) {
+  return new Promise((resolve, reject) => {
+    const svgEl = new DOMParser().parseFromString(lastSvg, 'image/svg+xml').documentElement;
+    const w = parseFloat(svgEl.getAttribute('width') || svgEl.viewBox?.baseVal?.width || 800);
+    const h = parseFloat(svgEl.getAttribute('height') || svgEl.viewBox?.baseVal?.height || 600);
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    const url = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG load failed')); };
+    img.src = url;
+  });
+}
+
+function flashStatus(text) {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 2000);
+}
+
+document.getElementById('exportSvg').addEventListener('click', () => {
+  if (lastSvg) saveBlob(new Blob([lastSvg], { type: 'image/svg+xml' }), exportStem() + '.svg');
+});
+
+document.getElementById('exportPng').addEventListener('click', async () => {
+  if (!lastSvg) return;
+  try {
+    saveBlob(await svgToPng(), exportStem() + '.png');
+  } catch (err) {
+    flashStatus('PNG export failed');
+  }
+});
+
+document.getElementById('copyImage').addEventListener('click', async () => {
+  if (!lastSvg) return;
+  try {
+    const blob = await svgToPng();
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      flashStatus('Image copied');
+    } else {
+      saveBlob(blob, exportStem() + '.png');
+      flashStatus('Saved as PNG');
+    }
+  } catch (err) {
+    flashStatus('Copy image failed');
+  }
+});
+
+document.getElementById('exportFlow').addEventListener('click', () => {
+  if (!editor) return;
+  saveBlob(new Blob([editor.getValue()], { type: 'text/plain' }), exportStem() + '.flow');
 });
 
 // ============================================================
