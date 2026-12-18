@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Site: new homepage in plain language. A "Which way in is right for you?" chooser, the bring-your-own-key demo linked from the top, an "Is my data safe?" section that matches what the code does, and a hosted-version preview.
+- Site: the "tell me when it opens" sign-up now saves addresses through a small separate Worker (`workers/signup`) with its own D1 table. The BYOK relay stays storage-free.
 - Editor: live rename. Click or arrow into a shape name that appears more than once and every spelling is outlined; typing changes them all (Esc edits just that one). F2 renames with a check that the diagram's arrows stay the same. Toggle with the chip at the bottom right of the editor. (#18)
 - Editor: autocomplete for shape names after `->` / `~>` / conditions, `#shape` keywords, `@` directives and their values, and `@id` aliases. Ctrl+Space on a plain line suggests existing names.
 - Editor: go to definition (F12), find references (Shift+F12), occurrence highlight, hover, a warning for near-duplicate names with a quick fix, and a hint for shapes no arrow leads to.
