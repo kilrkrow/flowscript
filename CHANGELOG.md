@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Site: new homepage in plain language. A "Which way in is right for you?" chooser, the bring-your-own-key demo linked from the top, an "Is my data safe?" section that matches what the code does, and a hosted-version preview.
+- Generator (hosted): opens on a plain "New here? Press Load sample" note, folds the AI key settings away under "Drawing your own document? Add an AI key (optional)", and draws the examples straight away when opened as `/generate/#sample`.
+- Site: new "Try it" page (`/try/`). Visitors say how comfortable they are, and each answer opens its own page: click-by-click walkthroughs of the real generator (`/start/`), the live editor, or the bring-your-own-key generator with the key settings open (`/generate/#key`). The homepage's try buttons go there.
+- Site: `/start/` walks through every click of the generator for two cases, "I have a written document" and "I know the steps", with the click count, a time estimate, and the steps typed out as you watch.
+- Generator: on narrow screens the input now stacks above the result.
+- Site: the "tell me when it opens" sign-up now saves addresses through a small separate Worker (`workers/signup`) with its own D1 table. The BYOK relay stays storage-free.
 - Editor: live rename. Click or arrow into a shape name that appears more than once and every spelling is outlined; typing changes them all (Esc edits just that one). F2 renames with a check that the diagram's arrows stay the same. Toggle with the chip at the bottom right of the editor. (#18)
 - Editor: autocomplete for shape names after `->` / `~>` / conditions, `#shape` keywords, `@` directives and their values, and `@id` aliases. Ctrl+Space on a plain line suggests existing names.
 - Editor: go to definition (F12), find references (Shift+F12), occurrence highlight, hover, a warning for near-duplicate names with a quick fix, and a hint for shapes no arrow leads to.

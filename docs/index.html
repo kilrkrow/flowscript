@@ -1,807 +1,215 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FlowScript — Diagrams from Text</title>
-<meta name="description" content="Turn SOPs, runbooks, and procedures into clean, Visio-quality flowcharts. Write a few lines of text — or let AI do the extraction.">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlowScript: turn written steps into a flowchart</title>
+<meta name="description" content="Type your steps, or hand over the document they're already written in. FlowScript draws the flowchart. Free to try, no account needed.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
 <style>
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-:root {
-  --bg:       #0c0c0e;
-  --surface:  #141416;
-  --surface2: #1a1a1e;
-  --border:   #2a2a30;
-  --text:     #e4e2df;
-  --muted:    #8a8a8e;
-  --faint:    #3a3a42;
-  --accent:   #20808D;
-  --accent2:  #28969e;
-  --radius:   10px;
-}
-
-html { scroll-behavior: smooth; }
-
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: 'Inter', system-ui, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  line-height: 1.6;
-}
-
-/* ── Nav ── */
-nav {
-  position: sticky;
-  top: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 40px;
-  height: 56px;
-  background: rgba(12,12,14,0.85);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--border);
-}
-
-.nav-logo {
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.4px;
-  color: var(--text);
-  text-decoration: none;
-}
-.nav-logo span { color: var(--accent); }
-
-.nav-links {
-  display: flex;
-  align-items: center;
-  gap: 28px;
-}
-.nav-links a {
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 13px;
-  font-weight: 500;
-  transition: color 0.15s;
-}
-.nav-links a:hover { color: var(--text); }
-
-.nav-cta {
-  background: var(--accent);
-  color: #fff !important;
-  padding: 7px 16px;
-  border-radius: 6px;
-  font-weight: 600 !important;
-  transition: background 0.15s !important;
-}
-.nav-cta:hover { background: var(--accent2) !important; color: #fff !important; }
-
-/* ── Hero ── */
-.hero {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 100px 32px 64px;
-  text-align: center;
-}
-
-.hero-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.6px;
-  color: var(--accent);
-  background: rgba(32,128,141,0.1);
-  border: 1px solid rgba(32,128,141,0.2);
-  border-radius: 99px;
-  padding: 5px 14px;
-  margin-bottom: 32px;
-}
-
-.hero h1 {
-  font-size: clamp(40px, 7vw, 68px);
-  font-weight: 800;
-  line-height: 1.05;
-  letter-spacing: -2px;
-  color: #fff;
-  margin-bottom: 24px;
-}
-
-.hero h1 em {
-  font-style: normal;
-  color: var(--accent);
-}
-
-.hero-sub {
-  font-size: 19px;
-  color: var(--muted);
-  max-width: 560px;
-  margin: 0 auto 48px;
-  line-height: 1.65;
-}
-
-.hero-actions {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.btn-primary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-  font-size: 15px;
-  font-weight: 600;
-  padding: 12px 24px;
-  border-radius: 8px;
-  transition: background 0.15s, transform 0.1s;
-}
-.btn-primary:hover { background: var(--accent2); transform: translateY(-1px); }
-
-.btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  background: transparent;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 15px;
-  font-weight: 500;
-  padding: 12px 24px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  transition: border-color 0.15s, transform 0.1s;
-}
-.btn-secondary:hover { border-color: var(--accent); transform: translateY(-1px); }
-
-/* ── Demo split ── */
-.demo {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 0 32px 96px;
-}
-
-.demo-wrap {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr;
-  gap: 0;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--surface);
-}
-
-.demo-code {
-  border-right: 1px solid var(--border);
-  padding: 28px;
-}
-
-.demo-code-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 20px;
-}
-
-.demo-dot {
-  width: 10px; height: 10px;
-  border-radius: 50%;
-  background: var(--faint);
-}
-.demo-dot:nth-child(1) { background: #ff5f57; }
-.demo-dot:nth-child(2) { background: #febc2e; }
-.demo-dot:nth-child(3) { background: #28c840; }
-
-.demo-filename {
-  font-size: 12px;
-  color: var(--muted);
-  font-family: 'JetBrains Mono', monospace;
-  margin-left: 4px;
-}
-
-pre {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--text);
-  white-space: pre-wrap;
-}
-
-.kw  { color: #c792ea; }   /* shape keywords */
-.arr { color: #f78c6c; }   /* arrows */
-.cond{ color: #c3e88d; }   /* conditions */
-.dir { color: #89ddff; }   /* directives */
-.cm  { color: #546e7a; font-style: italic; } /* comments */
-
-.demo-preview {
-  padding: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: #1a1a2e;
-  min-height: 340px;
-}
-
-.demo-preview svg {
-  max-width: 100%;
-  height: auto;
-}
-
-/* ── How it works ── */
-.how {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 0 32px 96px;
-  text-align: center;
-}
-
-.section-label {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1.2px;
-  text-transform: uppercase;
-  color: var(--accent);
-  margin-bottom: 16px;
-}
-
-.section-title {
-  font-size: clamp(28px, 4vw, 40px);
-  font-weight: 800;
-  letter-spacing: -1px;
-  color: #fff;
-  margin-bottom: 16px;
-}
-
-.section-sub {
-  font-size: 16px;
-  color: var(--muted);
-  max-width: 520px;
-  margin: 0 auto 64px;
-}
-
-.steps {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  text-align: left;
-}
-
-.step {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 28px;
-}
-
-.step-num {
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.8px;
-  color: var(--accent);
-  margin-bottom: 14px;
-}
-
-.step h3 {
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 8px;
-}
-
-.step p {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-/* ── Features ── */
-.features {
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
-  padding: 80px 32px;
-  background: var(--surface);
-}
-
-.features-inner {
-  max-width: 1000px;
-  margin: 0 auto;
-}
-
-.features-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 40px;
-  text-align: left;
-  margin-top: 64px;
-}
-
-.feat-icon {
-  font-size: 24px;
-  margin-bottom: 12px;
-}
-
-.feat h3 {
-  font-size: 15px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 6px;
-}
-
-.feat p {
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-/* ── Deploy ── */
-.deploy {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 96px 32px;
-  text-align: center;
-}
-
-.deploy-cards {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  margin-top: 48px;
-  text-align: left;
-}
-
-.deploy-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 28px;
-}
-
-.deploy-card h3 {
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  margin-bottom: 8px;
-}
-
-.deploy-card p {
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 20px;
-  line-height: 1.6;
-}
-
-.deploy-card pre {
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 14px 16px;
-  font-size: 12px;
-  color: var(--text);
-  overflow-x: auto;
-}
-
-/* ── CTA ── */
-.cta {
-  text-align: center;
-  padding: 96px 32px;
-  border-top: 1px solid var(--border);
-}
-
-.cta h2 {
-  font-size: clamp(28px, 4vw, 44px);
-  font-weight: 800;
-  letter-spacing: -1px;
-  color: #fff;
-  margin-bottom: 16px;
-}
-
-.cta p {
-  font-size: 16px;
-  color: var(--muted);
-  margin-bottom: 40px;
-}
-
-/* ── Interest poll ── */
-.interest {
-  max-width: 680px;
-  margin: 0 auto;
-  padding: 80px 40px;
-  text-align: center;
-}
-.interest h2 { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
-.interest .interest-sub { color: var(--muted); margin-bottom: 36px; font-size: 16px; }
-.interest-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  justify-content: center;
-  margin-bottom: 32px;
-}
-.interest-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 18px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 14px;
-  color: var(--muted);
-  transition: border-color 0.15s, color 0.15s, background 0.15s;
-  user-select: none;
-}
-.interest-option input { display: none; }
-.interest-option:hover { border-color: var(--accent); color: var(--text); }
-.interest-option.selected { border-color: var(--accent); color: var(--accent); background: rgba(32,128,141,0.08); }
-.interest-notify {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  animation: fadeIn 0.2s ease;
-}
-.interest-notify.visible { display: flex; }
-.interest-notify p { font-size: 14px; color: var(--muted); }
-.interest-email-row {
-  display: flex;
-  gap: 8px;
-  width: 100%;
-  max-width: 420px;
-}
-.interest-email-row input[type="email"] {
-  flex: 1;
-  padding: 10px 14px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 14px;
-  outline: none;
-}
-.interest-email-row input[type="email"]:focus { border-color: var(--accent); }
-.interest-email-row button {
-  padding: 10px 20px;
-  border-radius: 8px;
-  border: none;
-  background: var(--accent);
-  color: #fff;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.interest-email-row button:hover { background: var(--accent2); }
-.interest-thanks { display: none; color: var(--accent); font-size: 14px; margin-top: 8px; }
-@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-
-/* ── Footer ── */
-footer {
-  border-top: 1px solid var(--border);
-  padding: 24px 40px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-footer p { font-size: 12px; color: var(--faint); }
-
-.footer-links {
-  display: flex;
-  gap: 20px;
-}
-.footer-links a {
-  font-size: 12px;
-  color: var(--faint);
-  text-decoration: none;
-  transition: color 0.15s;
-}
-.footer-links a:hover { color: var(--muted); }
-
-/* ── Responsive ── */
-@media (max-width: 768px) {
-  nav { padding: 0 20px; }
-  .nav-links { gap: 16px; }
-  .demo-wrap { grid-template-columns: 1fr; }
-  .demo-code { border-right: none; border-bottom: 1px solid var(--border); }
-  .steps { grid-template-columns: 1fr; }
-  .features-grid { grid-template-columns: 1fr 1fr; }
-  .deploy-cards { grid-template-columns: 1fr; }
-  footer { flex-direction: column; gap: 12px; text-align: center; }
-}
-
-@media (max-width: 480px) {
-  .features-grid { grid-template-columns: 1fr; }
-  .hero h1 { letter-spacing: -1px; }
-}
+html{scroll-behavior:smooth}
+body{margin:0}
+a{color:#1d7a80}a:hover{color:#125459}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;letter-spacing:-0.01em}
+p{margin:0}
+@media (max-width:640px){h1{font-size:36px!important}h2{font-size:25px!important}section{padding-top:44px!important;padding-bottom:44px!important}}
 </style>
 </head>
 <body>
+<div style="font-family: Inter, system-ui, sans-serif; color: #141416; background: #ffffff; font-size: 17px; line-height: 1.55">
 
-<!-- Nav -->
-<nav>
-  <a href="/" class="nav-logo">Flow<span>Script</span></a>
-  <div class="nav-links">
-    <a href="#how">How it works</a>
-    <a href="#features">Features</a>
-    <a href="https://github.com/kilrkrow/flowscript" target="_blank">GitHub</a>
-    <a href="#help" style="color:var(--accent);font-weight:700;">Help! 🙋</a>
-    <a href="editor.html" class="nav-cta">Try the Editor →</a>
-  </div>
+<nav style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 18px max(24px, 5vw); border-bottom: 1px solid #e4e7e8">
+<div style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 22px">Flow<span style="color: #1d7a80">Script</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 22px; align-items: center; font-size: 15px">
+<a href="#see" style="color: #141416; text-decoration: none">See it</a>
+<a href="#who" style="color: #141416; text-decoration: none">Who it's for</a>
+<a href="#deploy" style="color: #141416; text-decoration: none">Run it yourself</a>
+<a href="#safe" style="color: #141416; text-decoration: none">Is my data safe?</a>
+<a href="#later" style="color: #141416; text-decoration: none; border: 1px solid #c9cfd1; padding: 9px 16px; border-radius: 8px">Sign in <span style="font-size: 12px; color: #4d5558">(soon)</span></a>
+<a href="/try/" style="background: #141416; color: #ffffff; text-decoration: none; padding: 10px 18px; border-radius: 8px; font-weight: 600">Try the demo</a>
+</div>
 </nav>
 
-<!-- Hero -->
-<section class="hero">
-  <div class="hero-badge">ELv2 Licensed · Free to self-host · Open source</div>
-  <h1>Type it.<br><em>See it.</em><br>Ship it.</h1>
-  <p class="hero-sub">Paste the URL. Upload the file. Drop in the email. Whatever form your process lives in — Word doc, PDF, wiki page, or plain text — FlowScript extracts the steps and hands you back a clean, editable flowchart. No drawing. No dragging boxes.</p>
-  <div class="hero-actions">
-    <a href="editor.html" class="btn-primary">✏️ Try it free — no account needed</a>
-    <a href="https://github.com/kilrkrow/flowscript" target="_blank" class="btn-secondary">⭐ View on GitHub</a>
-  </div>
+<section style="padding: 72px max(24px, 5vw) 40px; max-width: 1240px; margin: 0 auto">
+<p style="font-size: 15px; color: #4d5558; margin-bottom: 14px">Free to try. No account needed.</p>
+<h1 style="font-size: 52px; line-height: 1.05; max-width: 760px">Turn written steps into a flowchart.</h1>
+<p style="font-size: 19px; color: #3a4245; max-width: 640px; margin-top: 18px">Type your steps, or hand over the document they're already written in. FlowScript draws the boxes and arrows, and you can tidy the result before you download it.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin-top: 28px">
+<p style="font-weight: 600">Just want to try it?</p>
+<a href="/try/" style="background: #1d7a80; color: #ffffff; text-decoration: none; padding: 14px 22px; border-radius: 8px; font-weight: 600">Start here</a>
+<p style="color: #4d5558; font-size: 15px">Answer one question and we'll show you the best way in. No account, no AI key.</p>
+</div>
 </section>
 
-<!-- Help / Interest poll -->
-<section class="interest" id="help">
-  <div class="section-label">🙋 Help a brother out</div>
-  <h2>How do you need this to work for you?</h2>
-  <p class="interest-sub">Vote anonymously. We're deciding what to build next.</p>
-  <div class="interest-options">
-    <label class="interest-option"><input type="checkbox" value="saas"> ☁️ Cloud / SaaS</label>
-    <label class="interest-option"><input type="checkbox" value="selfhost"> 🐳 Self-hosted (Docker)</label>
-    <label class="interest-option"><input type="checkbox" value="desktop"> 🖥️ Desktop app</label>
-    <label class="interest-option"><input type="checkbox" value="editor"> ✏️ Just the editor</label>
-    <label class="interest-option"><input type="checkbox" value="api"> 🔌 API / developer tool</label>
-  </div>
-  <div class="interest-notify" id="interestNotify">
-    <p>Want to be notified when it ships? Drop your email — no spam, just a ping.</p>
-    <div class="interest-email-row">
-      <input type="email" id="interestEmail" placeholder="you@example.com">
-      <button onclick="submitInterest()">Notify me</button>
-    </div>
-    <span class="interest-thanks" id="interestThanks">Got it — we'll be in touch.</span>
-  </div>
+<section id="try" style="padding: 8px max(24px, 5vw) 64px; max-width: 1240px; margin: 0 auto">
+<h2 style="font-size: 26px; margin-bottom: 18px">Which way in is right for you?</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 18px">
+<div style="background: #e3f3f2; border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="font-size: 21px">I just want to see what it does</h3>
+<p style="color: #2f3739">Nothing to install and nothing to sign up for. See every click it takes, with a written document or with steps you know by heart, then try it yourself.</p>
+<a href="/start/" style="margin-top: auto; align-self: flex-start; background: #1d7a80; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Show me</a>
+</div>
+<div style="background: #f2f4f4; border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="font-size: 21px">I draw process diagrams for work</h3>
+<p style="color: #2f3739">Upload the document your process lives in, or type the steps 1, 2, 3. To read your own words it needs an AI key from Claude, OpenAI or Grok. Your provider bills you for those calls.</p>
+<a href="/generate/" style="margin-top: auto; align-self: flex-start; background: #141416; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Try it with my process</a>
+</div>
+<div style="background: #f2f4f4; border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="font-size: 21px">I can run software on my own server</h3>
+<p style="color: #2f3739">Run the whole thing in one Docker container with your own AI provider, so your key stays on your own machines. Or connect it to an AI assistant.</p>
+<a href="#deploy" style="margin-top: auto; align-self: flex-start; background: #141416; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">See the setup</a>
+</div>
+<div style="background: #f2f4f4; border-radius: 14px; padding: 26px; display: flex; flex-direction: column; gap: 12px">
+<h3 style="font-size: 21px">I just want it to work, with no setup</h3>
+<p style="color: #2f3739">A hosted version is on the way: sign in, start a project and drop in your documents. No AI key and nothing to install. Until then, the demo is the quickest way to try it.</p>
+<a href="#later" style="margin-top: auto; align-self: flex-start; background: #141416; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Tell me when it opens</a>
+</div>
+</div>
+<p style="margin-top: 18px; color: #3a4245; font-size: 16px">Writing code yourself? FlowScript is also a small text language for flowcharts. <a href="#deploy">Write diagrams by hand</a> in the editor or your own files.</p>
 </section>
 
-<!-- Demo -->
-<div class="demo">
-  <div class="demo-wrap">
-    <div class="demo-code">
-      <div class="demo-code-header">
-        <div class="demo-dot"></div>
-        <div class="demo-dot"></div>
-        <div class="demo-dot"></div>
-        <span class="demo-filename">incident.flow</span>
-      </div>
-<pre><span class="dir">@direction</span> TB
-<span class="dir">@layout</span> grid
+<section id="see" style="background: #f6f7f7; padding: 64px max(24px, 5vw)">
+<div style="max-width: 1240px; margin: 0 auto">
+<h2 style="font-size: 32px">This is what it looks like</h2>
+<p style="color: #3a4245; margin: 10px 0 28px; max-width: 640px">On the left, five plain steps. On the right, the diagram FlowScript draws from them. This is one of the demo's built-in examples.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; align-items: start">
+<div style="background: #ffffff; border: 1px solid #dfe3e4; border-radius: 12px; padding: 28px; display: flex; flex-direction: column; gap: 10px">
+<p style="font-weight: 600">Visitor access</p>
+<p>1. Greet the visitor at the front desk and ask for photo ID.</p>
+<p>2. Check the visitor list for a booking under their name.</p>
+<p>3. If there is no booking, call the host. If the host does not confirm, decline entry politely and log the attempt.</p>
+<p>4. Record the visitor in the log and issue a temporary badge.</p>
+<p>5. Walk the visitor to the host.</p>
+</div>
+<div style="background: #ffffff; border: 1px solid #dfe3e4; border-radius: 12px; padding: 20px; display: flex; justify-content: center">
+<img src="assets/visitor-access.svg" alt="Flowchart of the visitor access steps, with two yes or no decisions" style="width: 100%; max-width: 420px; height: auto">
+</div>
+</div>
+</div>
+</section>
 
-<span class="kw">#start</span> Alert Received
-Review monitoring dashboard
+<!-- "This is Bob" video goes here once the file is in docs/assets. -->
 
-<span class="kw">#decision</span> Severity?
-  <span class="arr">-></span> <span class="cond">'P1'</span> Page On-Call Engineer
-  <span class="arr">-></span> <span class="cond">'P2'</span> Assign to Team Lead
-  <span class="arr">-></span> <span class="cond">'P3'</span> Add to Backlog
+<section id="who" style="background: #101416; color: #eef1f1; padding: 64px max(24px, 5vw)">
+<div style="max-width: 1240px; margin: 0 auto">
+<h2 style="font-size: 32px; color: #ffffff">Who it's for</h2>
+<p style="color: #b9c2c4; margin: 10px 0 28px; max-width: 640px">You might get something out of FlowScript if one of these sounds like you.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px">
+<div style="border-top: 2px solid #4fb6bb; padding-top: 14px"><p style="font-weight: 600; color: #ffffff">You make Visio diagrams for a living</p><p style="color: #b9c2c4; margin-top: 6px">and most of the work is drawing boxes for steps someone already wrote down.</p></div>
+<div style="border-top: 2px solid #4fb6bb; padding-top: 14px"><p style="font-weight: 600; color: #ffffff">You turn a customer's policies into procedures</p><p style="color: #b9c2c4; margin-top: 6px">for example in security operations, where each written policy needs a step-by-step response.</p></div>
+<div style="border-top: 2px solid #4fb6bb; padding-top: 14px"><p style="font-weight: 600; color: #ffffff">You train people on "what happens next"</p><p style="color: #b9c2c4; margin-top: 6px">and a picture explains it faster than a page of text.</p></div>
+<div style="border-top: 2px solid #4fb6bb; padding-top: 14px"><p style="font-weight: 600; color: #ffffff">You'd rather write a diagram than drag one</p><p style="color: #b9c2c4; margin-top: 6px">and want plain text you can keep next to your code.</p></div>
+</div>
+</div>
+</section>
 
-Page On-Call Engineer
-Investigate &amp; Mitigate
+<section id="how" style="padding: 64px max(24px, 5vw); max-width: 1240px; margin: 0 auto">
+<h2 style="font-size: 32px">How the generator works</h2>
+<p style="color: #3a4245; margin: 10px 0 28px; max-width: 640px">The generator is where FlowScript reads your steps. You can stop at any step, and the first two need no account and no AI key.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px">
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">1</p><h3 style="font-size: 20px; margin: 8px 0">Look at the examples</h3><p style="color: #3a4245">Start with the three example procedures, already drawn. Click one to see it full size. Nothing to set up.</p></div>
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">2</p><h3 style="font-size: 20px; margin: 8px 0">Try a few of your own steps</h3><p style="color: #3a4245">Paste or type your steps, one per line, and press the button to draw them. Without an AI key, FlowScript draws them in order, one box after another, up to six steps.</p></div>
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">3</p><h3 style="font-size: 20px; margin: 8px 0">Add a key for the real thing</h3><p style="color: #3a4245">To turn your yes-or-no questions into branches, or to read a whole document, FlowScript needs an AI to read your words. Open "Add an AI key" on the generator page and paste a key from Claude, OpenAI or Grok. You get one on their website, and they bill you for what you use.</p></div>
+<div><p style="font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 40px; color: #1d7a80; line-height: 1">4</p><h3 style="font-size: 20px; margin: 8px 0">Take it with you</h3><p style="color: #3a4245">Open any diagram in the editor to change wording or arrows. Download it as an SVG or PNG picture, or as a .flow text file you can edit later.</p></div>
+</div>
+<a href="/generate/#sample" style="display: inline-block; margin-top: 28px; background: #1d7a80; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 600">Open the generator</a>
+<p style="margin-top: 28px; color: #4d5558; font-size: 15px; max-width: 760px">Wondering where your document and your key go? <a href="#safe">Here's exactly what happens.</a></p>
+</section>
 
-<span class="kw">#decision</span> Resolved?
-  <span class="arr">-></span> <span class="cond">'yes'</span> Write Post-Mortem
-  <span class="arr">~></span> <span class="cond">'no'</span> Investigate &amp; Mitigate
+<section id="deploy" style="background: #f6f7f7; padding: 64px max(24px, 5vw)">
+<div style="max-width: 1240px; margin: 0 auto">
+<h2 style="font-size: 32px">Run it yourself</h2>
+<p style="color: #3a4245; margin: 10px 0 28px; max-width: 640px">For people comfortable with a terminal or a code editor. Everything is on GitHub.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px">
+<div style="background: #ffffff; border-radius: 12px; padding: 22px"><h3 style="font-size: 18px">Docker</h3><p style="color: #3a4245; margin-top: 6px">One container with the generator and editor. Point it at any OpenAI-compatible provider.</p></div>
+<div style="background: #ffffff; border-radius: 12px; padding: 22px"><h3 style="font-size: 18px">AI assistants (MCP)</h3><p style="color: #3a4245; margin-top: 6px">Two tools, compile_flow and render_flow, for Claude Desktop and other MCP clients.</p></div>
+<div style="background: #ffffff; border-radius: 12px; padding: 22px"><h3 style="font-size: 18px">Write it by hand</h3><p style="color: #3a4245; margin-top: 6px">Write .flow files yourself. The web editor has autocomplete, go to definition and rename. Turn files into SVG from the command line, or call render() from TypeScript. <a href="editor.html">Open the editor</a>.</p></div>
+</div>
+<a href="https://github.com/kilrkrow/flowscript" style="display: inline-block; margin-top: 24px; font-weight: 600">Setup steps on GitHub</a>
+</div>
+</section>
 
-Write Post-Mortem
-<span class="kw">#end</span> Incident Closed</pre>
-    </div>
-    <div class="demo-preview" id="demoPreview">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="-460 -40 968 1062" style="max-width:100%;height:auto;max-height:380px" class="fs-diagram">
-  <defs>
-    <marker id="fs-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#5a5a62"/></marker>
-    <marker id="fs-arrow-yes" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#2e7d32"/></marker>
-    <marker id="fs-arrow-no" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#c62828"/></marker>
-    <marker id="fs-arrow-retry" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto"><path d="M0,0 L10,4 L0,8 Z" fill="#7e57c2"/></marker>
-    <filter id="fs-shadow" x="-4%" y="-4%" width="108%" height="112%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000018"/></filter>
-  </defs>
-  <g class="fs-edges">
-    <g class="fs-edge" data-from="n1" data-to="n2"><path d="M0,56 L0,116" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/></g>
-    <g class="fs-edge" data-from="n2" data-to="n3"><path d="M0,174 L0,234" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/></g>
-    <g class="fs-edge" data-from="n3" data-to="n4"><path d="M0,344 L0,404" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/><rect x="-13.5" y="364" width="27" height="20" rx="4" fill="#ffffff" stroke="none" opacity="1"/><text x="0" y="374" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#e65100" class="fs-edge-label">P1</text></g>
-    <g class="fs-edge" data-from="n3" data-to="n5"><path d="M-90,289 L-312,289 Q-320,289 -320,297 L-320,405" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/><rect x="-276.5" y="279" width="27" height="20" rx="4" fill="#ffffff" stroke="none" opacity="1"/><text x="-263" y="289" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#e65100" class="fs-edge-label">P2</text></g>
-    <g class="fs-edge" data-from="n3" data-to="n6"><path d="M90,289 L312,289 Q320,289 320,297 L320,405" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/><rect x="249.5" y="279" width="27" height="20" rx="4" fill="#ffffff" stroke="none" opacity="1"/><text x="263" y="289" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#e65100" class="fs-edge-label">P3</text></g>
-    <g class="fs-edge" data-from="n4" data-to="n7"><path d="M0,462 L0,522" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/></g>
-    <g class="fs-edge" data-from="n7" data-to="n8"><path d="M0,580 L0,640" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/></g>
-    <g class="fs-edge" data-from="n8" data-to="n9"><path d="M0,750 L0,810" fill="none" stroke="#2e7d32" stroke-width="1.5" marker-end="url(#fs-arrow-yes)" class="fs-edge-path fs-edge-yes"/><rect x="-17.25" y="770" width="34.5" height="20" rx="4" fill="#ffffff" stroke="none" opacity="1"/><text x="0" y="780" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#e65100" class="fs-edge-label">yes</text></g>
-    <g class="fs-edge" data-from="n8" data-to="n7"><path d="M90,695 L460,695 Q468,695 468,687 L468,559 Q468,551 460,551 L100,551" fill="none" stroke="#c62828" stroke-width="1.5" marker-end="url(#fs-arrow-no)" class="fs-edge-path fs-edge-no" stroke-dasharray="6,3"/><rect x="454.5" y="618" width="27" height="20" rx="4" fill="#ffffff" stroke="none" opacity="1"/><text x="468" y="628" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="11" font-weight="600" fill="#e65100" class="fs-edge-label">no</text></g>
-    <g class="fs-edge" data-from="n9" data-to="n10"><path d="M0,866 L0,926" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/></g>
-  </g>
-  <g class="fs-nodes">
-    <g class="fs-node" data-node-id="n1" data-shape="start"><g filter="url(#fs-shadow)"><rect x="-100" y="0" width="200" height="56" rx="28" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/></g><text x="0" y="28" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Alert Received</text></g>
-    <g class="fs-node" data-node-id="n2" data-shape="process"><g filter="url(#fs-shadow)"><rect x="-100" y="116" width="200" height="58" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/></g><text x="0" y="136.5" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label"><tspan x="0" dy="0">Review monitoring</tspan><tspan x="0" dy="16.9">dashboard</tspan></text></g>
-    <g class="fs-node" data-node-id="n3" data-shape="decision"><g filter="url(#fs-shadow)"><polygon points="0,234 100,289 0,344 -100,289" fill="#fff8e1" stroke="#f9a825" stroke-width="1.2"/></g><text x="0" y="289" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e65100" class="fs-label">Severity?</text></g>
-    <g class="fs-node" data-node-id="n4" data-shape="process"><g filter="url(#fs-shadow)"><rect x="-100" y="404" width="200" height="58" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/></g><text x="0" y="433" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Page On-Call Engineer</text></g>
-    <g class="fs-node" data-node-id="n5" data-shape="process"><g filter="url(#fs-shadow)"><rect x="-420" y="405" width="200" height="56" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/></g><text x="-320" y="433" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Assign to Team Lead</text></g>
-    <g class="fs-node" data-node-id="n6" data-shape="process"><g filter="url(#fs-shadow)"><rect x="220" y="405" width="200" height="56" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/></g><text x="320" y="433" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Add to Backlog</text></g>
-    <g class="fs-node" data-node-id="n7" data-shape="process"><g filter="url(#fs-shadow)"><rect x="-100" y="522" width="200" height="58" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/></g><text x="0" y="551" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Investigate &amp; Mitigate</text></g>
-    <g class="fs-node" data-node-id="n8" data-shape="decision"><g filter="url(#fs-shadow)"><polygon points="0,640 100,695 0,750 -100,695" fill="#fff8e1" stroke="#f9a825" stroke-width="1.2"/></g><text x="0" y="695" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#e65100" class="fs-label">Resolved?</text></g>
-    <g class="fs-node" data-node-id="n9" data-shape="process"><g filter="url(#fs-shadow)"><rect x="-100" y="810" width="200" height="56" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/></g><text x="0" y="838" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Write Post-Mortem</text></g>
-    <g class="fs-node" data-node-id="n10" data-shape="end"><g filter="url(#fs-shadow)"><rect x="-100" y="926" width="200" height="56" rx="28" fill="#eceff1" stroke="#78909c" stroke-width="1.2"/></g><text x="0" y="954" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#37474f" class="fs-label">Incident Closed</text></g>
-  </g>
-</svg>
-    </div>
-  </div>
+<section id="safe" style="padding: 64px max(24px, 5vw); max-width: 1240px; margin: 0 auto">
+<h2 style="font-size: 32px">Is my data safe?</h2>
+<p style="color: #3a4245; margin: 10px 0 28px; max-width: 680px">Here's what happens to your words when you use the demo, in plain terms. There's no account, and nothing is saved on our side.</p>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 26px 32px">
+<div style="border-top: 2px solid #1d7a80; padding-top: 14px"><p style="font-weight: 600">Your file stays on your computer</p><p style="color: #3a4245; margin-top: 6px">When you upload a document, your own browser opens it and pulls out the text. The file itself isn't sent anywhere.</p></div>
+<div style="border-top: 2px solid #1d7a80; padding-top: 14px"><p style="font-weight: 600">Only the words go out, and only when you ask</p><p style="color: #3a4245; margin-top: 6px">When you press Generate, the text of your steps goes to the AI company you picked, through our small relay. The diagram comes back to your screen.</p></div>
+<div style="border-top: 2px solid #1d7a80; padding-top: 14px"><p style="font-weight: 600">The relay doesn't keep anything</p><p style="color: #3a4245; margin-top: 6px">It has no database and is set up to keep no logs. It passes your request along and forgets it. Its code is public, so anyone can check.</p></div>
+<div style="border-top: 2px solid #1d7a80; padding-top: 14px"><p style="font-weight: 600">Your key lives in this tab</p><p style="color: #3a4245; margin-top: 6px">It's kept only in your browser tab. Close the tab or press Forget and it's gone.</p></div>
+<div style="border-top: 2px solid #1d7a80; padding-top: 14px"><p style="font-weight: 600">The AI company sees your words</p><p style="color: #3a4245; margin-top: 6px">That's how it reads them. What it does with them is set by its own terms with you.</p></div>
+<div style="border-top: 2px solid #1d7a80; padding-top: 14px"><p style="font-weight: 600">Want nothing to leave your building?</p><p style="color: #3a4245; margin-top: 6px">Run FlowScript on your own server and point it at an AI model you run yourself. <a href="#deploy">See how</a>.</p></div>
+</div>
+<div style="margin-top: 32px; background: #f6f7f7; border-radius: 12px; padding: 24px; max-width: 860px">
+<p style="font-weight: 600">And the hosted version, when it opens?</p>
+<p style="color: #3a4245; margin-top: 6px">That one works differently, and we'll say so plainly. The plan is to discard your documents after making your diagrams, unless you ask us to keep them. While we draw them, our server and the AI company we use see the text. We'll publish the full details before it opens.</p>
+</div>
+</section>
+
+<section id="later" style="background: #f6f7f7; padding: 64px max(24px, 5vw)">
+<div style="max-width: 1240px; margin: 0 auto">
+<p style="font-size: 14px; font-weight: 600; color: #1d7a80; letter-spacing: 0.04em">COMING LATER</p>
+<h2 style="font-size: 32px; margin-top: 6px">FlowScript, hosted for you</h2>
+<p style="color: #3a4245; margin: 10px 0 28px; max-width: 680px">Sign in, start a project and drop in your documents. FlowScript draws the diagrams in the background, and you come back to them when they're ready. No AI key, nothing to install.</p>
+<div style="margin-top: 28px; background: #ffffff; border: 1px solid #dfe3e4; border-radius: 14px; padding: 22px; max-width: 900px">
+<div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px"><p style="font-weight: 600">Your projects</p><span style="font-size: 14px; color: #4d5558">A sketch of the signed-in view. The project names are examples.</span></div>
+<div style="margin-top: 14px; display: grid; gap: 8px; font-size: 15px">
+<div style="display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 12px 14px; background: #f6f7f7; border-radius: 8px"><span style="font-weight: 600">Front desk procedures</span><span style="color: #4d5558">6 diagrams</span><span style="background: #e3f3f2; color: #125459; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600">In progress</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 12px 14px; background: #f6f7f7; border-radius: 8px"><span style="font-weight: 600">Warehouse safety</span><span style="color: #4d5558">12 diagrams</span><span style="background: #e8eaf6; color: #2c3a7a; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600">Saved</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 12px 14px; background: #f6f7f7; border-radius: 8px"><span style="font-weight: 600">Old onboarding draft</span><span style="color: #4d5558">3 diagrams</span><span style="background: #eceeee; color: #4d5558; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600">Archived</span></div>
+</div>
+<p style="font-size: 14px; color: #4d5558; margin-top: 12px">Set each project's status yourself: in progress, saved, archived, or dropped. Uploaded documents are thrown away once your diagrams are made, unless you tick "Keep my documents" for that project.</p>
+</div>
+<p style="color: #3a4245; margin-top: 22px; max-width: 680px">It will be a flat monthly plan with a set number of diagrams each month. Plans and prices aren't set yet.</p>
+<p style="color: #4d5558; font-size: 15px; margin-top: 16px">We're also looking at a way for AI assistants to use FlowScript directly.</p>
+</div>
+</section>
+
+<section style="padding: 64px max(24px, 5vw); max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 32px; align-items: center">
+<div>
+<h2 style="font-size: 28px">Want to know when it opens?</h2>
+<p style="color: #3a4245; margin-top: 10px">Leave your email and we'll write once when the hosted version is ready.</p>
+</div>
+<form id="signup" style="display: flex; flex-wrap: wrap; gap: 10px">
+<label for="signupEmail" style="flex-basis: 100%; font-size: 15px; color: #4d5558">Email address</label>
+<input id="signupEmail" name="email" type="email" required autocomplete="email" placeholder="you@example.com" style="flex: 1 1 220px; font-size: 16px; padding: 12px 14px; border: 1px solid #c9cfd1; border-radius: 8px">
+<input name="website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true" style="position: absolute; left: -9999px; width: 1px; height: 1px">
+<button type="submit" style="font-size: 16px; padding: 12px 20px; border: 0; border-radius: 8px; background: #141416; color: #ffffff; font-weight: 600; cursor: pointer">Tell me when</button>
+<p id="signupStatus" role="status" aria-live="polite" style="flex-basis: 100%; font-size: 15px; color: #3a4245"></p>
+<p style="flex-basis: 100%; font-size: 14px; color: #4d5558">We keep only your email address and the date you signed up, and use it for that one note.</p>
+</form>
+</section>
+
+<footer style="border-top: 1px solid #e4e7e8; padding: 28px max(24px, 5vw); display: flex; flex-wrap: wrap; gap: 18px; justify-content: space-between; font-size: 14px; color: #4d5558">
+<p>FlowScript · <a href="https://foxanddoveconsulting.com" style="color: #4d5558">Fox &amp; Dove Consulting</a></p>
+<div style="display: flex; gap: 18px"><a href="https://github.com/kilrkrow/flowscript">GitHub</a><a href="https://github.com/kilrkrow/flowscript/blob/master/LICENSE">License</a><a href="https://github.com/kilrkrow/flowscript/issues">Questions and feedback</a></div>
+</footer>
 </div>
 
-<!-- How it works -->
-<section class="how" id="how">
-  <div class="section-label">How it works</div>
-  <h2 class="section-title">From text to diagram in seconds</h2>
-  <p class="section-sub">Three ways to get a flowchart. Pick the one that fits your workflow.</p>
-
-  <div class="steps">
-    <div class="step">
-      <div class="step-num">01 — GENERATE</div>
-      <h3>From a process document, get a diagram</h3>
-      <p>Got a process in a Word doc, PDF, email, wiki page, or plain text? Paste it or upload it. The generator reads whatever form it's in, extracts the process, and renders a clean diagram. One click — no drawing required.</p>
-    </div>
-    <div class="step">
-      <div class="step-num">02 — REFINE</div>
-      <h3>Edit in the live editor</h3>
-      <p>The generated <code>.flow</code> opens in a Monaco-powered editor with live SVG preview. Tweak labels, add branches, fix the edges AI got wrong — syntax highlighting included.</p>
-    </div>
-    <div class="step">
-      <div class="step-num">03 — OWN IT</div>
-      <h3>Self-host or integrate</h3>
-      <p>One Docker container, your LLM key. Or skip the UI entirely — use the MCP server (<code>compile_flow</code>, <code>render_flow</code>) or call <code>render()</code> directly in TypeScript.</p>
-    </div>
-  </div>
-</section>
-
-<!-- Features -->
-<section class="features" id="features">
-  <div class="features-inner">
-    <div class="section-label" style="text-align:center">Features</div>
-    <h2 class="section-title" style="text-align:center">Everything you need. Nothing you don't.</h2>
-
-    <div class="features-grid">
-      <div class="feat">
-        <div class="feat-icon">⬡</div>
-        <h3>11 shape types</h3>
-        <p>Start, end, decision, process, subprocess, I/O, data, circle, note, manual, delay — each rendered with correct geometry.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">↗</div>
-        <h3>Smart orthogonal routing</h3>
-        <p>Right-angle edges with rounded corners. Visio-style line jumps at crossings. Retry edges render dashed automatically.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">⊞</div>
-        <h3>Dual layout engine</h3>
-        <p>Structured grid for top-down flows. Dagre for swimlanes and groups. Automatic fallback when the grid would explode.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🤖</div>
-        <h3>AI extraction</h3>
-        <p>Any OpenAI-compatible provider — OpenAI, Grok, Groq, Ollama. Bring your own key. No data leaves your infrastructure.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🏊</div>
-        <h3>Swimlanes</h3>
-        <p>Assign nodes to actor lanes with <code>#lane</code>. Cross-lane edges route automatically between columns.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">⬇</div>
-        <h3>SVG export</h3>
-        <p>Clean, scalable output with CSS classes and data attributes — ready to embed, animate, or post-process.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🔌</div>
-        <h3>MCP server</h3>
-        <p><code>compile_flow</code> and <code>render_flow</code> tools over stdio. Drop FlowScript into any MCP-compatible AI agent.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">✏️</div>
-        <h3>Monaco live editor</h3>
-        <p>Syntax highlighting, live SVG preview, zoom controls, light/dark theme. Runs entirely in the browser.</p>
-      </div>
-      <div class="feat">
-        <div class="feat-icon">🐳</div>
-        <h3>Self-hosted</h3>
-        <p>One Docker container. No cloud dependency, no vendor lock-in. Your data, your infrastructure, your LLM key.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<!-- Deploy -->
-<section class="deploy" id="deploy">
-  <div class="section-label">Deployment</div>
-  <h2 class="section-title">Up in five minutes</h2>
-  <p class="section-sub">Self-host the full stack — generator, editor, and LLM integration — with a single Docker container.</p>
-
-  <div class="deploy-cards">
-    <div class="deploy-card">
-      <h3>🐳 Docker Compose</h3>
-      <p>Spin up the full generator + editor stack. Bring your own LLM API key — any OpenAI-compatible endpoint.</p>
-      <pre>services:
-  flowscript:
-    build:
-      context: https://github.com/
-               kilrkrow/flowscript.git
-    ports:
-      - "3000:3000"
-    environment:
-      LLM_API_KEY:  your-key-here
-      LLM_BASE_URL: https://api.x.ai/v1
-      LLM_MODEL:    grok-4.20-0309-non-reasoning</pre>
-    </div>
-    <div class="deploy-card">
-      <h3>📦 TypeScript / Node</h3>
-      <p>Use FlowScript as a library. Import the renderer directly — no server required for pure SVG generation.</p>
-      <pre>import { render } from 'flowscript';
-
-const svg = render(`
-  #start Begin
-    Process Data
-    #decision Valid?
-      -> yes: #end Save
-      -> no:  #end Reject
-`);
-
-// svg is a complete SVG string</pre>
-    </div>
-  </div>
-</section>
-
 <script>
-  document.querySelectorAll('.interest-option').forEach(el => {
-    el.addEventListener('click', () => {
-      el.classList.toggle('selected');
-      const anySelected = document.querySelector('.interest-option.selected');
-      document.getElementById('interestNotify').classList.toggle('visible', !!anySelected);
-    });
+  document.getElementById('signup').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const status = document.getElementById('signupStatus');
+    const button = form.querySelector('button');
+    button.disabled = true;
+    status.textContent = 'Saving...';
+    try {
+      const res = await fetch('/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: form.email.value, website: form.website.value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Something went wrong. Please try again later.');
+      status.textContent = "Thanks. We'll write once when it's ready.";
+      form.email.disabled = true;
+    } catch (err) {
+      status.textContent = err.message;
+      button.disabled = false;
+    }
   });
-  function submitInterest() {
-    const email = document.getElementById('interestEmail').value.trim();
-    const selections = [...document.querySelectorAll('.interest-option.selected')]
-      .map(el => el.querySelector('input').value);
-    if (!selections.length) return;
-    // TODO: wire to backend endpoint
-    console.log('Interest:', selections, email);
-    document.getElementById('interestThanks').style.display = 'block';
-    document.getElementById('interestEmail').disabled = true;
-    document.querySelector('.interest-email-row button').disabled = true;
-  }
 </script>
-
-<!-- CTA -->
-<section class="cta">
-  <h2>Ready to stop drawing boxes?</h2>
-  <p>Try the live editor — no account, no install, no catch.</p>
-  <div class="hero-actions">
-    <a href="editor.html" class="btn-primary">✏️ Open Live Editor</a>
-    <a href="https://github.com/kilrkrow/flowscript" target="_blank" class="btn-secondary">View on GitHub →</a>
-  </div>
-</section>
-
-<!-- Footer -->
-<footer>
-  <p>FlowScript · <a href="https://github.com/kilrkrow/flowscript/blob/master/LICENSE" target="_blank" style="color:var(--faint);text-decoration:none;">Elastic License 2.0</a> · <a href="https://foxanddoveconsulting.com" target="_blank" style="color:var(--faint);text-decoration:none;">Fox & Dove Consulting</a></p>
-  <div class="footer-links">
-    <a href="https://github.com/kilrkrow/flowscript" target="_blank">GitHub</a>
-    <a href="editor.html">Live Editor</a>
-  </div>
-</footer>
-
-
 </body>
 </html>
