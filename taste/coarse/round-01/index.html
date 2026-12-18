@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Taste oracle — coarse round-01</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1.5rem; background: #f6f6f7; color: #222; }
+    h1 { font-size: 1.25rem; }
+    .hint { color: #555; max-width: 52rem; line-height: 1.45; }
+    .scenario { background: #fff; border: 1px solid #ddd; border-radius: 10px; padding: 1rem; margin: 1.25rem 0; }
+    .scenario h2 { font-size: 1rem; margin: 0 0 0.5rem; }
+    .axis { font-size: 0.9rem; color: #555; margin-bottom: 0.75rem; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    figure { margin: 0; }
+    figcaption { font-weight: 600; margin-bottom: 0.35rem; }
+    img { width: 100%; height: auto; background: #fff; border: 1px solid #eee; border-radius: 6px; }
+    code { background: #eee; padding: 0.1em 0.35em; border-radius: 4px; }
+    @media (max-width: 800px) { .pair { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <h1>Taste oracle — coarse round-01</h1>
+  <p class="hint">
+    Compare <strong>A</strong> (pre-#29 router) vs <strong>B</strong> (current master).
+    Record ranks in <code>rankings.md</code> (<code>A &gt; B</code>, <code>B &gt; A</code>, <code>tie</code>, …).
+    Open this file in a browser from the repo (or use the PNGs in <code>renders/</code>).
+  </p>
+
+  <div class="scenario">
+    <h2>01 — Ad cross-column No</h2>
+    <p class="axis">Axis: target below-side — N entry (typical A) vs E entry (typical B)</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/01-ad-cross-column-no/A.png" alt="01 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/01-ad-cross-column-no/B.png" alt="01 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>02 — Side branch below</h2>
+    <p class="axis">Minimal version of the same axis</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/02-side-branch-below/A.png" alt="02 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/02-side-branch-below/B.png" alt="02 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>03 — Side branch same row</h2>
+    <p class="axis">True lateral: side entry should usually win</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/03-side-branch-same-row/A.png" alt="03 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/03-side-branch-same-row/B.png" alt="03 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>04 — Main yes down (sanity)</h2>
+    <p class="axis">Happy path S→N should stay stable</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/04-main-yes-down/A.png" alt="04 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/04-main-yes-down/B.png" alt="04 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>05 — Incident-style No → Monitor</h2>
+    <p class="axis">Richer cross-column No</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/05-incident-no-monitor/A.png" alt="05 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/05-incident-no-monitor/B.png" alt="05 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>06 — Two arrivals west</h2>
+    <p class="axis">Stacking / touching on a shared face</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/06-two-arrivals-west/A.png" alt="06 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/06-two-arrivals-west/B.png" alt="06 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>07 — Loopback from side</h2>
+    <p class="axis">Side-column decision looping up to main</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/07-loopback-from-side/A.png" alt="07 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/07-loopback-from-side/B.png" alt="07 B" /></figure>
+    </div>
+  </div>
+
+  <div class="scenario">
+    <h2>08 — Decision self-loop</h2>
+    <p class="axis">Self-loop No + forward Yes on one diamond</p>
+    <div class="pair">
+      <figure><figcaption>A</figcaption><img src="renders/08-decision-self-loop/A.png" alt="08 A" /></figure>
+      <figure><figcaption>B</figcaption><img src="renders/08-decision-self-loop/B.png" alt="08 B" /></figure>
+    </div>
+  </div>
+</body>
+</html>
