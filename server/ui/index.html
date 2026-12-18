@@ -314,6 +314,20 @@
     .model-panel summary { font-size: 13px; font-weight: 600; cursor: pointer; }
     .model-body { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
     .hosted-intro { font-size: 13px; line-height: 1.5; }
+    .guide-box { display: none; font-size: 14px; line-height: 1.55; }
+    .guide-box h2 { font-size: 17px; margin: 0 0 8px; }
+    .guide-box ol { margin: 0 0 8px; padding-left: 20px; }
+    .guide-box li { margin-bottom: 6px; }
+    .guide-box .guide-note { font-size: 12px; color: var(--muted); }
+    body.guide .guide-box { display: block; }
+    body.guide #modelPanel, body.guide #hostedIntro, body.guide .tabs,
+    body.guide #sampleBtn, body.guide #modelHint { display: none !important; }
+    /* Phones: stack the steps box above the result instead of side by side. */
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; height: auto; }
+      .panel { overflow-y: visible; }
+      .input-panel { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
     .model-row { display: flex; gap: 8px; }
     .model-row > * { flex: 1; min-width: 0; }
     .model-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
@@ -459,6 +473,19 @@
       into flowcharts. No key and no account needed. To draw your own, paste the steps or upload a document.
     </div>
 
+    <!-- Hosted site only, /generate/#guide: a first flowchart for beginners. -->
+    <div class="status guide-box" id="guideBox">
+      <h2>Let's draw your first flowchart</h2>
+      <ol>
+        <li>Type the steps of a process in plain words, one per line. Say your boss asked you to write down how visitors get checked in.
+          <button class="btn btn-sm" id="guideExample" type="button">Use the visitor check-in example</button></li>
+        <li>Press <strong>Draw my flowchart</strong>.</li>
+        <li>Your flowchart appears on the right. Click it to see it bigger, or download it.</li>
+      </ol>
+      <p class="guide-note">The example is drawn the way FlowScript draws it with an AI, so its "if" steps become yes-or-no forks.
+        Without an AI key, your own steps are drawn in order, one box after another.</p>
+    </div>
+
     <!-- Hosted site only: the visitor's own model key. Never stored. -->
     <div class="model-panel" id="modelPanel" style="display:none">
       <details id="modelDetails">
@@ -516,7 +543,7 @@
     <!-- Text pane -->
     <div class="pane" id="pane-text">
       <div>
-        <label for="textInput">Paste SOP or procedure text</label>
+        <label for="textInput" id="textLabel">Paste SOP or procedure text</label>
         <textarea id="textInput" rows="12"
           placeholder="1. Receive alert&#10;2. Verify via CCTV&#10;3. If confirmed, call security..."></textarea>
       </div>
@@ -618,6 +645,7 @@
   // and only the model call goes out, through the BYOK Worker.
   const HOSTED = window.FLOWSCRIPT_HOSTED || null;
   let hosted = null;
+  let guide = false;
   const editorUrl = (hash) => (HOSTED ? 'editor.html#' : '/editor#') + hash;
 
   const SAMPLE = [
@@ -688,10 +716,45 @@
     updateGenerateBtn();
     // /generate/#sample (the homepage's "Start here"): draw the examples straight away.
     if (location.hash === '#key') document.getElementById('modelDetails').open = true;
+    if (location.hash === '#guide') startGuide();
     if (location.hash === '#sample') {
       document.getElementById('sampleBtn').click();
       await findProcedures();
       if (found) await generateSelected();
+    }
+  }
+
+  // ── Guided first flowchart (hosted, /generate/#guide) ─────────────────────
+  function startGuide() {
+    guide = true;
+    document.body.classList.add('guide');
+    document.getElementById('textLabel').textContent = 'Your steps, in plain words';
+    document.getElementById('textInput').placeholder = '1. Greet the visitor\n2. Check the visitor list\n3. ...';
+    document.getElementById('guideExample').addEventListener('click', () => {
+      // The first section of the sample is the visitor check-in procedure.
+      document.getElementById('textInput').value = hosted.SAMPLE_TEXT.split(/^# .*$/m)[1].trim();
+      resetFound();
+      updateGenerateBtn();
+    });
+    resetFound();
+  }
+
+  /** The whole text is one procedure: no checklist step for beginners. */
+  async function guideDraw() {
+    const text = document.getElementById('textInput').value.trim();
+    if (!text) { showError('Type a few steps first.'); return; }
+    setLoading(true);
+    clearError();
+    try {
+      const data = await hosted.generate([{ id: 'g1', title: 'Your flowchart', text }], modelChoice());
+      batch = data.results;
+      showBatch(data.source);
+      // On a phone the result sits below the steps box.
+      document.getElementById('outputPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -798,6 +861,7 @@
 
   // ── Find, then generate the ticked procedures ─────────────────────────────
   document.getElementById('generateBtn').addEventListener('click', () => {
+    if (guide) return guideDraw();
     if (found) generateSelected();
     else findProcedures();
   });
@@ -805,7 +869,7 @@
   function resetFound() {
     found = null;
     document.getElementById('checklistWrap').style.display = 'none';
-    document.getElementById('generateBtn').textContent = 'Find procedures';
+    document.getElementById('generateBtn').textContent = guide ? 'Draw my flowchart' : 'Find procedures';
   }
 
   function selectedSegments() {
@@ -942,7 +1006,10 @@
     document.getElementById('batchWrap').style.display = '';
     const ok = batch.filter(r => r.flow).length;
     const n = `${ok} diagram${ok === 1 ? '' : 's'}`;
-    const heads = {
+    const heads = guide ? {
+      example: 'Here is your flowchart. This is the example, drawn the way FlowScript draws it with an AI.',
+      stub: 'Here is your flowchart, with your steps in order. With an AI key, FlowScript also turns "if" steps into yes-or-no forks.',
+    } : {
       example: `${n}: prebuilt examples for the sample. Add your model key to diagram your own document.`,
       stub: `${n} built from the text alone. Add your model key for a real extraction.`,
     };

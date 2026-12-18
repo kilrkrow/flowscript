@@ -19,8 +19,8 @@ nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between
 main{max-width:1000px;margin:0 auto;padding:48px max(24px,5vw) 72px}
 .lead{font-size:19px;color:#3a4245;max-width:640px;margin-top:12px}
 .choices{display:grid;gap:12px;margin-top:28px;max-width:720px}
-.choice{text-align:left;font:inherit;color:#141416;background:#ffffff;border:2px solid #dfe3e4;border-radius:12px;padding:16px 18px;cursor:pointer;min-height:44px}
-.choice:hover,.choice:focus-visible{border-color:#1d7a80;outline:none}
+.choice{display:block;text-decoration:none;text-align:left;font:inherit;color:#141416;background:#ffffff;border:2px solid #dfe3e4;border-radius:12px;padding:16px 18px;cursor:pointer;min-height:44px}
+.choice:hover,.choice:focus-visible{border-color:#1d7a80;outline:none;color:#141416}
 .choice strong{display:block;font-size:18px}
 .choice span{display:block;color:#4d5558;font-size:15px;margin-top:2px}
 .panel{display:none;margin-top:36px}
@@ -52,90 +52,14 @@ main{max-width:1000px;margin:0 auto;padding:48px max(24px,5vw) 72px}
 
 <main>
 <h1 style="font-size:44px;line-height:1.1">Let's find the best way for you to try it.</h1>
-<p class="lead">Pick the one that sounds most like you. There are no wrong answers, and you can switch any time.</p>
+<p class="lead">Pick the one that sounds most like you. There are no wrong answers.</p>
 
-<div class="choices" role="group" aria-label="How comfortable are you with this kind of thing?">
-<button class="choice" type="button" data-pick="new"><strong>I'm new to this</strong><span>Show me what it does, one step at a time.</span></button>
-<button class="choice" type="button" data-pick="editor"><strong>I'm comfortable with flowcharts</strong><span>Let me play with one and change it myself.</span></button>
-<button class="choice" type="button" data-pick="tech"><strong>I know what an API key is</strong><span>I can get one for my AI provider, or run things on my own server.</span></button>
+<div class="choices">
+<a class="choice" href="/start/"><strong>I'm new to this</strong><span>Show me how it works, then let me draw my first flowchart.</span></a>
+<a class="choice" href="/editor.html"><strong>I'm comfortable with flowcharts</strong><span>Open the live editor: write a flowchart as plain text and watch it draw as you type. No key needed.</span></a>
+<a class="choice" href="/generate/#key"><strong>I know what an API key is</strong><span>Bring a key from Claude, OpenAI or Grok and draw your own documents. Your provider bills you.</span></a>
 </div>
-
-<!-- Beginners: a click-through with plain captions -->
-<section class="panel" id="new" aria-live="polite">
-<h2 style="font-size:28px">A quick walkthrough</h2>
-<div id="slide"></div>
-<p class="counter" id="counter"></p>
-<div class="nav-row">
-<button class="btn quiet" type="button" id="prev">Back</button>
-<button class="btn" type="button" id="next">Next</button>
-</div>
-</section>
-
-<!-- The middle: the live editor, no key -->
-<section class="panel" id="editor">
-<h2 style="font-size:28px">Try the live editor</h2>
-<p class="lead">FlowScript is also a simple way to write a flowchart as plain text. Change a word on the left and the picture on the right redraws as you type. No key and no account needed.</p>
-<div class="nav-row" style="margin-top:20px">
-<a class="btn" href="/editor.html">Open the editor</a>
-<a class="btn quiet" href="/generate/#sample">See the three examples instead</a>
-</div>
-<p class="note">When you're done, you can download your flowchart as a picture or as the text file.</p>
-</section>
-
-<!-- Technical: bring your own key, or run it yourself -->
-<section class="panel" id="tech">
-<h2 style="font-size:28px">Bring your own key</h2>
-<p class="lead">Paste a key from Claude, OpenAI or Grok, then upload a document or paste your steps. FlowScript finds the procedures and draws them. Your provider bills you for the calls.</p>
-<div class="nav-row" style="margin-top:20px">
-<a class="btn" href="/generate/#key">Open the generator</a>
-<a class="btn quiet" href="/#deploy">Run it on your own server</a>
-</div>
-<p class="note">Your key stays in your browser tab. Before you paste it, you can read <a href="/#safe">where your words and your key go</a>.</p>
-</section>
-
-<button class="back" type="button" id="switch" hidden>Pick a different answer</button>
+<p class="note">Rather run it on your own server? <a href="/#deploy">Here's how</a>.</p>
 </main>
-
-<script>
-  const slides = [
-    { caption: 'Say you have a process written down, like how a front desk checks in a visitor.',
-      html: '<div class="steps"><p>1. Greet the visitor at the front desk and ask for photo ID.</p><p>2. Check the visitor list for a booking under their name.</p><p>3. If there is no booking, call the host. If the host does not confirm, decline entry politely and log the attempt.</p><p>4. Record the visitor in the log and issue a temporary badge.</p><p>5. Walk the visitor to the host.</p></div>' },
-    { caption: 'FlowScript turns those steps into a flowchart. Each step becomes a box, and the arrows show the order.',
-      html: '<div class="diagram"><img src="/assets/visitor-access.svg" alt="Flowchart of the visitor check-in steps"></div>' },
-    { caption: 'When a step says "if", the chart splits. "If there is no booking, call the host" becomes a yes-or-no question with a path for each answer.',
-      html: '<div class="diagram"><img src="/assets/visitor-access.svg" alt="The same flowchart, with two yes-or-no questions that each split into two paths"></div>' },
-    { caption: 'It works the same way for other procedures. Here are an incident report and an equipment checkout.',
-      html: '<div class="pair"><div class="diagram"><img src="/assets/incident-reporting.svg" alt="Flowchart of an incident report procedure"></div><div class="diagram"><img src="/assets/equipment-checkout.svg" alt="Flowchart of an equipment checkout procedure"></div></div>' },
-    { caption: 'Your turn. Pick what you would like to do next.',
-      html: '<div class="next-list">'
-        + '<a class="btn" href="/generate/#sample">Open these examples and look around</a>'
-        + '<a class="btn quiet" href="/generate/">Type a few steps of my own</a>'
-        + '<a class="btn quiet" href="/#later">Tell me when the hosted version opens</a>'
-        + '</div><p class="note">Without an AI key, your own steps are drawn in order, one box after another. To turn your questions into forks, or to read a whole document, FlowScript needs an AI to read your words. The hosted version, coming later, will do that for you.</p>' },
-  ];
-  let at = 0;
-  const show = () => {
-    const s = slides[at];
-    document.getElementById('slide').innerHTML = '<div class="slide"><p class="caption">' + s.caption + '</p>' + s.html + '</div>';
-    document.getElementById('counter').textContent = 'Step ' + (at + 1) + ' of ' + slides.length;
-    document.getElementById('prev').disabled = at === 0;
-    document.getElementById('next').hidden = at === slides.length - 1;
-  };
-  document.getElementById('prev').addEventListener('click', () => { if (at > 0) { at--; show(); } });
-  document.getElementById('next').addEventListener('click', () => { if (at < slides.length - 1) { at++; show(); } });
-
-  const pick = (id, scroll) => {
-    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === id));
-    document.querySelectorAll('.choice').forEach(c => c.setAttribute('aria-pressed', String(c.dataset.pick === id)));
-    document.getElementById('switch').hidden = false;
-    if (id === 'new') { at = 0; show(); }
-    history.replaceState(null, '', '#' + id);
-    if (scroll) document.getElementById(id).scrollIntoView({ block: 'start' });
-  };
-  document.querySelectorAll('.choice').forEach(c => c.addEventListener('click', () => pick(c.dataset.pick, true)));
-  document.getElementById('switch').addEventListener('click', () => window.scrollTo({ top: 0 }));
-  const start = location.hash.slice(1);
-  if (['new', 'editor', 'tech'].includes(start)) pick(start, false);
-</script>
 </body>
 </html>

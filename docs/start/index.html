@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How FlowScript works</title>
+<meta name="description" content="Describe the steps of a process in plain words, and FlowScript draws the flowchart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#141416;background:#ffffff;font-size:17px;line-height:1.55}
+a{color:#1d7a80}a:hover{color:#125459}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;letter-spacing:-0.01em}
+p{margin:0}
+nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px max(24px,5vw);border-bottom:1px solid #e4e7e8}
+.logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;color:#141416;text-decoration:none}
+.logo span{color:#1d7a80}
+main{max-width:1000px;margin:0 auto;padding:48px max(24px,5vw) 72px}
+.lead{font-size:19px;color:#3a4245;max-width:640px;margin-top:12px}
+.choices{display:grid;gap:12px;margin-top:28px;max-width:720px}
+.choice{display:block;text-decoration:none;text-align:left;font:inherit;color:#141416;background:#ffffff;border:2px solid #dfe3e4;border-radius:12px;padding:16px 18px;cursor:pointer;min-height:44px}
+.choice:hover,.choice:focus-visible{border-color:#1d7a80;outline:none;color:#141416}
+.choice strong{display:block;font-size:18px}
+.choice span{display:block;color:#4d5558;font-size:15px;margin-top:2px}
+.panel{display:none;margin-top:36px}
+.panel.on{display:block}
+.btn{display:inline-block;background:#1d7a80;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;border:0;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{color:#ffffff;background:#125459}
+.btn.quiet{background:#f2f4f4;color:#141416}
+.btn.quiet:hover{background:#e4e7e8;color:#141416}
+.btn[disabled]{opacity:.4;cursor:default}
+.back{background:none;border:0;font:inherit;color:#1d7a80;cursor:pointer;padding:0;margin-top:20px}
+.slide{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px;align-items:start;margin-top:20px}
+.steps{background:#fbfaf6;border:1px solid #e4e1d6;border-radius:12px;padding:22px;font-size:16px;display:grid;gap:8px}
+.diagram{background:#ffffff;border:1px solid #dfe3e4;border-radius:12px;padding:16px;display:flex;justify-content:center}
+.diagram img{width:100%;max-width:420px;height:auto}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.caption{font-size:18px;color:#2f3739}
+.counter{font-size:14px;color:#4d5558;margin-top:28px}
+.nav-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.next-list{display:grid;gap:12px;margin-top:16px;max-width:640px}
+.note{font-size:15px;color:#4d5558;margin-top:14px;max-width:640px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:32px;margin-top:32px;align-items:start}
+.how-step{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:21px;display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.how-step span{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:#1d7a80;color:#ffffff;font-size:17px;flex:0 0 auto}
+.how .steps{margin-top:14px}
+.how .diagram{margin-top:14px}
+.how .diagram img{max-height:560px;width:auto;max-width:100%}
+.cta{margin-top:44px;padding:28px;background:#e3f3f2;border-radius:14px}
+@media (max-width:640px){h1{font-size:30px!important}main{padding-top:32px}.cta{padding:22px}}
+</style>
+</head>
+<body>
+<nav>
+<a class="logo" href="/">Flow<span>Script</span></a>
+<a href="/try/" style="color:#141416;text-decoration:none;font-size:15px">Back</a>
+</nav>
+
+<main>
+<h1 style="font-size:40px;line-height:1.1">Here's how it works.</h1>
+<p class="lead">You describe the steps of a process in plain words. FlowScript draws the flowchart.</p>
+
+<div class="how">
+<div>
+<p class="how-step"><span>1</span> You describe the steps</p>
+<p class="caption">Say your boss asked you to write down how visitors get checked in. You'd write something like this:</p>
+<div class="steps">
+<p>1. Greet the visitor at the front desk and ask for photo ID.</p>
+<p>2. Check the visitor list for a booking under their name.</p>
+<p>3. If there is no booking, call the host. If the host does not confirm, decline entry politely and log the attempt.</p>
+<p>4. Record the visitor in the log and issue a temporary badge.</p>
+<p>5. Walk the visitor to the host.</p>
+</div>
+</div>
+<div>
+<p class="how-step"><span>2</span> FlowScript shows you the flowchart</p>
+<p class="caption">Each step becomes a box. Each "if" becomes a yes-or-no question with a path for each answer.</p>
+<div class="diagram"><img src="/assets/visitor-access.svg" alt="Flowchart of the visitor check-in steps, with two yes-or-no questions"></div>
+</div>
+</div>
+
+<div class="cta">
+<h2 style="font-size:26px">Now you try it</h2>
+<p class="caption" style="margin-top:8px">The next page has a box for your steps and one button. You can use this same example, so there's nothing to think up.</p>
+<a class="btn" href="/generate/#guide" style="margin-top:18px">Draw my first flowchart</a>
+</div>
+</main>
+</body>
+</html>
