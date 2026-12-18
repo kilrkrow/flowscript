@@ -119,6 +119,19 @@ describe('BYOK worker provider calls', () => {
     }
   });
 
+  it('runs Grok fast: no effort on the non-reasoning default, low effort on grok-4.7', async () => {
+    const efforts: Record<string, unknown> = {};
+    for (const model of MODELS.grok) {
+      const seen = mockProvider(() => responsesReply(JSON.stringify(GRAPH)));
+      const res = await call('/byok/v1/extract', { body: { provider: 'grok', model, text: TEXT } });
+      expect(res.status).toBe(200);
+      efforts[model] = JSON.parse(String(seen[0].init.body)).reasoning;
+    }
+    expect(MODELS.grok[0]).toBe('grok-4.20-0309-non-reasoning');
+    expect(efforts['grok-4.20-0309-non-reasoning']).toBeUndefined();
+    expect(efforts['grok-4.7']).toEqual({ effort: 'low' });
+  });
+
   it('numbers lines and returns ranges for locate', async () => {
     const seen = mockProvider(() => claudeReply('[{"title":"A","startLine":1,"endLine":3}]'));
     const res = await call('/byok/v1/locate');
