@@ -1,6 +1,6 @@
 # Editor rename-all + autocomplete: progress notes
 
-Plan (approved by Guy 2026-12-17): https://claude.ai/artifact/ENtyCGZ8BLqwSkyDxrsJmj
+Plan (approved by kilrkrow 2026-12-17): https://claude.ai/artifact/ENtyCGZ8BLqwSkyDxrsJmj
 Branch: claude/project-thread-d57h78. Issue #18.
 
 These notes let a resumed session continue. Update after each step.
@@ -35,5 +35,5 @@ These notes let a resumed session continue. Update after each step.
 - Verified on the preview with the Workplace Security SOP: live rename of
   "Issued temporary badge & parking permit" updated all 3 spellings, diagram
   kept 25 nodes / 31 edges; autocomplete after `->` listed the renamed shape.
-- Remaining: Guy's review and merge. Known unrelated bug: `-> @id` in an
+- Remaining: kilrkrow's review and merge. Known unrelated bug: `-> @id` in an
   indented decision branch creates a phantom node labelled with the node id.
