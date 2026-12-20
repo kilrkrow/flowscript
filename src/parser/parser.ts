@@ -416,6 +416,7 @@ class Parser {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
 
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
     if (firstTok && lastTok) this.noteLabel(nodeId, firstTok, lastTok, 'definition');
     const style = this.tryParseStyle();
@@ -424,12 +425,19 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
 
+    // Capture the chain cursor before inline connections move it to the
+    // arrow target; otherwise "#data Root -> X" chains X back into Root
+    // (issue #45).
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
+
     // Check for inline connections: #start Begin -> Step A
     this.parseInlineConnections(nodeId);
 
-    // Implicit sequential connection
-    if (this.implicitPrev && shape !== 'start') {
-      this.addEdge(this.implicitPrev, nodeId);
+    // Implicit sequential connection. Like a plain text line, a line that
+    // re-references an existing node to declare its own edge is not a step.
+    if (prev && shape !== 'start' && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     // An end node closes the chain: the next line starts a new one rather
     // than becoming a phantom step after the end.
@@ -469,6 +477,8 @@ class Parser {
     }
 
     const hasExplicitConnection = this.isArrow(this.peek().type);
+    // Capture the cursor before inline connections move it (issue #45).
+    const prev = this.implicitPrev;
     this.parseInlineConnections(nodeId);
 
     // Implicit sequential — add edge from previous node to this one.
@@ -476,8 +486,8 @@ class Parser {
     // (e.g., "Show Error Message -> Enter Email & Password: 'try again'")
     // In that case, the line is defining an explicit edge, not a sequential step.
     const isReferenceLine = isExistingNode && hasExplicitConnection;
-    if (this.implicitPrev && !isReferenceLine) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     
     // Break the implicit chain after explicit connection lines
@@ -511,6 +521,7 @@ class Parser {
 
     if (!label) label = atId;
 
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, idToken.line);
     this.idMap.set(atId, nodeId);
     this.noteAlias(idToken, nodeId, 'definition');
@@ -522,10 +533,14 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
 
+    // Same cursor capture as parseShapedNode (issue #45).
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
+
     this.parseInlineConnections(nodeId);
 
-    if (this.implicitPrev) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = nodeId;
 
