@@ -556,6 +556,7 @@ class Parser {
     if (!label) {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
     if (firstTok && lastTok)
       this.noteLabel(nodeId, firstTok, lastTok, "definition");
@@ -564,9 +565,11 @@ class Parser {
       const node = this.doc.nodes.get(nodeId);
       node.style = { ...node.style, ...style };
     }
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
     this.parseInlineConnections(nodeId);
-    if (this.implicitPrev && shape !== "start") {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && shape !== "start" && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = shape === "end" ? null : nodeId;
     if (shape === "decision") {
@@ -574,6 +577,8 @@ class Parser {
       if (branchCount > 0) {
         this.implicitPrev = null;
       }
+    } else {
+      this.parseIndentedArrows(nodeId);
     }
     return nodeId;
   }
@@ -591,16 +596,18 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
     const hasExplicitConnection = this.isArrow(this.peek().type);
+    const prev = this.implicitPrev;
     this.parseInlineConnections(nodeId);
     const isReferenceLine = isExistingNode && hasExplicitConnection;
-    if (this.implicitPrev && !isReferenceLine) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     if (hasExplicitConnection) {
       this.implicitPrev = null;
     } else {
       this.implicitPrev = nodeId;
     }
+    this.parseIndentedArrows(nodeId);
     return nodeId;
   }
   parseAtIdLine() {
@@ -618,6 +625,7 @@ class Parser {
     }
     if (!label)
       label = atId;
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, idToken.line);
     this.idMap.set(atId, nodeId);
     this.noteAlias(idToken, nodeId, "definition");
@@ -628,11 +636,14 @@ class Parser {
       const node = this.doc.nodes.get(nodeId);
       node.style = { ...node.style, ...style };
     }
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
     this.parseInlineConnections(nodeId);
-    if (this.implicitPrev) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = nodeId;
+    this.parseIndentedArrows(nodeId);
     return nodeId;
   }
   parseInlineConnections(fromId) {
@@ -723,6 +734,31 @@ class Parser {
       }
       break;
     }
+  }
+  parseIndentedArrows(parentId) {
+    let count = 0;
+    while (this.peek().type === "NEWLINE")
+      this.advance();
+    while (this.peek().type === "INDENT") {
+      const indentPos = this.pos;
+      this.advance();
+      if (count > 0 && this.peek().type === "COMMENT") {
+        while (this.peek().type === "NEWLINE" || this.peek().type === "COMMENT")
+          this.advance();
+        continue;
+      }
+      if (!this.isArrow(this.peek().type)) {
+        this.pos = indentPos;
+        break;
+      }
+      this.parseInlineConnections(parentId);
+      count++;
+      while (this.peek().type === "NEWLINE" || this.peek().type === "COMMENT")
+        this.advance();
+    }
+    if (count > 0)
+      this.implicitPrev = null;
+    return count;
   }
   parseDecisionBranches(decisionId) {
     let branchCount = 0;
