@@ -587,7 +587,15 @@ class Parser {
 
           if (isShortCondition) {
             this.advance();
-            if (this.peek().type === 'COLON') {
+            // `-> X: "label"` is a target with an edge label, not a
+            // condition with a quoted target: a quoted string that ends the
+            // connection after the colon is a label (issue #68).
+            const next = this.tokens[this.pos + 1];
+            const after = this.tokens[this.pos + 2];
+            const isTargetWithLabel = next?.type === 'STRING' &&
+              (!after || after.type === 'NEWLINE' || after.type === 'EOF' ||
+               after.type === 'COMMA' || after.type === 'COMMENT');
+            if (this.peek().type === 'COLON' && !isTargetWithLabel) {
               this.advance(); // consume :
               condition = maybeCondition;
             } else {

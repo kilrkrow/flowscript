@@ -661,7 +661,10 @@ class Parser {
           const isShortCondition = maybeCondition.length <= 10 && !this.nodeExistsByLabel(maybeCondition);
           if (isShortCondition) {
             this.advance();
-            if (this.peek().type === "COLON") {
+            const next = this.tokens[this.pos + 1];
+            const after = this.tokens[this.pos + 2];
+            const isTargetWithLabel = next?.type === "STRING" && (!after || after.type === "NEWLINE" || after.type === "EOF" || after.type === "COMMA" || after.type === "COMMENT");
+            if (this.peek().type === "COLON" && !isTargetWithLabel) {
               this.advance();
               condition = maybeCondition;
             } else {
