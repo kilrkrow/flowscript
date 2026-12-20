@@ -454,6 +454,8 @@ class Parser {
       if (branchCount > 0) {
         this.implicitPrev = null;
       }
+    } else {
+      this.parseIndentedArrows(nodeId);
     }
 
     return nodeId;
@@ -496,6 +498,8 @@ class Parser {
     } else {
       this.implicitPrev = nodeId;
     }
+
+    this.parseIndentedArrows(nodeId);
 
     return nodeId;
   }
@@ -543,6 +547,8 @@ class Parser {
       this.addEdge(prev, nodeId);
     }
     this.implicitPrev = nodeId;
+
+    this.parseIndentedArrows(nodeId);
 
     return nodeId;
   }
@@ -656,6 +662,45 @@ class Parser {
       }
       break;
     }
+  }
+
+  // --- Indented arrows under a non-decision node ---
+
+  /**
+   * Indented `->` lines under any node fan out from it, the same way
+   * decision branches do (issue #43):
+   *
+   *   #data Root
+   *     -> X
+   *     -> Y: "label"
+   *
+   * Each line is parsed like an inline connection from the parent. As with
+   * decisions (issue #8), a node with indented arrows ends the implicit
+   * chain: the next sibling line is not a fall-through from it.
+   */
+  private parseIndentedArrows(parentId: string): number {
+    let count = 0;
+    while (this.peek().type === 'NEWLINE') this.advance();
+
+    while (this.peek().type === 'INDENT') {
+      const indentPos = this.pos;
+      this.advance();
+      if (count > 0 && this.peek().type === 'COMMENT') {
+        // A comment line between arrows does not end the fan-out.
+        while (this.peek().type === 'NEWLINE' || this.peek().type === 'COMMENT') this.advance();
+        continue;
+      }
+      if (!this.isArrow(this.peek().type)) {
+        this.pos = indentPos;
+        break;
+      }
+      this.parseInlineConnections(parentId);
+      count++;
+      while (this.peek().type === 'NEWLINE' || this.peek().type === 'COMMENT') this.advance();
+    }
+
+    if (count > 0) this.implicitPrev = null;
+    return count;
   }
 
   // --- Decision branches ---

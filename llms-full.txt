@@ -272,6 +272,15 @@ Review -> Approve
 Approve -> #end Complete
 ```
 
+Indented `->` lines under any node fan out from it (one edge per line), like decision
+branches. The node's implicit chain ends there: the next unindented line is not linked to it.
+```
+#data Customer DB
+  -> Billing
+  -> Support
+  -> Analytics
+```
+
 ### Retry / dashed edge `~>`
 
 `~>` works identically to `->` but renders the path as a dashed line.
