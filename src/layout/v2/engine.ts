@@ -37,7 +37,7 @@ const MARGIN = 10;          // clearance around boxes for edge segments
 // arrowhead's back, not its corner.
 const ENTRY_MIN = 28;
 const STUB_HALF = 8;        // contour half-width of a vertical branch drop
-const PARALLEL_MIN = 10;
+const PARALLEL_MIN = 10;    // closest two parallel edges may run
 /**
  * Issue #78 (revised): in a top-to-bottom diagram without swimlanes, side
  * branches open right only when the master layout puts Start clearly right
@@ -54,7 +54,7 @@ function startShare(doc: FlowDocument): number {
   const x0 = Math.min(...nodes.map(n => n.x! - n.width! / 2));
   const x1 = Math.max(...nodes.map(n => n.x! + n.width! / 2));
   return x1 > x0 ? (start.x! - x0) / (x1 - x0) : 0;
-}    // closest two parallel edges may run
+}
 const GROUP_GAP = 32;       // extra space above a row where a group starts
 
 // ── public entry ──────────────────────────────────────────────────────

@@ -90,13 +90,13 @@ checked from geometry (`test/helpers/v2-aesthetics.ts`).
   the **top center** of B; B leaves the side facing T and enters T's side
   center with one straight horizontal. In TB without swimlanes whose Start sat right of centre (issue #78) B sits to the
   **right** of T, so D's branch to B leaves the East tip and B's left side
-  feeds T's East side. In LR, RL and BT, B sits on the side of its label as
+  feeds T's East side. In LR, RL, BT and diagrams with swimlanes, B sits on the side of its label as
   before ("no" → West). (kilrkrow's example, TB: "no" from "Pre-registered in
   Visitor System?" → top of "Employee registers visitor", whose left side
   feeds "Show government ID".)
 - **A8 Branch sides.** `yes`/`true` goes straight down.
-  - **TB without swimlanes whose Start sat right of centre (issue #78):** every other branch goes East, so Start stays at the
-    top left and the main path runs down the left side: `no`/`false`, extra
+  - **TB without swimlanes whose Start sat right of centre (issue #78):** every other branch goes East, so the re-layout moves Start left of
+    centre and the main path runs down the left side: `no`/`false`, extra
     custom branches and a side-stepped branch (A7) all open to the right.
     Loop-back lines may still run in a channel left of the main column.
     "Right of centre" is decided from the diagram's shape, not its name: the
@@ -172,9 +172,9 @@ wrong way; the rest are scored:
 `cost = 1000·bends + length + 400·crossings + side penalties`
 
 Side penalties encode A2/A4/A6/A8 (taken side, N exit on a diamond, `no`
-leaving away from its target: in TB, `no` leaving West when its target is
-not to the West; in LR, RL, BT and swimlane diagrams, `no` leaving East when its target is not
-to the East). For the A4 exception, a further branch of a TB decision with
+leaving away from its target: in a TB diagram re-laid out by issue #78, `no` leaving West when its target is
+not to the West; in TB diagrams that keep the master layout, and in LR, RL, BT and swimlane diagrams, `no` leaving East when its target is not
+to the East). For the A4 exception, a further branch of a decision in a TB diagram re-laid out by issue #78 with
 three or more branches may leave an East tip that another branch already
 uses. The cheapest candidate wins and its sides are
 reserved. Tracks inside a gap are allocated so parallel segments never
