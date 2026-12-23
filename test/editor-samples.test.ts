@@ -14,8 +14,8 @@ import { render } from '../src/index.js';
 import { listThemes, resolveTheme } from '../src/themes/index.js';
 import { hasLanes, setDirective } from '../src/language/directives.js';
 import { TITLE_POSITIONS } from '../src/render/svg.js';
-import { routeViolations, routedEdges, edgeName } from './helpers/route-invariants.js';
-import { findRoute } from '../src/layout/router.js';
+import { routeViolations, routedEdges } from './helpers/route-invariants.js';
+import { joinedMergeArrival } from './helpers/joined-merge-78.js';
 import { sharedRightBranch, namesPair } from './helpers/shared-right-branch.js';
 
 const ROOT = join(import.meta.dir, '..');
@@ -87,11 +87,8 @@ describe('editor examples', () => {
       const all = routedEdges(doc, routes);
       const v = routeViolations(doc, routes).filter(x =>
         !all.some(a => all.some(b => b !== a && namesPair(x, a, b) && sharedRightBranch(doc, routes, a, b))) &&
-        // A6 merge (as the fixture checks already allow): a joined edge ends
-        // on the trunk, so its last segment need not point into the target.
-        !(/arrives from inside its target/.test(x) && doc.edges.some(e => routes && findRoute(routes, doc, e)!.noArrow &&
-          x.startsWith(edgeName(doc, e.from, e.to, e.condition)) && doc.edges.some(o => o !== e && o.to === e.to &&
-          !findRoute(routes, doc, o)!.noArrow && endsOn(findRoute(routes, doc, e)!.waypoints!, findRoute(routes, doc, o)!.waypoints!)))));
+        // A6 merge: a no-arrow join that ends on another edge into the same target.
+        !joinedMergeArrival(doc, routes, x));
       expect(v).toEqual([]);
     });
   }
@@ -134,14 +131,3 @@ describe('built-in themes', () => {
     expect(new Set([...lanes, ...groups])).toEqual(new Set(indigo.lane.labelColors));
   });
 });
-
-type Pt = { x: number; y: number };
-function endsOn(p: Pt[], trunk: Pt[]): boolean {
-  const q = p[p.length - 1];
-  return trunk.some((b, i) => {
-    if (i === 0) return false;
-    const a = trunk[i - 1];
-    return a.x === b.x ? Math.abs(q.x - a.x) < 0.5 && q.y >= Math.min(a.y, b.y) - 0.5 && q.y <= Math.max(a.y, b.y) + 0.5
-      : Math.abs(q.y - a.y) < 0.5 && q.x >= Math.min(a.x, b.x) - 0.5 && q.x <= Math.max(a.x, b.x) + 0.5;
-  });
-}

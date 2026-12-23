@@ -70,7 +70,7 @@ checked from geometry (`test/helpers/v2-aesthetics.ts`).
   side instead of sharing or sliding. Only when all usable sides are taken do
   inbound edges share a side, and then they share its center point (a clean
   join, see A6).
-  Exception, TB only (issue #78): a decision with three or more forward
+  Exception, TB without swimlanes only (issue #78): a decision with three or more forward
   branches sends the first one down and the rest out of its East tip. Those
   branches may share the East tip and one horizontal line out of it; each
   then drops to its own box, and its label sits beside its own drop, never
@@ -88,18 +88,18 @@ checked from geometry (`test/helpers/v2-aesthetics.ts`).
   `D -yes-> T`), B sits on the **same row as T**, beside it. D's branch to T
   runs straight down; D's other branch leaves its tip, turns down and enters
   the **top center** of B; B leaves the side facing T and enters T's side
-  center with one straight horizontal. In TB (issue #78) B sits to the
+  center with one straight horizontal. In TB without swimlanes (issue #78) B sits to the
   **right** of T, so D's branch to B leaves the East tip and B's left side
   feeds T's East side. In LR, RL and BT, B sits on the side of its label as
   before ("no" → West). (kilrkrow's example, TB: "no" from "Pre-registered in
   Visitor System?" → top of "Employee registers visitor", whose left side
   feeds "Show government ID".)
 - **A8 Branch sides.** `yes`/`true` goes straight down.
-  - **TB (issue #78):** every other branch goes East, so Start stays at the
+  - **TB without swimlanes (issue #78):** every other branch goes East, so Start stays at the
     top left and the main path runs down the left side: `no`/`false`, extra
     custom branches and a side-stepped branch (A7) all open to the right.
     Loop-back lines may still run in a channel left of the main column.
-  - **LR, RL, BT:** unchanged. `no`/`false` goes West. In a side-step (A7)
+  - **LR, RL, BT, and diagrams with swimlanes:** unchanged. `no`/`false` goes West. In a side-step (A7)
     the branch that goes straight to the shared target T goes down; the
     side-stepped branch goes West if it is `no`, East if it is `yes`. Extra
     custom branches go W, then E.
@@ -139,7 +139,7 @@ Nodes never resize later.
 1. Spanning tree: each node's tree parent is its forward predecessor on the
    row just above (declaration order breaks ties). Side-stepped B's parent is D.
 2. Child order: one child is the "through" child placed directly below
-   (x offset 0). Others are side children, West or East per A8: East in TB,
+   (x offset 0). Others are side children, West or East per A8: East in TB without swimlanes,
    West first in LR, RL and BT. Several children placed East are packed one
    after another, each further right.
    Non-decision nodes with several children keep the first below and put the
@@ -168,7 +168,7 @@ wrong way; the rest are scored:
 
 Side penalties encode A2/A4/A6/A8 (taken side, N exit on a diamond, `no`
 leaving away from its target: in TB, `no` leaving West when its target is
-not to the West; in LR, RL and BT, `no` leaving East when its target is not
+not to the West; in LR, RL, BT and swimlane diagrams, `no` leaving East when its target is not
 to the East). For the A4 exception, a further branch of a TB decision with
 three or more branches may leave an East tip that another branch already
 uses. The cheapest candidate wins and its sides are

@@ -5279,7 +5279,7 @@ function placeAndRoute(doc, g, dir, horizontal, routes) {
   if (doc.lanes.length > 0)
     placeLanes(doc, g, rank);
   else
-    placeTree(doc, g, rank, dir === "TB");
+    placeTree(doc, g, rank, dir === "TB" && doc.lanes.length === 0);
   placeRows(doc, g, rank);
   if (horizontal)
     for (const n of doc.nodes.values()) {
@@ -5784,6 +5784,7 @@ function sideFacing(v) {
 function routeAll(doc, g, rank, dir, routes) {
   let failed = 0;
   const radius = parseInt(getDirective(doc, "corner-radius", "8"), 10);
+  const tbRight = dir === "TB" && doc.lanes.length === 0;
   const flow = flowVec(dir);
   const upstream = sideFacing({ x: -flow.x, y: -flow.y });
   const downstream = sideFacing(flow);
@@ -5850,14 +5851,14 @@ function routeAll(doc, g, rank, dir, routes) {
       let sideCost = 0;
       if (su.in > 0)
         sideCost += 5000;
-      const sharedEast = dir === "TB" && from.shape === "decision" && s === "E" && g.out.get(from.id).filter((x) => !x.back).length >= 3 && segs.some((q) => q.from === from.id && q.fromSide === "E" && !g.edges[q.edge].back);
+      const sharedEast = tbRight && from.shape === "decision" && s === "E" && g.out.get(from.id).filter((x) => !x.back).length >= 3 && segs.some((q) => q.from === from.id && q.fromSide === "E" && !g.edges[q.edge].back);
       if (su.out > 0 && !sharedEast)
         sideCost += 4000;
       if (s === upstream && forward)
         sideCost += 2500;
       if (from.shape === "decision" && isNo(ge.e) && s === downstream && !ge.sidestep)
         sideCost += 300;
-      if (from.shape === "decision" && isNo(ge.e) && (dir === "TB" ? s === "W" && to.x >= from.x - 1 : s === "E" && to.x <= from.x + 1))
+      if (from.shape === "decision" && isNo(ge.e) && (tbRight ? s === "W" && to.x >= from.x - 1 : s === "E" && to.x <= from.x + 1))
         sideCost += 150;
       for (const t of SIDES) {
         const tu = use.get(to.id)[t];
@@ -5949,7 +5950,7 @@ function routeAll(doc, g, rank, dir, routes) {
     routes.set(edgeId(ge.i, ge.e), {
       ...joined.has(ge.i) ? { noArrow: true } : {},
       pathData: waypointsToRoundedPath(pts, radius),
-      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc), dir === "TB" && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x && g.edges.some((o) => o !== ge && o.from === ge.from && results.has(o.i) && Math.abs(results.get(o.i)[0].x - pts[0].x) < 0.5 && Math.abs(results.get(o.i)[0].y - pts[0].y) < 0.5 && (onPath(pts[1], results.get(o.i)) || onPath(results.get(o.i)[1], pts)))) : pts[0],
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc), tbRight && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x && g.edges.some((o) => o !== ge && o.from === ge.from && results.has(o.i) && Math.abs(results.get(o.i)[0].x - pts[0].x) < 0.5 && Math.abs(results.get(o.i)[0].y - pts[0].y) < 0.5 && (onPath(pts[1], results.get(o.i)) || onPath(results.get(o.i)[1], pts)))) : pts[0],
       waypoints: pts.map((p) => ({ x: p.x, y: p.y })),
       yieldOnCross: ge.e.retry === true
     });

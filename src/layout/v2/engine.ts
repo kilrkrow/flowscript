@@ -83,7 +83,7 @@ function placeAndRoute(doc: FlowDocument, g: Graph, dir: Direction, horizontal: 
   const rank = assignRanks(g);
   if (doc.lanes.length === 0) bandGroups(doc, g, rank);
   if (doc.lanes.length > 0) placeLanes(doc, g, rank);
-  else placeTree(doc, g, rank, dir === 'TB');
+  else placeTree(doc, g, rank, dir === 'TB' && doc.lanes.length === 0);
   placeRows(doc, g, rank);
 
   if (horizontal) for (const n of doc.nodes.values()) {
@@ -594,6 +594,8 @@ function sideFacing(v: Pt): Side {
 function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: Direction, routes: Map<string, RouteResult>): number {
   let failed = 0;
   const radius = parseInt(getDirective(doc, 'corner-radius', '8'), 10);
+  // Issue #78 applies to top-to-bottom diagrams without swimlanes only.
+  const tbRight = dir === 'TB' && doc.lanes.length === 0;
   const flow = flowVec(dir);
   const upstream = sideFacing({ x: -flow.x, y: -flow.y });   // N in TB
   const downstream = sideFacing(flow);                         // S in TB
@@ -661,7 +663,7 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
       // A4 exception (TB, issue #78): a decision with three or more branches
       // sends the first down and the rest out of the East tip on one shared
       // line, so a further East exit may join a branch already leaving there.
-      const sharedEast = dir === 'TB' && from.shape === 'decision' && s === 'E' &&
+      const sharedEast = tbRight && from.shape === 'decision' && s === 'E' &&
         g.out.get(from.id)!.filter(x => !x.back).length >= 3 &&
         segs.some(q => q.from === from.id && q.fromSide === 'E' && !g.edges[q.edge].back);
       if (su.out > 0 && !sharedEast) sideCost += 4000;
@@ -669,7 +671,7 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
       if (from.shape === 'decision' && isNo(ge.e) && s === downstream && !ge.sidestep) sideCost += 300;
       // A8: `no` leaves West unless its target lies to the East.
       // In TB (issue #78) `no` leaves East unless its target lies to the West.
-      if (from.shape === 'decision' && isNo(ge.e) && (dir === 'TB'
+      if (from.shape === 'decision' && isNo(ge.e) && (tbRight
           ? s === 'W' && to.x! >= from.x! - 1
           : s === 'E' && to.x! <= from.x! + 1)) sideCost += 150;
       for (const t of SIDES) {
@@ -757,7 +759,7 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
       labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc),
         // A4 exception (TB, issue #78): branches sharing the line out of a
         // decision's East tip carry their label beside their own drop.
-        dir === 'TB' && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x &&
+        tbRight && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x &&
         g.edges.some(o => o !== ge && o.from === ge.from && results.has(o.i) &&
           Math.abs(results.get(o.i)![0].x - pts[0].x) < 0.5 && Math.abs(results.get(o.i)![0].y - pts[0].y) < 0.5 &&
           (onPath(pts[1], results.get(o.i)!) || onPath(results.get(o.i)![1], pts)))) : pts[0],
