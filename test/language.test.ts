@@ -115,7 +115,8 @@ describe('rename', () => {
 
   test('refuses a rename that changes the arrows', () => {
     // A short name before ': label' flips to a branch condition.
-    const src = ['Start', 'Start -> Long target name: "edge"', 'Long target name'].join('\n');
+    // (A quoted label stays a label since #68; an unquoted one still flips.)
+    const src = ['Start', 'Start -> Long target name: edge', 'Long target name'].join('\n');
     const r = renameAt(src, analyze(src), 3, 2, 'Fix');
     expect(r.ok).toBe(false);
   });
