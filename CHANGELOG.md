@@ -8,6 +8,9 @@
 - Site: `/start/` walks through every click of the generator for two cases, "I have a written document" and "I know the steps", with the click count, a time estimate, and the steps typed out as you watch.
 - Generator: on narrow screens the input now stacks above the result.
 - Site: the "tell me when it opens" sign-up now saves addresses through a small separate Worker (`workers/signup`) with its own D1 table. The BYOK relay stays storage-free.
+- Parser: `A -> Target: "label"` is a labelled edge even when `Target` is a short name that isn't declared yet. Before, the short name was read as a branch condition and the label became a node. (#68)
+- Parser: indented `->` lines under any node now fan out from it, as they already did under `#decision`. Before, they chained head to tail (`Root -> X`, `X -> Y`). (#43)
+- Parser: a line with an inline arrow (`A -> B`, `#data Root -> X`, `@r Root -> X`) no longer adds a reverse edge from the arrow target back to the node, and keeps the edge from the previous line. (#45)
 - The diagram title is drawn on the diagram: `title`, `subtitle` and `author` from the `---` block, top left by default. `@title-position` (top-left, top-center, top-right, bottom-left, bottom-right, none) or the `titlePosition` render option moves or hides it, and the editors have a Title menu. (#30)
 - Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
 - An `@id` that starts a line now refers to its declared node.

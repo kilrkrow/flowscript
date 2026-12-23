@@ -614,7 +614,8 @@
   let lastName   = 'diagram';
   let serverReady = false;
   let stubMode = false;
-  let sopLimit = 10;
+  let sopLimit = Infinity;
+  const upTo = (what) => Number.isFinite(sopLimit) ? ` · up to ${sopLimit} ${what}` : '';
   let found = null;
   let batch = [];
 
@@ -649,10 +650,10 @@
       const el = document.getElementById('serverStatus');
       const hint = document.getElementById('modelHint');
       stubMode = !!d.stub;
-      sopLimit = d.sopLimit ?? 10;
+      sopLimit = d.sopLimit ?? Infinity;
       hint.textContent = stubMode
-        ? `Local stub · up to ${sopLimit} procedures. Set LLM_API_KEY for a real extraction.`
-        : `Model: ${d.model} · up to ${sopLimit} procedures`;
+        ? `Local stub${upTo('procedures')}. Set LLM_API_KEY for a real extraction.`
+        : `Model: ${d.model}${upTo('procedures')}`;
 
       if (stubMode) {
         el.className = 'status warn';
@@ -715,8 +716,8 @@
 
   function updateModelHint() {
     document.getElementById('modelHint').textContent = modelChoice()
-      ? `Your ${document.getElementById('modelSelect').value} key · up to ${sopLimit} procedures`
-      : `No key: Load sample shows example diagrams · up to ${sopLimit} procedures`;
+      ? `Your ${document.getElementById('modelSelect').value} key${upTo('procedures')}`
+      : `No key: Load sample shows example diagrams${upTo('procedures')}`;
   }
 
   /** The visitor's model and key, or null when no key is entered. */
@@ -843,7 +844,7 @@
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error ?? 'Unknown error');
       found = data.segments;
-      sopLimit = data.limit ?? sopLimit;
+      sopLimit = data.limit ?? Infinity;
       showChecklist();
     } catch (err) {
       showError(err.message);
@@ -860,7 +861,7 @@
     wrap.style.display = '';
     const ticked = found.filter(s => s.suggested).length;
     document.getElementById('checklistHead').textContent =
-      `${found.length} section${found.length === 1 ? '' : 's'}. ${ticked} suggested. Edit a title if it is wrong. Up to ${sopLimit} diagrams per request.`;
+      `${found.length} section${found.length === 1 ? '' : 's'}. ${ticked} suggested. Edit a title if it is wrong.${Number.isFinite(sopLimit) ? ` Up to ${sopLimit} diagrams per request.` : ''}`;
     const list = document.getElementById('checklist');
     list.innerHTML = '';
     for (const seg of found) {
