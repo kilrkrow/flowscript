@@ -11,6 +11,7 @@ import type { FlowDocument, FlowEdge } from '../parser/ast.js';
 import type { Theme } from '../themes/clean.js';
 import type { RouteResult } from '../layout/router.js';
 import { edgeId } from '../layout/router.js';
+import { getDirective } from '../parser/ast.js';
 
 export interface WatermarkConfig {
   lines:    string[];   // one or two lines of text
@@ -18,10 +19,15 @@ export interface WatermarkConfig {
   opacity?: number;     // default 0.35
 }
 
+export type TitlePosition = 'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-right' | 'none';
+export const TITLE_POSITIONS: TitlePosition[] = ['top-left', 'top-center', 'top-right', 'bottom-left', 'bottom-right', 'none'];
+
 export interface RenderOptions {
   theme:      Theme;
   padding?:   number;
   watermark?: WatermarkConfig;
+  /** Where the frontmatter title block goes. Overrides `@title-position`; default top-left. */
+  titlePosition?: TitlePosition;
 }
 
 /**
@@ -38,6 +44,10 @@ export function renderSVG(doc: FlowDocument, routes: Map<string, RouteResult>, o
   // outer-channel paths (which extend beyond node bounding boxes) are
   // not clipped.
   const bounds = calculateBounds(doc, routes, padding);
+
+  // Title block from the frontmatter (title, subtitle, author), above or
+  // below the diagram. It widens the canvas when it is wider than the diagram.
+  const title = renderTitle(doc, theme, bounds, padding, resolveTitlePosition(doc, options.titlePosition));
 
   // Reserve space below the diagram for the watermark if present.
   const wmHeight = watermark
@@ -65,10 +75,91 @@ export function renderSVG(doc: FlowDocument, routes: Map<string, RouteResult>, o
     renderGroups(doc, theme),
     renderEdges(doc, routes, theme),
     renderNodes(doc, theme),
+    ...(title ? [title] : []),
     watermark ? renderWatermark(watermark, bounds) : el('g', {}),
   );
 
   return serializeToSVG(root);
+}
+
+const TITLE_SIZE    = 20;
+const SUBTITLE_SIZE = 13;
+const META_SIZE     = 11;
+const TITLE_GAP     = 6;   // between title lines
+const TITLE_MARGIN  = 16;  // between the title block and the diagram
+
+function resolveTitlePosition(doc: FlowDocument, option?: TitlePosition): TitlePosition {
+  const value = (option ?? getDirective(doc, 'title-position', 'top-left')).toLowerCase().trim();
+  return (TITLE_POSITIONS as string[]).includes(value) ? value as TitlePosition : 'top-left';
+}
+
+/** Rough text width; matches the estimate the edge labels use. */
+function textWidth(text: string, size: number, weight: number): number {
+  return text.length * size * (weight >= 600 ? 0.6 : 0.55);
+}
+
+/**
+ * Draw the frontmatter title, subtitle and author as a block in one corner
+ * (or top center). Grows `bounds` in place to make room, so call it before
+ * the canvas size is computed.
+ */
+function renderTitle(
+  doc: FlowDocument, theme: Theme, bounds: ReturnType<typeof calculateBounds>,
+  padding: number, position: TitlePosition,
+): SvgElement | null {
+  const meta = doc.meta ?? {};
+  const lines: { text: string; size: number; weight: number; color: string; cls: string }[] = [];
+  const family = theme.node.font.family;
+  if (meta.title?.trim()) {
+    lines.push({ text: meta.title.trim(), size: TITLE_SIZE, weight: 700, color: theme.node.font.color, cls: 'fs-title' });
+  }
+  if (meta.subtitle?.trim()) {
+    lines.push({ text: meta.subtitle.trim(), size: SUBTITLE_SIZE, weight: 500, color: theme.edge.labelFont.color, cls: 'fs-subtitle' });
+  }
+  if (meta.author?.trim()) {
+    lines.push({ text: meta.author.trim(), size: META_SIZE, weight: 400, color: theme.edge.labelFont.color, cls: 'fs-author' });
+  }
+  if (position === 'none' || lines.length === 0) return null;
+
+  const blockHeight = lines.reduce((h, l) => h + l.size, 0) + TITLE_GAP * (lines.length - 1);
+  const blockWidth = Math.max(...lines.map(l => textWidth(l.text, l.size, l.weight)));
+  const [vert, horiz] = position === 'top-center' ? ['top', 'center'] : position.split('-');
+
+  // Make room: a band above or below the diagram, and width if needed.
+  const inner = bounds.maxX - bounds.minX - 2 * padding;
+  const extra = Math.max(0, blockWidth - inner);
+  if (horiz === 'left') bounds.maxX += extra;
+  else if (horiz === 'right') bounds.minX -= extra;
+  else { bounds.minX -= extra / 2; bounds.maxX += extra / 2; }
+  let y: number;
+  if (vert === 'top') {
+    bounds.minY -= blockHeight + TITLE_MARGIN;
+    y = bounds.minY + padding;
+  } else {
+    y = bounds.maxY - padding + TITLE_MARGIN;
+    bounds.maxY += blockHeight + TITLE_MARGIN;
+  }
+
+  const x = horiz === 'left' ? bounds.minX + padding
+    : horiz === 'right' ? bounds.maxX - padding
+    : (bounds.minX + bounds.maxX) / 2;
+  const anchor = horiz === 'left' ? 'start' : horiz === 'right' ? 'end' : 'middle';
+
+  const texts: SvgElement[] = [];
+  for (const l of lines) {
+    texts.push(el('text', {
+      x, y,
+      'text-anchor': anchor,
+      'dominant-baseline': 'hanging',
+      'font-family': family,
+      'font-size': l.size,
+      'font-weight': l.weight,
+      fill: l.color,
+      class: l.cls,
+    }, l.text));
+    y += l.size + TITLE_GAP;
+  }
+  return el('g', { class: 'fs-title-block', 'data-position': position }, ...texts);
 }
 
 function renderWatermark(wm: WatermarkConfig, bounds: ReturnType<typeof calculateBounds>): SvgElement {

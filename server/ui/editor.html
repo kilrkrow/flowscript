@@ -409,6 +409,15 @@ html, body {
     <option value="mono">Diagram: Mono</option>
     <option value="blueprint">Diagram: Blueprint</option>
   </select>
+  <select id="titlePosition" title="Where the diagram title goes (from the --- block)">
+    <option value="">Title: From file</option>
+    <option value="top-left">Title: Top left</option>
+    <option value="top-center">Title: Top center</option>
+    <option value="top-right">Title: Top right</option>
+    <option value="bottom-left">Title: Bottom left</option>
+    <option value="bottom-right">Title: Bottom right</option>
+    <option value="none">Title: Hidden</option>
+  </select>
   <div class="spacer"></div>
   <span class="status" id="status"></span>
   <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
@@ -819,6 +828,7 @@ let currentZoom = 1;
 let renderTimer = null;
 let lastSvg = '';
 let diagramThemeName = localStorage.getItem('fs-diagram-theme') ?? 'clean-dark';
+let titlePositionName = localStorage.getItem('fs-title-position') ?? '';
 
 // ============================================================
 // Monaco setup
@@ -1072,6 +1082,7 @@ function doRender() {
   try {
     const svg = render(source, {
       engine: 'v2',
+      titlePosition: titlePositionName || undefined,
       theme: resolveTheme(diagramThemeName),
       watermark: {
         lines:   ['Created with FlowScript', 'flowscript.foxanddoveconsulting.com'],
@@ -1374,6 +1385,14 @@ themeToggle.addEventListener('click', () => {
 diagramThemeSelect.addEventListener('change', (e) => {
   localStorage.setItem('fs-diagram-theme-manual', '1');
   applyDiagramTheme(e.target.value);
+});
+// Title position dropdown: '' follows @title-position in the file (default top left).
+const titlePositionSelect = document.getElementById('titlePosition');
+titlePositionSelect.value = titlePositionName;
+titlePositionSelect.addEventListener('change', (e) => {
+  titlePositionName = e.target.value;
+  localStorage.setItem('fs-title-position', titlePositionName);
+  doRender();
 });
 </script>
 

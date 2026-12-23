@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The diagram title is drawn on the diagram: `title`, `subtitle` and `author` from the `---` block, top left by default. `@title-position` (top-left, top-center, top-right, bottom-left, bottom-right, none) or the `titlePosition` render option moves or hides it, and the editors have a Title menu. (#30)
 - Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
 - An `@id` that starts a line now refers to its declared node.
 - Editor: the layout engine choice is gone; the live editors always use layout engine v2. The classic engine stays in the library and `@engine classic` still works through the API and CLI.

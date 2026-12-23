@@ -51,7 +51,8 @@ var DIRECTIVE_KEYS = new Set([
   "connections",
   "line-jumps",
   "layout",
-  "engine"
+  "engine",
+  "title-position"
 ]);
 function tokenize(source) {
   const tokens = [];
@@ -59,6 +60,7 @@ function tokenize(source) {
 `);
   let inFrontmatter = false;
   let frontmatterSeen = false;
+  const state = { braceDepth: 0 };
   for (let lineNum = 0;lineNum < lines.length; lineNum++) {
     const rawLine = lines[lineNum];
     const line = lineNum + 1;
@@ -96,14 +98,22 @@ function tokenize(source) {
 `, line, col: rawLine.length + 1 });
       continue;
     }
-    tokenizeLine(trimmed, line, rawLine.indexOf(trimmed) + 1, tokens);
+    tokenizeLine(trimmed, line, rawLine.indexOf(trimmed) + 1, tokens, state);
     tokens.push({ type: "NEWLINE", value: `
 `, line, col: rawLine.length + 1 });
   }
   tokens.push({ type: "EOF", value: "", line: lines.length + 1, col: 1 });
   return tokens;
 }
-function tokenizeLine(line, lineNum, baseCol, tokens) {
+function isGrammaticalComma(line, pos, braceDepth) {
+  if (braceDepth > 0)
+    return true;
+  let i = pos + 1;
+  while (i < line.length && (line[i] === " " || line[i] === "\t"))
+    i++;
+  return line[i] === "-" && line[i + 1] === ">" || line[i] === "~" && line[i + 1] === ">";
+}
+function tokenizeLine(line, lineNum, baseCol, tokens, state) {
   let pos = 0;
   function col() {
     return baseCol + pos;
@@ -152,7 +162,7 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
         tokens.push({ type: "SHAPE_KEYWORD", value: word, line: lineNum, col: c });
       } else {
         pos = wordStart - 1;
-        const text = readTextSegment(line, pos, lineNum);
+        const text = readTextSegment(line, pos, lineNum, state.braceDepth);
         tokens.push({ type: "TEXT", value: text.value, line: lineNum, col: c });
         pos = text.endPos;
       }
@@ -174,17 +184,22 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
       continue;
     }
     if (peek() === ",") {
-      tokens.push({ type: "COMMA", value: ",", line: lineNum, col: c });
-      pos++;
-      continue;
+      if (isGrammaticalComma(line, pos, state.braceDepth)) {
+        tokens.push({ type: "COMMA", value: ",", line: lineNum, col: c });
+        pos++;
+        continue;
+      }
     }
     if (peek() === "{") {
       tokens.push({ type: "LBRACE", value: "{", line: lineNum, col: c });
+      state.braceDepth++;
       pos++;
       continue;
     }
     if (peek() === "}") {
       tokens.push({ type: "RBRACE", value: "}", line: lineNum, col: c });
+      if (state.braceDepth > 0)
+        state.braceDepth--;
       pos++;
       continue;
     }
@@ -221,7 +236,7 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
       pos = line.length;
       continue;
     }
-    const text = readTextSegment(line, pos, lineNum);
+    const text = readTextSegment(line, pos, lineNum, state.braceDepth);
     if (text.value) {
       tokens.push({ type: "TEXT", value: text.value, line: lineNum, col: c });
     }
@@ -231,12 +246,19 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
     }
   }
 }
-function readTextSegment(line, startPos, _lineNum) {
+function readTextSegment(line, startPos, _lineNum, braceDepth) {
   let pos = startPos;
   let text = "";
   while (pos < line.length) {
     const loopStart = pos;
-    if (line[pos] === "," || line[pos] === "{" || line[pos] === "}" || line[pos] === '"')
+    if (line[pos] === ",") {
+      if (isGrammaticalComma(line, pos, braceDepth))
+        break;
+      text += ",";
+      pos++;
+      continue;
+    }
+    if (line[pos] === "{" || line[pos] === "}" || line[pos] === '"')
       break;
     if (line[pos] === ":") {
       if (line[pos + 1] === "/" && line[pos + 2] === "/") {
@@ -607,8 +629,10 @@ class Parser {
     const idToken = this.advance();
     const atId = idToken.value;
     let shape = "process";
+    let hasShape = false;
     if (this.peek().type === "SHAPE_KEYWORD") {
       shape = this.advance().value;
+      hasShape = true;
     }
     let label = "";
     let labelTok = null;
@@ -616,13 +640,19 @@ class Parser {
       labelTok = this.advance();
       label = labelTok.value;
     }
-    if (!label)
-      label = atId;
-    const nodeId = this.ensureNode(label, shape, idToken.line);
-    this.idMap.set(atId, nodeId);
-    this.noteAlias(idToken, nodeId, "definition");
-    if (labelTok)
-      this.noteLabel(nodeId, labelTok, labelTok, "definition");
+    let nodeId;
+    if (!hasShape && !label && this.idMap.has(atId)) {
+      nodeId = this.idMap.get(atId);
+      this.noteAlias(idToken, nodeId, "reference");
+    } else {
+      if (!label)
+        label = atId;
+      nodeId = this.ensureNode(label, shape, idToken.line);
+      this.idMap.set(atId, nodeId);
+      this.noteAlias(idToken, nodeId, "definition");
+      if (labelTok)
+        this.noteLabel(nodeId, labelTok, labelTok, "definition");
+    }
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -6498,12 +6528,14 @@ function wrapWithShadow(child) {
 }
 
 // src/render/svg.ts
+var TITLE_POSITIONS = ["top-left", "top-center", "top-right", "bottom-left", "bottom-right", "none"];
 var WATERMARK_LINE_HEIGHT = 16;
 var WATERMARK_FONT_SIZE = 11;
 var WATERMARK_GAP = 12;
 function renderSVG(doc, routes, options) {
   const { theme, padding = 40, watermark } = options;
   const bounds = calculateBounds(doc, routes, padding);
+  const title = renderTitle(doc, theme, bounds, padding, resolveTitlePosition(doc, options.titlePosition));
   const wmHeight = watermark ? WATERMARK_GAP + watermark.lines.length * WATERMARK_LINE_HEIGHT : 0;
   const width = bounds.maxX - bounds.minX;
   const height = bounds.maxY - bounds.minY + wmHeight;
@@ -6514,8 +6546,75 @@ function renderSVG(doc, routes, options) {
     width,
     height,
     class: "fs-diagram"
-  }, renderDefs(theme), bgRect, renderLanes(doc, theme), renderGroups(doc, theme), renderEdges(doc, routes, theme), renderNodes(doc, theme), watermark ? renderWatermark(watermark, bounds) : el("g", {}));
+  }, renderDefs(theme), bgRect, renderLanes(doc, theme), renderGroups(doc, theme), renderEdges(doc, routes, theme), renderNodes(doc, theme), ...title ? [title] : [], watermark ? renderWatermark(watermark, bounds) : el("g", {}));
   return serializeToSVG(root);
+}
+var TITLE_SIZE = 20;
+var SUBTITLE_SIZE = 13;
+var META_SIZE = 11;
+var TITLE_GAP = 6;
+var TITLE_MARGIN = 16;
+function resolveTitlePosition(doc, option) {
+  const value = (option ?? getDirective(doc, "title-position", "top-left")).toLowerCase().trim();
+  return TITLE_POSITIONS.includes(value) ? value : "top-left";
+}
+function textWidth(text, size, weight) {
+  return text.length * size * (weight >= 600 ? 0.6 : 0.55);
+}
+function renderTitle(doc, theme, bounds, padding, position) {
+  const meta = doc.meta ?? {};
+  const lines = [];
+  const family = theme.node.font.family;
+  if (meta.title?.trim()) {
+    lines.push({ text: meta.title.trim(), size: TITLE_SIZE, weight: 700, color: theme.node.font.color, cls: "fs-title" });
+  }
+  if (meta.subtitle?.trim()) {
+    lines.push({ text: meta.subtitle.trim(), size: SUBTITLE_SIZE, weight: 500, color: theme.edge.labelFont.color, cls: "fs-subtitle" });
+  }
+  if (meta.author?.trim()) {
+    lines.push({ text: meta.author.trim(), size: META_SIZE, weight: 400, color: theme.edge.labelFont.color, cls: "fs-author" });
+  }
+  if (position === "none" || lines.length === 0)
+    return null;
+  const blockHeight = lines.reduce((h, l) => h + l.size, 0) + TITLE_GAP * (lines.length - 1);
+  const blockWidth = Math.max(...lines.map((l) => textWidth(l.text, l.size, l.weight)));
+  const [vert, horiz] = position === "top-center" ? ["top", "center"] : position.split("-");
+  const inner = bounds.maxX - bounds.minX - 2 * padding;
+  const extra = Math.max(0, blockWidth - inner);
+  if (horiz === "left")
+    bounds.maxX += extra;
+  else if (horiz === "right")
+    bounds.minX -= extra;
+  else {
+    bounds.minX -= extra / 2;
+    bounds.maxX += extra / 2;
+  }
+  let y;
+  if (vert === "top") {
+    bounds.minY -= blockHeight + TITLE_MARGIN;
+    y = bounds.minY + padding;
+  } else {
+    y = bounds.maxY - padding + TITLE_MARGIN;
+    bounds.maxY += blockHeight + TITLE_MARGIN;
+  }
+  const x = horiz === "left" ? bounds.minX + padding : horiz === "right" ? bounds.maxX - padding : (bounds.minX + bounds.maxX) / 2;
+  const anchor = horiz === "left" ? "start" : horiz === "right" ? "end" : "middle";
+  const texts = [];
+  for (const l of lines) {
+    texts.push(el("text", {
+      x,
+      y,
+      "text-anchor": anchor,
+      "dominant-baseline": "hanging",
+      "font-family": family,
+      "font-size": l.size,
+      "font-weight": l.weight,
+      fill: l.color,
+      class: l.cls
+    }, l.text));
+    y += l.size + TITLE_GAP;
+  }
+  return el("g", { class: "fs-title-block", "data-position": position }, ...texts);
 }
 function renderWatermark(wm, bounds) {
   const opacity = wm.opacity ?? 0.35;
@@ -7544,7 +7643,8 @@ var DIRECTIVE_VALUES = {
   layout: ["grid", "dagre"],
   routing: ["orthogonal", "bezier", "polyline"],
   connections: ["implicit", "explicit"],
-  "line-jumps": ["on", "off"]
+  "line-jumps": ["on", "off"],
+  "title-position": [...TITLE_POSITIONS]
 };
 var NODE_SHAPES = [...SHAPE_KEYWORDS];
 function inFrontmatter(lines, line) {
@@ -7762,10 +7862,12 @@ function render(source, options = {}) {
   return renderSVG(doc, routes, {
     theme,
     padding: options.padding ?? 40,
-    watermark: options.watermark
+    watermark: options.watermark,
+    titlePosition: options.titlePosition
   });
 }
 export {
+  TITLE_POSITIONS,
   analyze,
   applyEdits,
   blueprintTheme,

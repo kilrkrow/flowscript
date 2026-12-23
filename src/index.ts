@@ -18,7 +18,8 @@ export { layoutDocument as layout } from './layout/dagre-layout.js';
 export { routeEdges as route } from './layout/router.js';
 export type { RouteResult } from './layout/router.js';
 export { renderSVG } from './render/svg.js';
-export type { WatermarkConfig } from './render/svg.js';
+export type { WatermarkConfig, TitlePosition } from './render/svg.js';
+export { TITLE_POSITIONS } from './render/svg.js';
 export { jsonToFlow } from './compiler/json-to-flow.js';
 export type { JsonGraph, JsonNode, JsonEdge } from './compiler/json-to-flow.js';
 export { cleanTheme } from './themes/clean.js';
@@ -46,7 +47,7 @@ import { renderSVG } from './render/svg.js';
 import { cleanTheme, type Theme } from './themes/clean.js';
 import { resolveTheme } from './themes/index.js';
 import { getDirective } from './parser/ast.js';
-import type { WatermarkConfig } from './render/svg.js';
+import type { WatermarkConfig, TitlePosition } from './render/svg.js';
 
 export interface RenderToSVGOptions {
   theme?:     Theme;
@@ -54,6 +55,8 @@ export interface RenderToSVGOptions {
   watermark?: WatermarkConfig;
   /** Layout engine: 'classic' (default) or 'v2'. Overrides `@engine`. */
   engine?:    'classic' | 'v2';
+  /** Where the frontmatter title goes. Overrides `@title-position`; default 'top-left'. */
+  titlePosition?: TitlePosition;
 }
 
 /**
@@ -73,5 +76,6 @@ export function render(source: string, options: RenderToSVGOptions = {}): string
     theme,
     padding:   options.padding ?? 40,
     watermark: options.watermark,
+    titlePosition: options.titlePosition,
   });
 }
