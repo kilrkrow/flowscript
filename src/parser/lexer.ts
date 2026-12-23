@@ -39,7 +39,7 @@ export const SHAPE_KEYWORDS = new Set([
 
 export const DIRECTIVE_KEYS = new Set([
   'theme', 'direction', 'spacing', 'font', 'routing', 'corner-radius',
-  'connections', 'line-jumps', 'layout', 'engine',
+  'connections', 'line-jumps', 'layout', 'engine', 'title-position',
 ]);
 
 /**

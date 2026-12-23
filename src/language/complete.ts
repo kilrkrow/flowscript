@@ -5,6 +5,7 @@
 
 import { SHAPE_KEYWORDS, DIRECTIVE_KEYS } from '../parser/lexer.js';
 import { listThemes } from '../themes/index.js';
+import { TITLE_POSITIONS } from '../render/svg.js';
 import type { FlowIndex } from './analyze.js';
 
 export type CompletionKind =
@@ -39,6 +40,7 @@ const DIRECTIVE_VALUES: Record<string, string[]> = {
   routing: ['orthogonal', 'bezier', 'polyline'],
   connections: ['implicit', 'explicit'],
   'line-jumps': ['on', 'off'],
+  'title-position': [...TITLE_POSITIONS],
 };
 
 /** Shape keywords offered for nodes (#group and #lane open blocks instead). */

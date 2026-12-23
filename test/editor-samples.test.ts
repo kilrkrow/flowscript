@@ -12,6 +12,7 @@ import { layoutDocument } from '../src/layout/dagre-layout.js';
 import { routeEdges } from '../src/layout/router.js';
 import { render } from '../src/index.js';
 import { listThemes, resolveTheme } from '../src/themes/index.js';
+import { TITLE_POSITIONS } from '../src/render/svg.js';
 import { routeViolations } from './helpers/route-invariants.js';
 
 const ROOT = join(import.meta.dir, '..');
@@ -47,6 +48,10 @@ describe('live editor pages', () => {
 
     it(`${path}: theme dropdown lists every built-in theme`, () => {
       expect(optionValues(html, 'diagramTheme').sort()).toEqual(listThemes().sort());
+    });
+
+    it(`${path}: title dropdown offers every title position`, () => {
+      expect(optionValues(html, 'titlePosition')).toEqual(TITLE_POSITIONS);
     });
   }
 });

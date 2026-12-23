@@ -164,7 +164,7 @@ author: Alice
 ## Frontmatter
 
 Optional. Delimited by `---` lines. Supports arbitrary key: value pairs.
-Only `title` and `subtitle` are rendered in SVG output; others are metadata.
+`title`, `subtitle` and `author` are drawn on the diagram as a title block (top left by default; see `@title-position`). Other keys are metadata.
 
 ```
 ---
@@ -190,6 +190,7 @@ Directives configure the layout and renderer. All optional.
 @spacing 60           # dagre node spacing
 @engine v2            # layout engine: v2 (default; Visio-style placement + routing), classic
 @layout grid          # classic engine only: grid (default for TB), dagre
+@title-position top-left  # where the title block goes: top-left (default), top-center, top-right, bottom-left, bottom-right, none
 ```
 
 ---
