@@ -578,6 +578,7 @@ class Parser {
     if (!label) {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
     if (firstTok && lastTok)
       this.noteLabel(nodeId, firstTok, lastTok, "definition");
@@ -586,9 +587,11 @@ class Parser {
       const node = this.doc.nodes.get(nodeId);
       node.style = { ...node.style, ...style };
     }
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
     this.parseInlineConnections(nodeId);
-    if (this.implicitPrev && shape !== "start") {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && shape !== "start" && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = shape === "end" ? null : nodeId;
     if (shape === "decision") {
@@ -596,6 +599,8 @@ class Parser {
       if (branchCount > 0) {
         this.implicitPrev = null;
       }
+    } else {
+      this.parseIndentedArrows(nodeId);
     }
     return nodeId;
   }
@@ -613,16 +618,18 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
     const hasExplicitConnection = this.isArrow(this.peek().type);
+    const prev = this.implicitPrev;
     this.parseInlineConnections(nodeId);
     const isReferenceLine = isExistingNode && hasExplicitConnection;
-    if (this.implicitPrev && !isReferenceLine) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     if (hasExplicitConnection) {
       this.implicitPrev = null;
     } else {
       this.implicitPrev = nodeId;
     }
+    this.parseIndentedArrows(nodeId);
     return nodeId;
   }
   parseAtIdLine() {
@@ -641,12 +648,15 @@ class Parser {
       label = labelTok.value;
     }
     let nodeId;
+    let isExistingNode;
     if (!hasShape && !label && this.idMap.has(atId)) {
       nodeId = this.idMap.get(atId);
+      isExistingNode = true;
       this.noteAlias(idToken, nodeId, "reference");
     } else {
       if (!label)
         label = atId;
+      isExistingNode = this.nodeExistsByLabel(label);
       nodeId = this.ensureNode(label, shape, idToken.line);
       this.idMap.set(atId, nodeId);
       this.noteAlias(idToken, nodeId, "definition");
@@ -658,11 +668,14 @@ class Parser {
       const node = this.doc.nodes.get(nodeId);
       node.style = { ...node.style, ...style };
     }
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
     this.parseInlineConnections(nodeId);
-    if (this.implicitPrev) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = nodeId;
+    this.parseIndentedArrows(nodeId);
     return nodeId;
   }
   parseInlineConnections(fromId) {
@@ -680,7 +693,10 @@ class Parser {
           const isShortCondition = maybeCondition.length <= 10 && !this.nodeExistsByLabel(maybeCondition);
           if (isShortCondition) {
             this.advance();
-            if (this.peek().type === "COLON") {
+            const next = this.tokens[this.pos + 1];
+            const after = this.tokens[this.pos + 2];
+            const isTargetWithLabel = next?.type === "STRING" && (!after || after.type === "NEWLINE" || after.type === "EOF" || after.type === "COMMA" || after.type === "COMMENT");
+            if (this.peek().type === "COLON" && !isTargetWithLabel) {
               this.advance();
               condition = maybeCondition;
             } else {
@@ -753,6 +769,31 @@ class Parser {
       }
       break;
     }
+  }
+  parseIndentedArrows(parentId) {
+    let count = 0;
+    while (this.peek().type === "NEWLINE")
+      this.advance();
+    while (this.peek().type === "INDENT") {
+      const indentPos = this.pos;
+      this.advance();
+      if (count > 0 && this.peek().type === "COMMENT") {
+        while (this.peek().type === "NEWLINE" || this.peek().type === "COMMENT")
+          this.advance();
+        continue;
+      }
+      if (!this.isArrow(this.peek().type)) {
+        this.pos = indentPos;
+        break;
+      }
+      this.parseInlineConnections(parentId);
+      count++;
+      while (this.peek().type === "NEWLINE" || this.peek().type === "COMMENT")
+        this.advance();
+    }
+    if (count > 0)
+      this.implicitPrev = null;
+    return count;
   }
   parseDecisionBranches(decisionId) {
     let branchCount = 0;
@@ -5198,6 +5239,7 @@ var MARGIN2 = 10;
 var ENTRY_MIN = 28;
 var STUB_HALF = 8;
 var PARALLEL_MIN = 10;
+var GROUP_GAP = 32;
 var routesForDoc = new WeakMap;
 function isV2(doc) {
   const engine = getDirective(doc, "engine", "").toLowerCase();
@@ -5232,6 +5274,8 @@ function placeAndRoute(doc, g, dir, horizontal, routes) {
     for (const n of doc.nodes.values())
       [n.width, n.height] = [n.height, n.width];
   const rank = assignRanks(g);
+  if (doc.lanes.length === 0)
+    bandGroups(doc, g, rank);
   if (doc.lanes.length > 0)
     placeLanes(doc, g, rank);
   else
@@ -5356,6 +5400,57 @@ function assignRanks(g) {
   for (const [b, t] of g.sidestepOf)
     rank.set(b, rank.get(t));
   return rank;
+}
+function groupRows(doc, rank) {
+  const out = [];
+  for (const grp of doc.groups) {
+    const ids = grp.children.filter((id) => rank.has(id));
+    if (!ids.length)
+      continue;
+    const rs = ids.map((id) => rank.get(id));
+    out.push({ members: new Set(ids), min: Math.min(...rs), max: Math.max(...rs) });
+  }
+  return out;
+}
+function bandGroups(doc, g, rank) {
+  if (doc.groups.length < 2)
+    return;
+  const span = (members) => {
+    const rs = members.map((id) => rank.get(id));
+    return { min: Math.min(...rs), max: Math.max(...rs) };
+  };
+  const groups = doc.groups.map((grp) => grp.children.filter((id) => rank.has(id))).filter((m) => m.length > 0).sort((a, b) => span(a).min - span(b).min);
+  const placed = new Set;
+  for (let i = 0;i < groups.length; i++) {
+    const { min } = span(groups[i]);
+    let need = 0;
+    for (let j = 0;j < i; j++)
+      need = Math.max(need, span(groups[j]).max - min + 1);
+    if (need > 0) {
+      for (const id of g.ids)
+        if (!placed.has(id) && rank.get(id) >= min)
+          rank.set(id, rank.get(id) + need);
+      relaxRanks(g, rank);
+    }
+    for (const id of groups[i])
+      placed.add(id);
+  }
+}
+function relaxRanks(g, rank) {
+  for (let pass = 0;pass < g.ids.length; pass++) {
+    let changed = false;
+    for (const e of g.edges) {
+      if (e.back)
+        continue;
+      const want = rank.get(e.from) + (e.sidestep ? 0 : 1);
+      if (rank.get(e.to) < want) {
+        rank.set(e.to, want);
+        changed = true;
+      }
+    }
+    if (!changed)
+      return;
+  }
 }
 function addSpan(c, r, l, rr) {
   const cur = c.get(r);
@@ -5558,9 +5653,12 @@ function placeRows(doc, g, rank) {
   for (const id of g.ids)
     rowH[rank.get(id)] = Math.max(rowH[rank.get(id)], g.node(id).height);
   const gap = ROW_GAP2 + (parseInt(getDirective(doc, "spacing", "60"), 10) - 60);
+  const groupStarts = new Set(doc.lanes.length ? [] : groupRows(doc, rank).map((gr) => gr.min).filter((r) => r > 0));
   let y = 0;
   const rowY = [];
   for (let r = 0;r <= maxRank; r++) {
+    if (groupStarts.has(r))
+      y += GROUP_GAP;
     if (rowH[r] === 0) {
       rowY.push(y);
       continue;
@@ -5849,7 +5947,7 @@ function routeAll(doc, g, rank, dir, routes) {
     routes.set(edgeId(ge.i, ge.e), {
       ...joined.has(ge.i) ? { noArrow: true } : {},
       pathData: waypointsToRoundedPath(pts, radius),
-      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from))) : pts[0],
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc)) : pts[0],
       waypoints: pts.map((p) => ({ x: p.x, y: p.y })),
       yieldOnCross: ge.e.retry === true
     });
@@ -6030,12 +6128,24 @@ function evaluate(pts, from, to, ge, boxes, segs, nodes) {
   }
   return cost;
 }
-function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox) {
+function groupFrames(doc) {
+  return doc.groups.filter((gr) => gr.x !== undefined && gr.width).map((gr) => {
+    const box = { x0: gr.x - gr.width / 2, x1: gr.x + gr.width / 2, y0: gr.y - gr.height / 2, y1: gr.y + gr.height / 2 };
+    return { box, header: { ...box, y1: box.y0 + 32 } };
+  });
+}
+function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames = []) {
   const w = text.length * 7.5 + 12, h = 20;
   const clear = (c) => {
     const r = { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 };
     if (nodes.some((n) => segHitsBox2({ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y1 }, boxOf(n, 2))))
       return false;
+    for (const f of frames) {
+      const hits = (b) => r.x1 > b.x0 && r.x0 < b.x1 && r.y1 > b.y0 && r.y0 < b.y1;
+      const inside = r.x0 > f.box.x0 + 4 && r.x1 < f.box.x1 - 4 && r.y0 > f.box.y0 + 4 && r.y1 < f.box.y1 - 4;
+      if (hits(f.header) || hits(f.box) && !inside)
+        return false;
+    }
     return !segs.some((s) => segHitsBox2(s.a, s.b, r));
   };
   const along = (a, b, dist) => {
@@ -6055,10 +6165,13 @@ function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox) {
     const inset = srcBox ? a.x === b.x ? 0 : Math.max(0, b.x > a.x ? srcBox.x1 - a.x : a.x - srcBox.x0) : 0;
     const dist = a.x === b.x ? 18 : inset + w / 2 + 6;
     const len0 = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-    if (a.y === b.y && len0 < inset + w + 6 && pts.length > 2)
-      tries.push(...along(b, pts[2], 18));
-    else
-      tries.push(...along(a, b, dist));
+    if (a.y === b.y && len0 < inset + w + 6 && pts.length > 2) {
+      for (const d of [18, 40, 64])
+        tries.push(...along(b, pts[2], d));
+    } else {
+      for (const d of [dist, dist + 24, dist + 48])
+        tries.push(...along(a, b, d));
+    }
   } else {
     let li = 0, ll = -1;
     for (let i = 1;i < pts.length; i++) {
@@ -6546,7 +6659,7 @@ function renderSVG(doc, routes, options) {
     width,
     height,
     class: "fs-diagram"
-  }, renderDefs(theme), bgRect, renderLanes(doc, theme), renderGroups(doc, theme), renderEdges(doc, routes, theme), renderNodes(doc, theme), ...title ? [title] : [], watermark ? renderWatermark(watermark, bounds) : el("g", {}));
+  }, renderDefs(theme), bgRect, renderLanes(doc, theme), renderGroups(doc, theme, routes), renderEdges(doc, routes, theme), renderNodes(doc, theme), ...title ? [title] : [], watermark ? renderWatermark(watermark, bounds) : el("g", {}));
   return serializeToSVG(root);
 }
 var TITLE_SIZE = 20;
@@ -6798,16 +6911,52 @@ function renderLanes(doc, theme) {
   }
   return el("g", { class: "fs-lanes", "data-lane-count": doc.lanes.length }, ...laneEls);
 }
-function renderGroups(doc, theme) {
+function groupLabelSpot(label, size, gx, gy, gw, headerHeight, routes) {
+  const w = label.length * (size * 0.62 + 1);
+  const crossings = [];
+  for (const [, r] of routes) {
+    const pts = r.waypoints ?? [];
+    for (let i = 1;i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (a.x !== b.x)
+        continue;
+      const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+      if (y1 > gy && y0 < gy + headerHeight && a.x > gx && a.x < gx + gw)
+        crossings.push(a.x);
+    }
+  }
+  const pad = 14, gap = 10;
+  const clearOf = (x0, x1) => crossings.every((cx) => cx < x0 - gap || cx > x1 + gap);
+  const mid = gx + gw / 2;
+  if (clearOf(mid - w / 2, mid + w / 2))
+    return { x: mid, anchor: "middle", growLeft: 0, growRight: 0 };
+  if (clearOf(gx + pad, gx + pad + w))
+    return { x: gx + pad, anchor: "start", growLeft: 0, growRight: 0 };
+  if (clearOf(gx + gw - pad - w, gx + gw - pad))
+    return { x: gx + gw - pad, anchor: "end", growLeft: 0, growRight: 0 };
+  const lo = Math.min(...crossings), hi = Math.max(...crossings);
+  const roomLeft = lo - gx, roomRight = gx + gw - hi;
+  if (roomLeft >= roomRight) {
+    const x = lo - gap;
+    return { x, anchor: "end", growLeft: Math.max(0, gx + pad - (x - w)), growRight: 0 };
+  }
+  const x = hi + gap;
+  return { x, anchor: "start", growLeft: 0, growRight: Math.max(0, x + w - (gx + gw - pad)) };
+}
+function renderGroups(doc, theme, routes) {
   if (doc.groups.length === 0)
     return el("g", {});
   const groupEls = doc.groups.map((group, index) => {
     if (group.x === undefined || group.y === undefined)
       return el("g", {});
-    const gx = group.x - (group.width ?? 200) / 2;
+    let gx = group.x - (group.width ?? 200) / 2;
     const gy = group.y - (group.height ?? 300) / 2;
-    const gw = group.width ?? 200;
+    let gw = group.width ?? 200;
     const gh = group.height ?? 300;
+    const headerHeight = 32;
+    const spot = groupLabelSpot(group.label, theme.group.labelFont.size, gx, gy, gw, headerHeight, routes);
+    gx -= spot.growLeft;
+    gw += spot.growLeft + spot.growRight;
     const colorIdx = index % theme.group.fills.length;
     const fill = group.style?.fill ?? theme.group.fills[colorIdx];
     const stroke = group.style?.stroke ?? theme.group.strokes[colorIdx];
@@ -6815,7 +6964,6 @@ function renderGroups(doc, theme) {
     const font = theme.group.labelFont;
     const labelColors = theme.group.labelColors ?? ["#1e40af", "#166534", "#5b21b6", "#92400e"];
     const labelColor = labelColors[colorIdx % labelColors.length];
-    const headerHeight = 32;
     return el("g", {
       class: "fs-group",
       "data-group-id": group.id
@@ -6844,9 +6992,9 @@ function renderGroups(doc, theme) {
       fill: headerFill,
       stroke: "none"
     }), el("text", {
-      x: gx + gw / 2,
+      x: spot.x,
+      "text-anchor": spot.anchor,
       y: gy + headerHeight / 2 + 2,
-      "text-anchor": "middle",
       "dominant-baseline": "central",
       "font-family": font.family,
       "font-size": font.size,
@@ -7725,6 +7873,40 @@ function renameAlias(index, oldName, rawName) {
   return { ok: true, edits };
 }
 // src/language/complete.ts
+var TITLE_KEYS = ["title", "subtitle", "author"];
+function frontmatterLines(lines) {
+  let i = 0;
+  while (i < lines.length && lines[i].trim() === "")
+    i++;
+  if (i >= lines.length || lines[i].trim() !== "---")
+    return null;
+  for (let j = i + 1;j < lines.length; j++)
+    if (lines[j].trim() === "---")
+      return { open: i + 1, close: j + 1 };
+  return null;
+}
+function titleBlockPlan(source) {
+  const lines = source.split(`
+`);
+  const fm = frontmatterLines(lines);
+  const placeholder = { title: "Title", subtitle: "Subtitle", author: "Author" };
+  if (!fm) {
+    const body = TITLE_KEYS.map((k, i) => `${k}: \${${i + 1}:${placeholder[k]}}`).join(`
+`);
+    return { line: 1, col: 1, snippet: `---
+${body}
+---
+` };
+  }
+  const have = new Set(lines.slice(fm.open, fm.close - 1).map((l) => l.split(":")[0].trim().toLowerCase()));
+  const missing = TITLE_KEYS.filter((k) => !have.has(k));
+  if (!missing.length)
+    return null;
+  const body = missing.map((k, i) => `${k}: \${${i + 1}:${placeholder[k]}}`).join(`
+`);
+  return { line: fm.open + 1, col: 1, snippet: body + `
+` };
+}
 var DIRECTIVE_VALUES = {
   direction: ["TB", "LR", "BT", "RL"],
   layout: ["grid", "dagre"],
@@ -7750,12 +7932,21 @@ function inFrontmatter(lines, line) {
 function completionContext(source, line, col) {
   const lines = source.split(`
 `);
-  if (inFrontmatter(lines, line))
-    return null;
   const prefix = (lines[line - 1] ?? "").slice(0, col - 1);
+  let m;
+  if (inFrontmatter(lines, line)) {
+    if (m = prefix.match(/^(\s*)([a-zA-Z]*)$/))
+      return { kind: "frontmatter-key", startCol: m[1].length + 1 };
+    return null;
+  }
+  if (line === 1 && /^-{1,3}$/.test(prefix) && !frontmatterLines(lines.slice(1))) {
+    return { kind: "title-snippet", startCol: 1 };
+  }
   if (/^\s*\/\//.test(prefix) || /\s\/\/.*$/.test(prefix))
     return null;
-  let m;
+  if ((m = prefix.match(/^(\s*)([a-zA-Z]{3,5})$/)) && "title".startsWith(m[2].toLowerCase())) {
+    return { kind: "line-start", startCol: m[1].length + 1, titleSnippet: true };
+  }
   if (m = prefix.match(/^(\s*)@([\w-]*)$/)) {
     return { kind: "directive", startCol: m[1].length + 1 };
   }
@@ -7786,6 +7977,15 @@ function completionContext(source, line, col) {
 }
 function completionCandidates(source, index, line, col, ctx) {
   switch (ctx.kind) {
+    case "title-snippet":
+      return titleSnippet(source);
+    case "frontmatter-key": {
+      const lines = source.split(`
+`);
+      const fm = frontmatterLines(lines);
+      const have = new Set(fm ? lines.slice(fm.open, fm.close - 1).filter((_, i) => fm.open + 1 + i !== line).map((l) => l.split(":")[0].trim().toLowerCase()) : []);
+      return TITLE_KEYS.filter((k) => !have.has(k)).map((k, i) => ({ label: k, insertText: `${k}: `, kind: "directive", rank: i }));
+    }
     case "directive":
       return [...DIRECTIVE_KEYS].map((k, i) => ({ label: "@" + k, kind: "directive", rank: i }));
     case "directive-value": {
@@ -7815,9 +8015,22 @@ function completionCandidates(source, index, line, col, ctx) {
       if (ctx.kind === "line-start" || ctx.conditionAllowed) {
         out.push(...NODE_SHAPES.map((k, i) => ({ label: "#" + k, kind: "keyword", rank: 2000 + i })));
       }
+      if (ctx.titleSnippet)
+        out.unshift(...titleSnippet(source));
       return out;
     }
   }
+}
+function titleSnippet(source) {
+  const plan = titleBlockPlan(source);
+  return plan ? [{
+    label: "Title",
+    insertText: "",
+    detail: "title, subtitle and author block",
+    kind: "snippet",
+    rank: -1,
+    titleBlock: plan
+  }] : [];
 }
 function nodeCandidates(index, line, col, ctx) {
   const doc = index.doc;
