@@ -12,7 +12,7 @@
  *   const svg = renderSVG(doc, routes, { theme: cleanTheme });
  */
 
-export { parse } from './parser/parser.js';
+export { parse, parseDetailed } from './parser/parser.js';
 export type { FlowDocument, FlowNode, FlowEdge, FlowGroup, FlowLane, Directive, ShapeType } from './parser/ast.js';
 export { layoutDocument as layout } from './layout/dagre-layout.js';
 export { routeEdges as route } from './layout/router.js';
@@ -55,7 +55,7 @@ export interface RenderToSVGOptions {
   theme?:     Theme;
   padding?:   number;
   watermark?: WatermarkConfig;
-  /** Layout engine: 'classic' (default) or 'v2'. Overrides `@engine`. */
+  /** Layout engine: 'v2' (default for orthogonal routing) or 'classic'. Overrides `@engine`. */
   engine?:    'classic' | 'v2';
   /** Where the frontmatter title goes. Overrides `@title-position`; default 'top-left'. */
   titlePosition?: TitlePosition;

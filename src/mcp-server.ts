@@ -106,7 +106,7 @@ const RENDER_FLOW_SCHEMA = {
 // ─── Server ──────────────────────────────────────────────────────────────────
 
 const server = new Server(
-  { name: 'flowscript', version: '0.1.0' },
+  { name: 'flowscript', version: '0.2.0' },
   { capabilities: { tools: {} } },
 );
 
