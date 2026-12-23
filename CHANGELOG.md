@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Editor: a Title snippet. Typing `---` on the first line, or `tit`/`title` on any line, offers it; it adds the `---` block at the top with `title`, `subtitle` and `author` to tab through (only the missing keys if the block exists). Inside the block, autocomplete suggests those keys. (#72)
 - Site: new homepage in plain language. A "Which way in is right for you?" chooser, the bring-your-own-key demo linked from the top, an "Is my data safe?" section that matches what the code does, and a hosted-version preview.
 - Generator (hosted): opens on a plain "New here? Press Load sample" note, folds the AI key settings away under "Drawing your own document? Add an AI key (optional)", and draws the examples straight away when opened as `/generate/#sample`.
 - Site: new "Try it" page (`/try/`). Visitors say how comfortable they are, and each answer opens its own page: click-by-click walkthroughs of the real generator (`/start/`), the live editor, or the bring-your-own-key generator with the key settings open (`/generate/#key`). The homepage's try buttons go there.

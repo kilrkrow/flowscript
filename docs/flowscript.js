@@ -7700,6 +7700,40 @@ function renameAlias(index, oldName, rawName) {
   return { ok: true, edits };
 }
 // src/language/complete.ts
+var TITLE_KEYS = ["title", "subtitle", "author"];
+function frontmatterLines(lines) {
+  let i = 0;
+  while (i < lines.length && lines[i].trim() === "")
+    i++;
+  if (i >= lines.length || lines[i].trim() !== "---")
+    return null;
+  for (let j = i + 1;j < lines.length; j++)
+    if (lines[j].trim() === "---")
+      return { open: i + 1, close: j + 1 };
+  return null;
+}
+function titleBlockPlan(source) {
+  const lines = source.split(`
+`);
+  const fm = frontmatterLines(lines);
+  const placeholder = { title: "Title", subtitle: "Subtitle", author: "Author" };
+  if (!fm) {
+    const body = TITLE_KEYS.map((k, i) => `${k}: \${${i + 1}:${placeholder[k]}}`).join(`
+`);
+    return { line: 1, col: 1, snippet: `---
+${body}
+---
+` };
+  }
+  const have = new Set(lines.slice(fm.open, fm.close - 1).map((l) => l.split(":")[0].trim().toLowerCase()));
+  const missing = TITLE_KEYS.filter((k) => !have.has(k));
+  if (!missing.length)
+    return null;
+  const body = missing.map((k, i) => `${k}: \${${i + 1}:${placeholder[k]}}`).join(`
+`);
+  return { line: fm.open + 1, col: 1, snippet: body + `
+` };
+}
 var DIRECTIVE_VALUES = {
   direction: ["TB", "LR", "BT", "RL"],
   layout: ["grid", "dagre"],
@@ -7725,12 +7759,21 @@ function inFrontmatter(lines, line) {
 function completionContext(source, line, col) {
   const lines = source.split(`
 `);
-  if (inFrontmatter(lines, line))
-    return null;
   const prefix = (lines[line - 1] ?? "").slice(0, col - 1);
+  let m;
+  if (inFrontmatter(lines, line)) {
+    if (m = prefix.match(/^(\s*)([a-zA-Z]*)$/))
+      return { kind: "frontmatter-key", startCol: m[1].length + 1 };
+    return null;
+  }
+  if (line === 1 && /^-{1,3}$/.test(prefix) && !frontmatterLines(lines.slice(1))) {
+    return { kind: "title-snippet", startCol: 1 };
+  }
   if (/^\s*\/\//.test(prefix) || /\s\/\/.*$/.test(prefix))
     return null;
-  let m;
+  if ((m = prefix.match(/^(\s*)([a-zA-Z]{3,5})$/)) && "title".startsWith(m[2].toLowerCase())) {
+    return { kind: "line-start", startCol: m[1].length + 1, titleSnippet: true };
+  }
   if (m = prefix.match(/^(\s*)@([\w-]*)$/)) {
     return { kind: "directive", startCol: m[1].length + 1 };
   }
@@ -7761,6 +7804,15 @@ function completionContext(source, line, col) {
 }
 function completionCandidates(source, index, line, col, ctx) {
   switch (ctx.kind) {
+    case "title-snippet":
+      return titleSnippet(source);
+    case "frontmatter-key": {
+      const lines = source.split(`
+`);
+      const fm = frontmatterLines(lines);
+      const have = new Set(fm ? lines.slice(fm.open, fm.close - 1).filter((_, i) => fm.open + 1 + i !== line).map((l) => l.split(":")[0].trim().toLowerCase()) : []);
+      return TITLE_KEYS.filter((k) => !have.has(k)).map((k, i) => ({ label: k, insertText: `${k}: `, kind: "directive", rank: i }));
+    }
     case "directive":
       return [...DIRECTIVE_KEYS].map((k, i) => ({ label: "@" + k, kind: "directive", rank: i }));
     case "directive-value": {
@@ -7790,9 +7842,22 @@ function completionCandidates(source, index, line, col, ctx) {
       if (ctx.kind === "line-start" || ctx.conditionAllowed) {
         out.push(...NODE_SHAPES.map((k, i) => ({ label: "#" + k, kind: "keyword", rank: 2000 + i })));
       }
+      if (ctx.titleSnippet)
+        out.unshift(...titleSnippet(source));
       return out;
     }
   }
+}
+function titleSnippet(source) {
+  const plan = titleBlockPlan(source);
+  return plan ? [{
+    label: "Title",
+    insertText: "",
+    detail: "title, subtitle and author block",
+    kind: "snippet",
+    rank: -1,
+    titleBlock: plan
+  }] : [];
 }
 function nodeCandidates(index, line, col, ctx) {
   const doc = index.doc;
