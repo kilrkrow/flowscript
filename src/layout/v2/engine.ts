@@ -83,7 +83,7 @@ function placeAndRoute(doc: FlowDocument, g: Graph, dir: Direction, horizontal: 
   const rank = assignRanks(g);
   if (doc.lanes.length === 0) bandGroups(doc, g, rank);
   if (doc.lanes.length > 0) placeLanes(doc, g, rank);
-  else placeTree(doc, g, rank);
+  else placeTree(doc, g, rank, dir === 'TB');
   placeRows(doc, g, rank);
 
   if (horizontal) for (const n of doc.nodes.values()) {
@@ -332,7 +332,13 @@ function treeParents(g: Graph, rank: Map<string, number>): Map<string, GEdge> {
   return parent;
 }
 
-function childSlots(g: Graph, id: string, kids: GEdge[]): Map<string, Slot> {
+/**
+ * Slot for each tree child. `right` is set for TB diagrams (issue #78):
+ * side branches open East, so Start stays at the top left. LR, RL and BT are
+ * placed in the same TB space and keep the old West-first sides.
+ */
+function childSlots(g: Graph, id: string, kids: GEdge[], right: boolean): Map<string, Slot> {
+  const side: Slot = right ? 'E' : 'W';
   const slots = new Map<string, Slot>();
   if (kids.length === 0) return slots;
   const isDecision = g.node(id).shape === 'decision';
@@ -345,7 +351,7 @@ function childSlots(g: Graph, id: string, kids: GEdge[]): Map<string, Slot> {
     const t = g.sidestepOf.get(k.to);
     if (t && kids.some(x => x.to === t)) {
       slots.set(t, 'down');
-      slots.set(k.to, isYes(k.e) ? 'E' : 'W');
+      slots.set(k.to, right ? 'E' : (isYes(k.e) ? 'E' : 'W'));
     }
   }
   const rest = kids.filter(k => !slots.has(k.to));
@@ -353,17 +359,17 @@ function childSlots(g: Graph, id: string, kids: GEdge[]): Map<string, Slot> {
   if (kids.length === 1) { slots.set(kids[0].to, 'down'); return slots; }
   const yes = rest.find(k => isYes(k.e));
   if (yes && !downTaken()) slots.set(yes.to, 'down');
-  for (const k of rest) if (!slots.has(k.to) && isNo(k.e)) slots.set(k.to, 'W');
+  for (const k of rest) if (!slots.has(k.to) && isNo(k.e)) slots.set(k.to, side);
   for (const k of rest) {
     if (slots.has(k.to)) continue;
     if (!downTaken()) { slots.set(k.to, 'down'); continue; }
     const used = [...slots.values()];
-    slots.set(k.to, !used.includes('W') ? 'W' : 'E');
+    slots.set(k.to, right ? 'E' : (!used.includes('W') ? 'W' : 'E'));
   }
   return slots;
 }
 
-function placeTree(doc: FlowDocument, g: Graph, rank: Map<string, number>): void {
+function placeTree(doc: FlowDocument, g: Graph, rank: Map<string, number>, right: boolean): void {
   const parent = treeParents(g, rank);
   const children = new Map<string, GEdge[]>(g.ids.map(id => [id, []]));
   for (const ge of g.edges) if (parent.get(ge.to) === ge) children.get(ge.from)!.push(ge);
@@ -376,7 +382,7 @@ function placeTree(doc: FlowDocument, g: Graph, rank: Map<string, number>): void
     addSpan(c.full, r, -n.width! / 2, n.width! / 2);
     addSpan(c.box, r, -n.width! / 2, n.width! / 2);
     const kids = children.get(id)!;
-    const slots = childSlots(g, id, kids);
+    const slots = childSlots(g, id, kids, right);
     const order: Slot[] = ['down', 'W', 'E'];
     for (const slot of order) {
       for (const k of kids) {
@@ -652,11 +658,20 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
       const su = use.get(from.id)![s];
       let sideCost = 0;
       if (su.in > 0) sideCost += 5000;
-      if (su.out > 0) sideCost += 4000;
+      // A4 exception (TB, issue #78): a decision with three or more branches
+      // sends the first down and the rest out of the East tip on one shared
+      // line, so a further East exit may join a branch already leaving there.
+      const sharedEast = dir === 'TB' && from.shape === 'decision' && s === 'E' &&
+        g.out.get(from.id)!.filter(x => !x.back).length >= 3 &&
+        segs.some(q => q.from === from.id && q.fromSide === 'E' && !g.edges[q.edge].back);
+      if (su.out > 0 && !sharedEast) sideCost += 4000;
       if (s === upstream && forward) sideCost += 2500;
       if (from.shape === 'decision' && isNo(ge.e) && s === downstream && !ge.sidestep) sideCost += 300;
       // A8: `no` leaves West unless its target lies to the East.
-      if (from.shape === 'decision' && isNo(ge.e) && s === 'E' && to.x! <= from.x! + 1) sideCost += 150;
+      // In TB (issue #78) `no` leaves East unless its target lies to the West.
+      if (from.shape === 'decision' && isNo(ge.e) && (dir === 'TB'
+          ? s === 'W' && to.x! >= from.x! - 1
+          : s === 'E' && to.x! <= from.x! + 1)) sideCost += 150;
       for (const t of SIDES) {
         const tu = use.get(to.id)![t];
         let cost = sideCost;
@@ -739,7 +754,13 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
     routes.set(edgeId(ge.i, ge.e), {
       ...(joined.has(ge.i) ? { noArrow: true } : {}),
       pathData: waypointsToRoundedPath(pts, radius),
-      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc)) : pts[0],
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc),
+        // A4 exception (TB, issue #78): branches sharing the line out of a
+        // decision's East tip carry their label beside their own drop.
+        dir === 'TB' && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x &&
+        g.edges.some(o => o !== ge && o.from === ge.from && results.has(o.i) &&
+          Math.abs(results.get(o.i)![0].x - pts[0].x) < 0.5 && Math.abs(results.get(o.i)![0].y - pts[0].y) < 0.5 &&
+          (onPath(pts[1], results.get(o.i)!) || onPath(results.get(o.i)![1], pts)))) : pts[0],
       waypoints: pts.map(p => ({ x: p.x, y: p.y })),
       yieldOnCross: ge.e.retry === true,
     });
@@ -914,7 +935,7 @@ function groupFrames(doc: FlowDocument): { box: Box; header: Box }[] {
   });
 }
 
-function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], nodes: FlowNode[], centerX: number, srcBox?: Box, frames: { box: Box; header: Box }[] = []): Pt {
+function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], nodes: FlowNode[], centerX: number, srcBox?: Box, frames: { box: Box; header: Box }[] = [], onDrop = false): Pt {
   const w = text.length * 7.5 + 12, h = 20;
   const clear = (c: Pt) => {
     const r: Box = { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 };
@@ -938,7 +959,9 @@ function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], 
     return [{ x: p.x, y: p.y - h / 2 - 3 }, { x: p.x, y: p.y + h / 2 + 3 }];
   };
   const tries: Pt[] = [];
-  if (isCondition) {
+  if (onDrop) {
+    for (const d of [18, 40, 64]) tries.push(...along(pts[1], pts[2], d));
+  } else if (isCondition) {
     const a = pts[0], b = pts[1];
     // Start counting from the source's bounding box, not a diamond's tip.
     const inset = srcBox ? (a.x === b.x ? 0 : Math.max(0, b.x > a.x ? srcBox.x1 - a.x : a.x - srcBox.x0)) : 0;
