@@ -9,7 +9,8 @@
  */
 
 import { describe, it, expect } from 'bun:test';
-import { parse, render } from '../src/index.js';
+import { parse } from '../src/index.js';
+import { render } from './helpers/classic.js';
 import { tokenize } from '../src/parser/lexer.js';
 import type { FlowDocument } from '../src/parser/ast.js';
 

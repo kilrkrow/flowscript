@@ -161,7 +161,7 @@ function renderLanes(doc: FlowDocument, theme: Theme): SvgElement {
   const laneEls: (SvgElement | string)[] = [];
   const headerWidth = theme.lane.headerWidth;
   const font = theme.lane.labelFont;
-  const labelColors = ['#334155', '#854d0e', '#166534', '#5b21b6', '#9f1239'];
+  const labelColors = theme.lane.labelColors ?? ['#334155', '#854d0e', '#166534', '#5b21b6', '#9f1239'];
 
   // Compute overall Y extent from lane geometry
   let topY = Infinity, bottomY = -Infinity;
@@ -260,7 +260,7 @@ function renderGroups(doc: FlowDocument, theme: Theme): SvgElement {
     const headerFill = theme.group.headerFills[colorIdx];
     const font = theme.group.labelFont;
     // Cycle through a set of group label colors
-    const labelColors = ['#1e40af', '#166534', '#5b21b6', '#92400e'];
+    const labelColors = theme.group.labelColors ?? ['#1e40af', '#166534', '#5b21b6', '#92400e'];
     const labelColor = labelColors[colorIdx % labelColors.length];
 
     const headerHeight = 32;
@@ -346,7 +346,7 @@ function renderEdges(doc: FlowDocument, routes: Map<string, RouteResult>, theme:
       fill: 'none',
       stroke: semanticStroke,
       'stroke-width': theme.edge.strokeWidth,
-      'marker-end': `url(#${markerId})`,
+      ...(route.noArrow ? {} : { 'marker-end': `url(#${markerId})` }),
       class: ['fs-edge-path', semanticClass].filter(Boolean).join(' '),
       ...(isDashed ? { 'stroke-dasharray': '6,3' } : {}),
     }));
@@ -410,6 +410,18 @@ function calculateBounds(doc: FlowDocument, routes: Map<string, RouteResult>, pa
       maxY = Math.max(maxY, wp.y);
     }
   }
+
+  // Include edge labels (same box the renderer paints behind the text).
+  doc.edges.forEach((edge, i) => {
+    const text = edge.label ?? edge.condition;
+    const pos = routes.get(edgeId(i, edge))?.labelPosition;
+    if (!text || !pos) return;
+    const hw = (text.length * 7.5 + 12) / 2;
+    minX = Math.min(minX, pos.x - hw);
+    maxX = Math.max(maxX, pos.x + hw);
+    minY = Math.min(minY, pos.y - 10);
+    maxY = Math.max(maxY, pos.y + 10);
+  });
 
   for (const [_, node] of doc.nodes) {
     if (node.x === undefined || node.y === undefined) continue;

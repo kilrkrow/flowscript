@@ -26,7 +26,7 @@ export function renderNode(node: FlowNode, theme: Theme): SvgElement {
   const h = node.height ?? 44;
 
   const shapeEl = renderShapeBackground(node.shape, cx, cy, w, h, fill, stroke, theme);
-  const textEl = renderLabel(node.label, cx, cy, w, textColor, theme);
+  const textEl = renderLabel(node.label, cx, cy, w, textColor, theme, node.labelLines);
 
   return el('g', {
     class: 'fs-node',
@@ -162,12 +162,15 @@ function renderShapeBackground(
  * Render a text label centered in a node.
  * Handles basic wrapping for long text using tspan elements.
  */
-function renderLabel(label: string, cx: number, cy: number, maxWidth: number, color: string, theme: Theme): SvgElement {
+function renderLabel(
+  label: string, cx: number, cy: number, maxWidth: number, color: string, theme: Theme,
+  presetLines?: string[],
+): SvgElement {
   const font = theme.node.font;
   const charWidth = font.size * 0.58;
   const maxChars = Math.floor((maxWidth - 20) / charWidth);
 
-  if (label.length <= maxChars) {
+  if (!presetLines && label.length <= maxChars) {
     return el('text', {
       x: cx, y: cy,
       'text-anchor': 'middle',
@@ -180,19 +183,21 @@ function renderLabel(label: string, cx: number, cy: number, maxWidth: number, co
     }, label);
   }
 
-  // Wrap text
-  const words = label.split(' ');
-  const lines: string[] = [];
-  let current = '';
-  for (const word of words) {
-    if (current && (current + ' ' + word).length > maxChars) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = current ? current + ' ' + word : word;
+  // Wrap text (the layout may already have chosen the lines)
+  const lines: string[] = presetLines ? [...presetLines] : [];
+  if (!presetLines) {
+    const words = label.split(' ');
+    let current = '';
+    for (const word of words) {
+      if (current && (current + ' ' + word).length > maxChars) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = current ? current + ' ' + word : word;
+      }
     }
+    if (current) lines.push(current);
   }
-  if (current) lines.push(current);
 
   const lineHeight = font.size * 1.3;
   const totalHeight = lines.length * lineHeight;

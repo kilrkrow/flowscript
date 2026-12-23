@@ -10,7 +10,7 @@
 import { expect, test, describe } from 'bun:test';
 import { jsonToFlow, type JsonGraph } from '../src/compiler/json-to-flow.js';
 import { parse } from '../src/parser/parser.js';
-import { render } from '../src/index.js';
+import { render } from './helpers/classic.js';
 
 // Helper: parse the emitted FlowScript and return edge pairs for comparison
 function edgesOf(source: string): Array<{ from: string; to: string; condition?: string }> {

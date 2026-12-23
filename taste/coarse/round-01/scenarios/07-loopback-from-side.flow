@@ -1,0 +1,24 @@
+---
+title: "07 Loopback from side column"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+  Take practice quiz
+  #decision Pass?
+    -> yes: Advance
+    -> no: Review
+
+Review
+  #decision Ready to retake?
+    -> yes: Take practice quiz
+    -> no: Tutoring
+
+Tutoring
+  #end Done
+
+Advance
+  #end Done

@@ -1,0 +1,29 @@
+# FlowScript bring-your-own-key Worker. Public source, no storage, no secrets.
+# test/byok-worker.test.ts fails if this file gains a storage binding, a
+# secret, vars, or turns logging on. Deploy: npx wrangler deploy -c workers/byok/wrangler.toml
+name               = "flowscript-byok"
+main               = "index.ts"
+compatibility_date = "2026-12-01"
+workers_dev        = false
+preview_urls       = false
+
+[[routes]]
+pattern   = "flowscript.foxanddoveconsulting.com/byok/*"
+zone_name = "foxanddoveconsulting.com"
+
+# Keep request logs off: the X-Model-Key header must not be recorded anywhere.
+[observability]
+enabled = false
+
+[observability.logs]
+enabled = false
+
+# Per-IP limit, approximate and per Cloudflare location. namespace_id is any
+# number unique to this account's rate limiters.
+[[ratelimits]]
+name         = "BYOK_LIMITER"
+namespace_id = "7301"
+
+  [ratelimits.simple]
+  limit  = 20
+  period = 60

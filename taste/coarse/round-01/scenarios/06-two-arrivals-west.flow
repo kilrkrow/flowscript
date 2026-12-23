@@ -1,0 +1,23 @@
+---
+title: "06 Two arrivals into west node"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+  #decision Branch?
+    -> yes: Main A
+    -> no: Side sink
+
+Main A
+  #decision Again?
+    -> yes: Main B
+    -> no: Side sink
+
+Main B
+  #end Done
+
+Side sink
+  #end Side end

@@ -32,6 +32,8 @@ export interface Theme {
     strokes: string[];
     headerFills: string[];
     labelFont: { family: string; size: number; color: string; weight: number };
+    /** Header label colors, cycled like `fills`. Default: a blue/green/violet/amber set for white backgrounds. */
+    labelColors?: string[];
   };
   lane: {
     fills: string[];
@@ -41,6 +43,8 @@ export interface Theme {
     dividerStroke: string;
     dividerDash: string;
     labelFont: { family: string; size: number; color: string; weight: number };
+    /** Header label colors, cycled like `fills`. Default: a slate/amber/green/violet/rose set for white backgrounds. */
+    labelColors?: string[];
   };
 }
 
