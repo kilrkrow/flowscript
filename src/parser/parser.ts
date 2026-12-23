@@ -416,6 +416,7 @@ class Parser {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
 
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
     if (firstTok && lastTok) this.noteLabel(nodeId, firstTok, lastTok, 'definition');
     const style = this.tryParseStyle();
@@ -424,12 +425,19 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
 
+    // Capture the chain cursor before inline connections move it to the
+    // arrow target; otherwise "#data Root -> X" chains X back into Root
+    // (issue #45).
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
+
     // Check for inline connections: #start Begin -> Step A
     this.parseInlineConnections(nodeId);
 
-    // Implicit sequential connection
-    if (this.implicitPrev && shape !== 'start') {
-      this.addEdge(this.implicitPrev, nodeId);
+    // Implicit sequential connection. Like a plain text line, a line that
+    // re-references an existing node to declare its own edge is not a step.
+    if (prev && shape !== 'start' && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     // An end node closes the chain: the next line starts a new one rather
     // than becoming a phantom step after the end.
@@ -446,6 +454,8 @@ class Parser {
       if (branchCount > 0) {
         this.implicitPrev = null;
       }
+    } else {
+      this.parseIndentedArrows(nodeId);
     }
 
     return nodeId;
@@ -469,6 +479,8 @@ class Parser {
     }
 
     const hasExplicitConnection = this.isArrow(this.peek().type);
+    // Capture the cursor before inline connections move it (issue #45).
+    const prev = this.implicitPrev;
     this.parseInlineConnections(nodeId);
 
     // Implicit sequential — add edge from previous node to this one.
@@ -476,8 +488,8 @@ class Parser {
     // (e.g., "Show Error Message -> Enter Email & Password: 'try again'")
     // In that case, the line is defining an explicit edge, not a sequential step.
     const isReferenceLine = isExistingNode && hasExplicitConnection;
-    if (this.implicitPrev && !isReferenceLine) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     
     // Break the implicit chain after explicit connection lines
@@ -486,6 +498,8 @@ class Parser {
     } else {
       this.implicitPrev = nodeId;
     }
+
+    this.parseIndentedArrows(nodeId);
 
     return nodeId;
   }
@@ -514,11 +528,14 @@ class Parser {
     // A bare @id (no shape, no label) that was already declared refers
     // back to that node. Do not mint a phantom named after the id.
     let nodeId: string;
+    let isExistingNode: boolean;
     if (!hasShape && !label && this.idMap.has(atId)) {
       nodeId = this.idMap.get(atId)!;
+      isExistingNode = true;
       this.noteAlias(idToken, nodeId, 'reference');
     } else {
       if (!label) label = atId;
+      isExistingNode = this.nodeExistsByLabel(label);
       nodeId = this.ensureNode(label, shape, idToken.line);
       this.idMap.set(atId, nodeId);
       this.noteAlias(idToken, nodeId, 'definition');
@@ -531,12 +548,18 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
 
+    // Same cursor capture as parseShapedNode (issue #45).
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
+
     this.parseInlineConnections(nodeId);
 
-    if (this.implicitPrev) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = nodeId;
+
+    this.parseIndentedArrows(nodeId);
 
     return nodeId;
   }
@@ -575,7 +598,15 @@ class Parser {
 
           if (isShortCondition) {
             this.advance();
-            if (this.peek().type === 'COLON') {
+            // `-> X: "label"` is a target with an edge label, not a
+            // condition with a quoted target: a quoted string that ends the
+            // connection after the colon is a label (issue #68).
+            const next = this.tokens[this.pos + 1];
+            const after = this.tokens[this.pos + 2];
+            const isTargetWithLabel = next?.type === 'STRING' &&
+              (!after || after.type === 'NEWLINE' || after.type === 'EOF' ||
+               after.type === 'COMMA' || after.type === 'COMMENT');
+            if (this.peek().type === 'COLON' && !isTargetWithLabel) {
               this.advance(); // consume :
               condition = maybeCondition;
             } else {
@@ -650,6 +681,45 @@ class Parser {
       }
       break;
     }
+  }
+
+  // --- Indented arrows under a non-decision node ---
+
+  /**
+   * Indented `->` lines under any node fan out from it, the same way
+   * decision branches do (issue #43):
+   *
+   *   #data Root
+   *     -> X
+   *     -> Y: "label"
+   *
+   * Each line is parsed like an inline connection from the parent. As with
+   * decisions (issue #8), a node with indented arrows ends the implicit
+   * chain: the next sibling line is not a fall-through from it.
+   */
+  private parseIndentedArrows(parentId: string): number {
+    let count = 0;
+    while (this.peek().type === 'NEWLINE') this.advance();
+
+    while (this.peek().type === 'INDENT') {
+      const indentPos = this.pos;
+      this.advance();
+      if (count > 0 && this.peek().type === 'COMMENT') {
+        // A comment line between arrows does not end the fan-out.
+        while (this.peek().type === 'NEWLINE' || this.peek().type === 'COMMENT') this.advance();
+        continue;
+      }
+      if (!this.isArrow(this.peek().type)) {
+        this.pos = indentPos;
+        break;
+      }
+      this.parseInlineConnections(parentId);
+      count++;
+      while (this.peek().type === 'NEWLINE' || this.peek().type === 'COMMENT') this.advance();
+    }
+
+    if (count > 0) this.implicitPrev = null;
+    return count;
   }
 
   // --- Decision branches ---
