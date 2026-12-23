@@ -970,7 +970,7 @@ function routeGridSkip(
     // re-derivation agree on the same face.
     if (newEntryDir !== finalEntryDir) {
       finalEntryDir = newEntryDir;
-      entry = portForReserved(to, finalEntryDir, null, 'entry', finalEntryDir);
+      entry = portForReserved(to, finalEntryDir, undefined, 'entry', finalEntryDir);
     } else {
       finalEntryDir = newEntryDir;
       // entry already has spread applied via applyReservationSpread above
@@ -988,10 +988,10 @@ function routeGridSkip(
     const channelRightOfNode = channelX > nodeRight;
     if (finalEntryDir === 'E' && channelLeftOfNode) {
       finalEntryDir = goingDown ? 'N' : 'S';
-      entry = portForReserved(to, finalEntryDir, null, 'entry', finalEntryDir);
+      entry = portForReserved(to, finalEntryDir, undefined, 'entry', finalEntryDir);
     } else if (finalEntryDir === 'W' && channelRightOfNode) {
       finalEntryDir = goingDown ? 'N' : 'S';
-      entry = portForReserved(to, finalEntryDir, null, 'entry', finalEntryDir);
+      entry = portForReserved(to, finalEntryDir, undefined, 'entry', finalEntryDir);
     }
   }
 

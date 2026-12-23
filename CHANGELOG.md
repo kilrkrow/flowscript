@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.2.0
+
+- Layout engine v2 is now the default for orthogonal routing, so existing diagrams will look different after upgrading. `@engine classic` or `render(src, { engine: 'classic' })` keeps the old layout. (#55)
+- Package: TypeScript type definitions are now included. Earlier releases pointed to `dist/index.d.ts` but did not ship it.
 - Live editor: save and export. Your diagram is kept in this browser and comes back on the next visit. Open… loads a .flow file. The Export menu has Copy .flow, Download .flow, SVG, PNG (1x or 2x), Copy image and Download all (a zip with the .flow, SVG and 2x PNG). Files are named after the diagram's title. Switching examples or opening a file asks first when your own work would be replaced.
 - Layout v2 with groups: each `#group` gets its own rows with room for its title, so group boxes no longer overlap; a group title moves aside (and the box widens if needed) when an arrow crosses its title strip; branch labels stay off group borders and title strips. (#71)
 - Editor: a Title snippet. Typing `---` on the first line, or `tit`/`title` on any line, offers it; it adds the `---` block at the top with `title`, `subtitle` and `author` to tab through (only the missing keys if the block exists). Inside the block, autocomplete suggests those keys. (#72)
