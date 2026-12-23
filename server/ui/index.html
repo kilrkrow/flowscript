@@ -261,15 +261,15 @@
     .export-dropdown {
       display: none;
       position: absolute;
-      bottom: calc(100% + 4px);
-      left: 0;
+      top: calc(100% + 4px);
+      right: 0;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
       z-index: 100;
       min-width: 150px;
-      box-shadow: 0 -4px 12px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     }
     .export-dropdown.open { display: block; }
     .export-dropdown button {
@@ -564,36 +564,33 @@
       <div class="preview-frame" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
         <div class="preview-bar">
           <span id="previewTitle"></span>
+          <div class="export-wrap">
+            <button class="btn btn-sm" id="exportToggle" type="button">Export ▾</button>
+            <div class="export-dropdown" id="exportDropdown">
+              <button id="downloadSvg" type="button">SVG</button>
+              <button id="downloadPng" type="button">PNG</button>
+              <button id="copyImage" type="button">Copy image</button>
+              <button id="downloadFlow" type="button">.flow file</button>
+            </div>
+          </div>
+          <button class="btn btn-sm" id="copyFlow" type="button" title="Copy the .flow source">Copy .flow</button>
+          <button class="btn btn-sm" id="editFlow" type="button" title="Open this diagram in the editor">Edit</button>
           <button class="btn btn-sm" id="previewClose" type="button">Close</button>
         </div>
         <div class="svg-scroll" id="previewSvg"></div>
       </div>
     </div>
 
-    <div class="output-wrap" id="resultWrap" style="display:none">
-      <div class="svg-scroll" id="svgContainer"></div>
-      <div class="output-actions">
-        <div class="export-wrap">
-          <button class="btn btn-sm" id="exportToggle">Export ▾</button>
-          <div class="export-dropdown" id="exportDropdown">
-            <button id="downloadSvg">Download SVG</button>
-            <button id="downloadPng">Download PNG</button>
-            <button id="copyImage">🖼 Copy Image</button>
-          </div>
-        </div>
-        <button class="btn btn-sm" id="downloadFlow">Download .flow</button>
-        <button class="btn btn-sm" id="copyFlow" title="Copy .flow source to clipboard">📋 Copy .flow</button>
-        <button class="btn btn-sm" id="editFlow" title="Open in live editor">✏️ Edit .flow</button>
-      </div>
-    </div>
   </div>
 </main>
 
 <script>
   // ── State ──────────────────────────────────────────────────────────────────
   let activeTab  = 'url';
+  // The diagram open in the preview. Its Export / Copy / Edit actions use these.
   let lastFlow   = '';
   let lastSvg    = '';
+  let lastName   = 'diagram';
   let serverReady = false;
   let stubMode = false;
   let sopLimit = 10;
@@ -830,7 +827,6 @@
     document.getElementById('outputPanel').classList.remove('showing-results');
     document.getElementById('placeholder').style.display = 'none';
     document.getElementById('batchWrap').style.display = 'none';
-    document.getElementById('resultWrap').style.display = 'none';
     const wrap = document.getElementById('checklistWrap');
     wrap.style.display = '';
     const ticked = found.filter(s => s.suggested).length;
@@ -902,13 +898,17 @@
     el.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   }
 
-  function openPreview(title, svg) {
-    document.getElementById('previewTitle').textContent = title;
-    document.getElementById('previewSvg').innerHTML = svg;
+  function openPreview(result) {
+    lastSvg = result.svg;
+    lastFlow = result.flow;
+    lastName = fileStem(result.title);
+    document.getElementById('previewTitle').textContent = result.title;
+    document.getElementById('previewSvg').innerHTML = result.svg;
     document.getElementById('preview').style.display = 'flex';
   }
 
   function closePreview() {
+    exportDropdown.classList.remove('open');
     document.getElementById('preview').style.display = 'none';
     document.getElementById('previewSvg').innerHTML = '';
   }
@@ -916,7 +916,6 @@
   function showBatch(stub) {
     document.getElementById('placeholder').style.display = 'none';
     document.getElementById('checklistWrap').style.display = 'none';
-    document.getElementById('resultWrap').style.display = 'none';
     document.getElementById('outputPanel').classList.add('showing-results');
     document.getElementById('batchWrap').style.display = '';
     const ok = batch.filter(r => r.flow).length;
@@ -949,10 +948,8 @@
         thumb.className = 'thumb';
         thumb.title = 'Open ' + result.title;
         fitThumb(thumb, result.svg);
-        thumb.addEventListener('click', () => openPreview(result.title, result.svg));
+        thumb.addEventListener('click', () => openPreview(result));
         card.appendChild(thumb);
-        lastSvg = result.svg;
-        lastFlow = result.flow;
       }
       list.appendChild(card);
     });
@@ -1033,43 +1030,10 @@
     return form;
   }
 
-  async function generate() {
-    setLoading(true);
-    clearError();
-
-    try {
-      const form = new FormData();
-
-      if (activeTab === 'url') {
-        form.append('url', document.getElementById('urlInput').value.trim());
-      } else if (activeTab === 'text') {
-        form.append('text', document.getElementById('textInput').value.trim());
-      } else {
-        const f = document.getElementById('fileInput').files[0];
-        if (!f) throw new Error('No file selected.');
-        form.append('file', f);
-      }
-
-      const res  = await fetch('/generate', { method: 'POST', body: form });
-      const data = await res.json();
-
-      if (!res.ok || data.error) throw new Error(data.error ?? 'Unknown error');
-
-      lastFlow = data.flow;
-      lastSvg  = data.svg;
-      showResult(data.svg);
-    } catch (err) {
-      showError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   // ── UI helpers ────────────────────────────────────────────────────────────
   function setLoading(on) {
     if (on) {
       document.getElementById('placeholder').style.display = 'none';
-      document.getElementById('resultWrap').style.display  = 'none';
       document.getElementById('checklistWrap').style.display = 'none';
       document.getElementById('batchWrap').style.display = 'none';
     }
@@ -1079,14 +1043,6 @@
     if (!on && found) refreshGenerateLabel();
   }
 
-  function showResult(svg) {
-    document.getElementById('placeholder').style.display = 'none';
-    document.getElementById('loadingWrap').style.display = 'none';
-    const wrap = document.getElementById('resultWrap');
-    wrap.style.display = '';
-    document.getElementById('svgContainer').innerHTML = svg;
-  }
-
   function showError(msg) {
     const el = document.getElementById('errorBox');
     el.textContent = '✗ ' + msg;
@@ -1094,7 +1050,6 @@
     document.getElementById('outputPanel').classList.remove('showing-results');
     document.getElementById('placeholder').style.display = found ? 'none' : '';
     document.getElementById('loadingWrap').style.display = 'none';
-    document.getElementById('resultWrap').style.display  = 'none';
     if (found) document.getElementById('checklistWrap').style.display = '';
   }
 
@@ -1147,7 +1102,7 @@
 
   // ── Downloads & clipboard ─────────────────────────────────────────────────
   document.getElementById('downloadSvg').addEventListener('click', () => {
-    download('diagram.svg', lastSvg, 'image/svg+xml');
+    download(lastName + '.svg', lastSvg, 'image/svg+xml');
   });
 
   document.getElementById('downloadPng').addEventListener('click', async () => {
@@ -1157,7 +1112,7 @@
       const blob = await svgToPng(2);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'diagram.png';
+      a.download = lastName + '.png';
       a.click();
     } catch (err) {
       showError('PNG export failed: ' + err.message);
@@ -1173,16 +1128,16 @@
       const blob = await svgToPng(2);
       if (navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        btn.textContent = '✓ Copied!';
+        btn.textContent = 'Copied';
       } else {
         // Safari / no Clipboard API — fall back to download
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'diagram.png';
+        a.download = lastName + '.png';
         a.click();
-        btn.textContent = '↓ Saved!';
+        btn.textContent = 'Saved as PNG';
       }
-      setTimeout(() => { btn.textContent = '🖼 Copy Image'; btn.disabled = false; }, 2000);
+      setTimeout(() => { btn.textContent = 'Copy image'; btn.disabled = false; }, 2000);
       return; // skip the finally re-enable; setTimeout handles it
     } catch (err) {
       showError('Copy image failed: ' + err.message);
@@ -1191,15 +1146,15 @@
   });
 
   document.getElementById('downloadFlow').addEventListener('click', () => {
-    download('diagram.flow', lastFlow, 'text/plain');
+    download(lastName + '.flow', lastFlow, 'text/plain');
   });
 
   document.getElementById('copyFlow').addEventListener('click', async () => {
     const btn = document.getElementById('copyFlow');
     try {
       await navigator.clipboard.writeText(lastFlow);
-      btn.textContent = '✓ Copied!';
-      setTimeout(() => { btn.textContent = '📋 Copy .flow'; }, 2000);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy .flow'; }, 2000);
     } catch {
       // Fallback: select a temporary textarea
       const ta = document.createElement('textarea');
@@ -1209,8 +1164,8 @@
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      btn.textContent = '✓ Copied!';
-      setTimeout(() => { btn.textContent = '📋 Copy .flow'; }, 2000);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy .flow'; }, 2000);
     }
   });
 
@@ -1226,6 +1181,10 @@
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') closePreview();
   });
+
+  function fileStem(title) {
+    return (title || 'diagram').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'diagram';
+  }
 
   function download(filename, content, type) {
     const a = document.createElement('a');

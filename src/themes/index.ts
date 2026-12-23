@@ -7,10 +7,16 @@
 
 import { cleanTheme, type Theme } from './clean.js';
 import { cleanDarkTheme } from './clean-dark.js';
+import { indigoTheme } from './indigo.js';
+import { monoTheme } from './mono.js';
+import { blueprintTheme } from './blueprint.js';
 
 const registry: Record<string, Theme> = {
   'clean':      cleanTheme,
   'clean-dark': cleanDarkTheme,
+  'indigo':     indigoTheme,
+  'mono':       monoTheme,
+  'blueprint':  blueprintTheme,
 };
 
 /**

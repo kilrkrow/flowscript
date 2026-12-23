@@ -24,6 +24,7 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { jsonToFlow, type JsonGraph } from './compiler/json-to-flow.js';
 import { render } from './index.js';
+import { listThemes } from './themes/index.js';
 
 // ─── Tool schemas ────────────────────────────────────────────────────────────
 
@@ -41,8 +42,8 @@ const COMPILE_FLOW_SCHEMA = {
     },
     theme: {
       type: 'string',
-      description: 'Theme name — "clean" (light, default) or "clean-dark" (dark)',
-      enum: ['clean', 'clean-dark'],
+      description: 'Theme name — "clean" (light, default), "clean-dark" (dark), "indigo" (white with indigo lines and text), "mono" (black on white, print-friendly) or "blueprint" (pale blue on navy)',
+      enum: listThemes(),
     },
     direction: {
       type: 'string',
@@ -95,8 +96,8 @@ const RENDER_FLOW_SCHEMA = {
     },
     theme: {
       type: 'string',
-      description: 'Theme override — "clean" (light) or "clean-dark" (dark). If omitted, the @theme directive in source takes effect.',
-      enum: ['clean', 'clean-dark'],
+      description: 'Theme override — "clean" (light), "clean-dark" (dark), "indigo", "mono" or "blueprint". If omitted, the @theme directive in source takes effect.',
+      enum: listThemes(),
     },
   },
   required: ['source'],

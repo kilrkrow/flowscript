@@ -512,8 +512,10 @@ class Parser {
 
     // May be followed by a shape keyword, label, or connection
     let shape: ShapeType = 'process';
+    let hasShape = false;
     if (this.peek().type === 'SHAPE_KEYWORD') {
       shape = this.advance().value as ShapeType;
+      hasShape = true;
     }
 
     let label = '';
@@ -523,13 +525,22 @@ class Parser {
       label = labelTok.value;
     }
 
-    if (!label) label = atId;
-
-    const isExistingNode = this.nodeExistsByLabel(label);
-    const nodeId = this.ensureNode(label, shape, idToken.line);
-    this.idMap.set(atId, nodeId);
-    this.noteAlias(idToken, nodeId, 'definition');
-    if (labelTok) this.noteLabel(nodeId, labelTok, labelTok, 'definition');
+    // A bare @id (no shape, no label) that was already declared refers
+    // back to that node. Do not mint a phantom named after the id.
+    let nodeId: string;
+    let isExistingNode: boolean;
+    if (!hasShape && !label && this.idMap.has(atId)) {
+      nodeId = this.idMap.get(atId)!;
+      isExistingNode = true;
+      this.noteAlias(idToken, nodeId, 'reference');
+    } else {
+      if (!label) label = atId;
+      isExistingNode = this.nodeExistsByLabel(label);
+      nodeId = this.ensureNode(label, shape, idToken.line);
+      this.idMap.set(atId, nodeId);
+      this.noteAlias(idToken, nodeId, 'definition');
+      if (labelTok) this.noteLabel(nodeId, labelTok, labelTok, 'definition');
+    }
 
     const style = this.tryParseStyle();
     if (style) {

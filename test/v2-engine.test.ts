@@ -1,6 +1,6 @@
 /**
  * Layout engine v2 (docs/layout-spec.md): every fixture must meet the
- * geometric aesthetic rules, and Guy's Workplace Security SOP must come out
+ * geometric aesthetic rules, and kilrkrow's Workplace Security SOP must come out
  * the way he described it.
  */
 
@@ -121,7 +121,7 @@ describe('v2 engine: aesthetic rules on every fixture', () => {
   }
 });
 
-describe("v2 engine: Guy's Workplace Security SOP", () => {
+describe("v2 engine: kilrkrow's Workplace Security SOP", () => {
   const { doc, routes } = load('security-sop');
   const node = (prefix: string) => [...doc.nodes.values()].find(n => n.label.startsWith(prefix))!;
   const edge = (a: string, b: string) => doc.edges.find(e => e.from === node(a).id && e.to === node(b).id)!;
