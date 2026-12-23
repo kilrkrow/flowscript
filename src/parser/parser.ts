@@ -35,6 +35,48 @@ export function parse(source: string): FlowDocument {
   return parser.parse();
 }
 
+/**
+ * Where a node's label is spelled in the source. Columns are 1-based,
+ * endCol exclusive (Monaco ranges use the same convention). For a quoted
+ * label the span covers the text inside the quotes.
+ */
+export interface LabelOccurrence {
+  nodeId: string;
+  line: number;
+  startCol: number;
+  endCol: number;
+  /** 'definition' = the label starts a line; 'reference' = an arrow target. */
+  kind: 'definition' | 'reference';
+  quoted: boolean;
+}
+
+/** Where an @id alias is spelled. The span includes the leading '@'. */
+export interface AliasOccurrence {
+  name: string;
+  /** Unset when the alias is used before (or without) its declaration. */
+  nodeId?: string;
+  line: number;
+  startCol: number;
+  endCol: number;
+  kind: 'definition' | 'reference';
+}
+
+export interface ParseDetails {
+  doc: FlowDocument;
+  occurrences: LabelOccurrence[];
+  aliases: AliasOccurrence[];
+}
+
+/**
+ * Parse and also report where every node label and @id alias is spelled.
+ * The document is identical to what parse() returns.
+ */
+export function parseDetailed(source: string): ParseDetails {
+  const parser = new Parser(tokenize(source));
+  const doc = parser.parse();
+  return { doc, occurrences: parser.occurrences, aliases: parser.aliasOccurrences };
+}
+
 class Parser {
   private pos = 0;
   private tokens: Token[];
@@ -44,6 +86,8 @@ class Parser {
   private implicitPrev: string | null = null;
   private nodeCounter = 0;
   private idMap = new Map<string, string>(); // @id -> generated node id
+  readonly occurrences: LabelOccurrence[] = [];
+  readonly aliasOccurrences: AliasOccurrence[] = [];
 
   constructor(tokens: Token[]) {
     this.tokens = tokens;
@@ -334,17 +378,23 @@ class Parser {
     // so that labels like "#circle Milestone: Setup Done" work without quoting.
     // Stops when it sees an arrow, style block, NEWLINE, or EOF.
     let label = '';
+    let firstTok: Token | null = null;
+    let lastTok: Token | null = null;
     if (this.peek().type === 'STRING') {
-      label = this.advance().value;
+      firstTok = lastTok = this.advance();
+      label = firstTok.value;
     } else if (this.peek().type === 'TEXT') {
-      label = this.advance().value;
+      firstTok = lastTok = this.advance();
+      label = firstTok.value;
       // Consume "colon + more text" as part of the label as long as no arrow
       // or style block follows. This lets "#circle Foo: Bar Baz" parse correctly.
       while (this.peek().type === 'COLON') {
         const savedPos = this.pos;
+        const prevLast: Token = lastTok;
         this.advance(); // consume ':'
         if (this.peek().type === 'TEXT') {
-          label += ': ' + this.advance().value;
+          lastTok = this.advance();
+          label += ': ' + lastTok.value;
         } else {
           // Nothing useful after colon — put it back and stop
           this.pos = savedPos;
@@ -355,6 +405,7 @@ class Parser {
           // Strip the ": tail" we just consumed — it belongs to the edge
           const lastColon = label.lastIndexOf(': ');
           label = label.slice(0, lastColon);
+          lastTok = prevLast;
           this.pos = savedPos;
           break;
         }
@@ -366,6 +417,7 @@ class Parser {
     }
 
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
+    if (firstTok && lastTok) this.noteLabel(nodeId, firstTok, lastTok, 'definition');
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId)!;
@@ -379,7 +431,9 @@ class Parser {
     if (this.implicitPrev && shape !== 'start') {
       this.addEdge(this.implicitPrev, nodeId);
     }
-    this.implicitPrev = nodeId;
+    // An end node closes the chain: the next line starts a new one rather
+    // than becoming a phantom step after the end.
+    this.implicitPrev = shape === 'end' ? null : nodeId;
 
     // Parse decision branches (indented -> yes: / -> no:)
     if (shape === 'decision') {
@@ -407,6 +461,7 @@ class Parser {
     // Check if this node already exists (i.e., this is a re-reference)
     const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, 'process', labelToken.line);
+    this.noteLabel(nodeId, labelToken, labelToken, 'definition');
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId)!;
@@ -450,10 +505,10 @@ class Parser {
     }
 
     let label = '';
-    if (this.peek().type === 'TEXT') {
-      label = this.advance().value;
-    } else if (this.peek().type === 'STRING') {
-      label = this.advance().value;
+    let labelTok: Token | null = null;
+    if (this.peek().type === 'TEXT' || this.peek().type === 'STRING') {
+      labelTok = this.advance();
+      label = labelTok.value;
     }
 
     // A bare @id (no shape, no label) that was already declared refers
@@ -461,10 +516,13 @@ class Parser {
     let nodeId: string;
     if (!hasShape && !label && this.idMap.has(atId)) {
       nodeId = this.idMap.get(atId)!;
+      this.noteAlias(idToken, nodeId, 'reference');
     } else {
       if (!label) label = atId;
       nodeId = this.ensureNode(label, shape, idToken.line);
       this.idMap.set(atId, nodeId);
+      this.noteAlias(idToken, nodeId, 'definition');
+      if (labelTok) this.noteLabel(nodeId, labelTok, labelTok, 'definition');
     }
 
     const style = this.tryParseStyle();
@@ -531,9 +589,14 @@ class Parser {
       let targetLabel = '';
       let targetShape: ShapeType = 'process';
 
+      let targetFirst: Token | null = null;
+      let targetLast: Token | null = null;
+
       if (this.peek().type === 'AT_ID') {
-        const refId = this.advance().value;
+        const refTok = this.advance();
+        const refId = refTok.value;
         const resolvedId = this.idMap.get(refId);
+        this.noteAlias(refTok, resolvedId, 'reference');
         if (resolvedId) {
           if (this.peek().type === 'COLON') {
             this.advance();
@@ -548,22 +611,28 @@ class Parser {
         targetLabel = refId;
       } else if (this.peek().type === 'SHAPE_KEYWORD') {
         targetShape = this.advance().value as ShapeType;
-        if (this.peek().type === 'TEXT') targetLabel = this.advance().value;
-        else if (this.peek().type === 'STRING') targetLabel = this.advance().value;
+        if (this.peek().type === 'TEXT' || this.peek().type === 'STRING') {
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
+        }
         else targetLabel = targetShape.charAt(0).toUpperCase() + targetShape.slice(1);
       } else if (this.peek().type === 'TEXT') {
-        targetLabel = this.advance().value;
+        targetFirst = targetLast = this.advance();
+        targetLabel = targetFirst.value;
         // Consume subsequent words for multi-word labels
         while (this.peek().type === 'TEXT') {
-          targetLabel += ' ' + this.advance().value;
+          targetLast = this.advance();
+          targetLabel += ' ' + targetLast.value;
         }
       } else if (this.peek().type === 'STRING') {
-        targetLabel = this.advance().value;
+        targetFirst = targetLast = this.advance();
+        targetLabel = targetFirst.value;
       }
 
       if (!targetLabel) continue;
 
       const targetId = this.ensureNode(targetLabel, targetShape, arrowTok.line);
+      if (targetFirst && targetLast) this.noteLabel(targetId, targetFirst, targetLast, 'reference');
 
       // Edge label after target: -> Target: "label"
       if (this.peek().type === 'COLON') {
@@ -631,27 +700,38 @@ class Parser {
         let targetLabel = '';
         let targetShape: ShapeType = 'process';
 
+        let targetFirst: Token | null = null;
+        let targetLast: Token | null = null;
+
         if (this.peek().type === 'SHAPE_KEYWORD') {
           targetShape = this.advance().value as ShapeType;
-          if (this.peek().type === 'TEXT') targetLabel = this.advance().value;
-          else if (this.peek().type === 'STRING') targetLabel = this.advance().value;
+          if (this.peek().type === 'TEXT' || this.peek().type === 'STRING') {
+            targetFirst = targetLast = this.advance();
+            targetLabel = targetFirst.value;
+          }
         } else if (this.peek().type === 'TEXT') {
-          targetLabel = this.advance().value;
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
           // Consume subsequent words for multi-word labels
           while (this.peek().type === 'TEXT') {
-            targetLabel += ' ' + this.advance().value;
+            targetLast = this.advance();
+            targetLabel += ' ' + targetLast.value;
           }
         } else if (this.peek().type === 'STRING') {
-          targetLabel = this.advance().value;
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
         } else if (this.peek().type === 'AT_ID') {
-          const refId = this.advance().value;
+          const refTok = this.advance();
+          const refId = refTok.value;
           const resolvedId = this.idMap.get(refId);
+          this.noteAlias(refTok, resolvedId, 'reference');
           targetLabel = resolvedId ?? refId;
         }
 
         if (!targetLabel) continue;
 
         const targetId = this.ensureNode(targetLabel, targetShape, arrowTok.line);
+        if (targetFirst && targetLast) this.noteLabel(targetId, targetFirst, targetLast, 'reference');
 
         // Optional label after colon
         if (this.peek().type === 'COLON') {
@@ -783,6 +863,20 @@ class Parser {
       label,
       condition,
       retry: retry || isMagicRetry || undefined,
+    });
+  }
+
+  private noteLabel(nodeId: string, first: Token, last: Token, kind: LabelOccurrence['kind']): void {
+    const quoted = first.type === 'STRING';
+    const startCol = quoted ? first.col + 1 : first.col;
+    const endCol = (last.type === 'STRING' ? last.col + 1 : last.col) + last.value.length;
+    this.occurrences.push({ nodeId, line: first.line, startCol, endCol, kind, quoted });
+  }
+
+  private noteAlias(tok: Token, nodeId: string | undefined, kind: AliasOccurrence['kind']): void {
+    this.aliasOccurrences.push({
+      name: tok.value, nodeId, line: tok.line,
+      startCol: tok.col, endCol: tok.col + 1 + tok.value.length, kind,
     });
   }
 

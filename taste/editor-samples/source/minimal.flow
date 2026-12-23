@@ -1,0 +1,6 @@
+#start Hello
+  World
+  #decision Like it?
+    -> yes: #end Ship It
+    -> no: Try Again
+  Try Again -> World

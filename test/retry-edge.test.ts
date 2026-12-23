@@ -6,7 +6,7 @@
 import { describe, it, expect } from 'bun:test';
 import { parse } from '../src/parser/parser.js';
 import { tokenize } from '../src/parser/lexer.js';
-import { render } from '../src/index.js';
+import { render } from './helpers/classic.js';
 
 describe('lexer: ~> retry arrow', () => {
   it('emits a RETRY_ARROW token for ~>', () => {

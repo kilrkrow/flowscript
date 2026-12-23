@@ -46,15 +46,18 @@ src/themes/      clean.ts             → stroke, fill, font tokens
 
 - **Grid layout** (default for TB flows without swimlanes): `grid-layout.ts` places nodes into `(row, column)` cells on an infinite grid. Columns are named `main`, `W1`, `W2`, `E1`, `E2`, … Side column assignment is adaptive — `no`/`false` branches go West by convention, but `adaptiveSide()` flips to East when West is more than 2× loaded. `finalizeColumns()` converts column names to x coordinates.
 
-- **Dagre layout** (swimlanes, groups, `@layout dagre`, non-TB direction): delegates to `@dagrejs/dagre`.
+- **Dagre layout** (swimlanes, groups, `@layout dagre`, non-TB direction, grid column-explosion fallback): delegates to `@dagrejs/dagre`. `sizeDagreNode()` wraps long labels with `wrapLabelBalanced()` (`text-wrap.ts`) and stores the lines on `node.labelLines`, which the renderer draws as-is.
 
 `getGridMeta(doc)` returns the `GridLayoutMeta` if grid layout ran, or `undefined` for dagre.
+
+- **Layout engine v2** (`src/layout/v2/engine.ts`, opt-in via `@engine v2` or `render(src, { engine: 'v2' })`): places and routes in one pass per `docs/layout-spec.md` (the "normal Visio" rules). None of the classic rules below apply to it. Compare engines with `bun scripts/compare-engines.ts`; tests in `test/v2-engine.test.ts`.
 
 ### Router — three edge classes
 
 1. **Local edges** (`routeGridLocal`): same-column forward edges within one row step. L-shaped or straight.
 2. **Skip edges** (`routeGridSkip`): back-edges, cross-column forward edges, multi-row same-column edges. Route via a side channel (`channels.outerWest`, `channels.outerEast`, `channels.west/east` maps). Channel x coordinates are computed in `buildGridChannels()`.
 3. **Cardinal edges** (`routeCardinal`): swimlane documents.
+4. **Dagre edges** (`dagre-router.ts`): dagre-positioned docs without lanes, including the grid's column-explosion fallback. Keeps the plain orthogonal path when it is clean, otherwise searches port/lane candidates that avoid nodes, occupied ports and shared trunks. Regression: `test/security-sop-routing.test.ts`, which also sweeps every dagre fixture through `test/helpers/route-invariants.ts`.
 
 `classifySkipEdges()` in `grid-layout.ts` decides which class each edge gets. Key rules:
 - `toRow < fromRow` → always skip (back-edge).

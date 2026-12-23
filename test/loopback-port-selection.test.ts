@@ -12,7 +12,7 @@ import { readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { parse } from '../src/parser/parser.js';
-import { layoutDocument } from '../src/layout/dagre-layout.js';
+import { layoutDocument } from './helpers/classic.js';
 import { routeEdges, findRoute } from '../src/layout/router.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));

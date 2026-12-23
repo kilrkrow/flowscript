@@ -46,7 +46,7 @@ Input schema:
 {
   "title":     "string (optional)",
   "subtitle":  "string (optional)",
-  "theme":     "\"clean\" | \"clean-dark\" (optional, default clean)",
+  "theme":     "\"clean\" | \"clean-dark\" | \"indigo\" | \"mono\" | \"blueprint\" (optional, default clean)",
   "direction": "\"TB\" | \"LR\" | \"BT\" | \"RL\" (optional, default TB)",
   "nodes": [
     {
@@ -182,13 +182,14 @@ version: 2.1
 Directives configure the layout and renderer. All optional.
 
 ```
-@theme clean          # visual theme (clean is the only built-in default)
+@theme clean          # visual theme: clean (default), clean-dark, indigo, mono, blueprint
 @direction TB         # flow direction: TB (default), BT, LR, RL
 @routing orthogonal   # edge routing: orthogonal (default), bezier, polyline
 @line-jumps on        # Visio-style arc hops at crossings: on (default), off
 @corner-radius 8      # orthogonal edge corner radius in px
 @spacing 60           # dagre node spacing
-@layout grid          # layout engine: grid (default for TB), dagre
+@engine v2            # layout engine: v2 (default; Visio-style placement + routing), classic
+@layout grid          # classic engine only: grid (default for TB), dagre
 ```
 
 ---

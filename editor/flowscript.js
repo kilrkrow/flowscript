@@ -50,7 +50,8 @@ var DIRECTIVE_KEYS = new Set([
   "corner-radius",
   "connections",
   "line-jumps",
-  "layout"
+  "layout",
+  "engine"
 ]);
 function tokenize(source) {
   const tokens = [];
@@ -285,6 +286,11 @@ function parse(source) {
   const parser = new Parser(tokens);
   return parser.parse();
 }
+function parseDetailed(source) {
+  const parser = new Parser(tokenize(source));
+  const doc = parser.parse();
+  return { doc, occurrences: parser.occurrences, aliases: parser.aliasOccurrences };
+}
 
 class Parser {
   pos = 0;
@@ -295,6 +301,8 @@ class Parser {
   implicitPrev = null;
   nodeCounter = 0;
   idMap = new Map;
+  occurrences = [];
+  aliasOccurrences = [];
   constructor(tokens) {
     this.tokens = tokens;
     this.doc = {
@@ -517,15 +525,21 @@ class Parser {
     const shapeToken = this.advance();
     const shape = shapeToken.value;
     let label = "";
+    let firstTok = null;
+    let lastTok = null;
     if (this.peek().type === "STRING") {
-      label = this.advance().value;
+      firstTok = lastTok = this.advance();
+      label = firstTok.value;
     } else if (this.peek().type === "TEXT") {
-      label = this.advance().value;
+      firstTok = lastTok = this.advance();
+      label = firstTok.value;
       while (this.peek().type === "COLON") {
         const savedPos = this.pos;
+        const prevLast = lastTok;
         this.advance();
         if (this.peek().type === "TEXT") {
-          label += ": " + this.advance().value;
+          lastTok = this.advance();
+          label += ": " + lastTok.value;
         } else {
           this.pos = savedPos;
           break;
@@ -533,6 +547,7 @@ class Parser {
         if (this.isArrow(this.peek().type)) {
           const lastColon = label.lastIndexOf(": ");
           label = label.slice(0, lastColon);
+          lastTok = prevLast;
           this.pos = savedPos;
           break;
         }
@@ -542,6 +557,8 @@ class Parser {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
+    if (firstTok && lastTok)
+      this.noteLabel(nodeId, firstTok, lastTok, "definition");
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -551,7 +568,7 @@ class Parser {
     if (this.implicitPrev && shape !== "start") {
       this.addEdge(this.implicitPrev, nodeId);
     }
-    this.implicitPrev = nodeId;
+    this.implicitPrev = shape === "end" ? null : nodeId;
     if (shape === "decision") {
       const branchCount = this.parseDecisionBranches(nodeId);
       if (branchCount > 0) {
@@ -567,6 +584,7 @@ class Parser {
       return null;
     const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, "process", labelToken.line);
+    this.noteLabel(nodeId, labelToken, labelToken, "definition");
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -593,15 +611,18 @@ class Parser {
       shape = this.advance().value;
     }
     let label = "";
-    if (this.peek().type === "TEXT") {
-      label = this.advance().value;
-    } else if (this.peek().type === "STRING") {
-      label = this.advance().value;
+    let labelTok = null;
+    if (this.peek().type === "TEXT" || this.peek().type === "STRING") {
+      labelTok = this.advance();
+      label = labelTok.value;
     }
     if (!label)
       label = atId;
     const nodeId = this.ensureNode(label, shape, idToken.line);
     this.idMap.set(atId, nodeId);
+    this.noteAlias(idToken, nodeId, "definition");
+    if (labelTok)
+      this.noteLabel(nodeId, labelTok, labelTok, "definition");
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
@@ -640,9 +661,13 @@ class Parser {
       }
       let targetLabel = "";
       let targetShape = "process";
+      let targetFirst = null;
+      let targetLast = null;
       if (this.peek().type === "AT_ID") {
-        const refId = this.advance().value;
+        const refTok = this.advance();
+        const refId = refTok.value;
         const resolvedId = this.idMap.get(refId);
+        this.noteAlias(refTok, resolvedId, "reference");
         if (resolvedId) {
           if (this.peek().type === "COLON") {
             this.advance();
@@ -662,23 +687,27 @@ class Parser {
         targetLabel = refId;
       } else if (this.peek().type === "SHAPE_KEYWORD") {
         targetShape = this.advance().value;
-        if (this.peek().type === "TEXT")
-          targetLabel = this.advance().value;
-        else if (this.peek().type === "STRING")
-          targetLabel = this.advance().value;
-        else
+        if (this.peek().type === "TEXT" || this.peek().type === "STRING") {
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
+        } else
           targetLabel = targetShape.charAt(0).toUpperCase() + targetShape.slice(1);
       } else if (this.peek().type === "TEXT") {
-        targetLabel = this.advance().value;
+        targetFirst = targetLast = this.advance();
+        targetLabel = targetFirst.value;
         while (this.peek().type === "TEXT") {
-          targetLabel += " " + this.advance().value;
+          targetLast = this.advance();
+          targetLabel += " " + targetLast.value;
         }
       } else if (this.peek().type === "STRING") {
-        targetLabel = this.advance().value;
+        targetFirst = targetLast = this.advance();
+        targetLabel = targetFirst.value;
       }
       if (!targetLabel)
         continue;
       const targetId = this.ensureNode(targetLabel, targetShape, arrowTok.line);
+      if (targetFirst && targetLast)
+        this.noteLabel(targetId, targetFirst, targetLast, "reference");
       if (this.peek().type === "COLON") {
         this.advance();
         if (this.peek().type === "STRING")
@@ -722,27 +751,36 @@ class Parser {
         }
         let targetLabel = "";
         let targetShape = "process";
+        let targetFirst = null;
+        let targetLast = null;
         if (this.peek().type === "SHAPE_KEYWORD") {
           targetShape = this.advance().value;
-          if (this.peek().type === "TEXT")
-            targetLabel = this.advance().value;
-          else if (this.peek().type === "STRING")
-            targetLabel = this.advance().value;
+          if (this.peek().type === "TEXT" || this.peek().type === "STRING") {
+            targetFirst = targetLast = this.advance();
+            targetLabel = targetFirst.value;
+          }
         } else if (this.peek().type === "TEXT") {
-          targetLabel = this.advance().value;
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
           while (this.peek().type === "TEXT") {
-            targetLabel += " " + this.advance().value;
+            targetLast = this.advance();
+            targetLabel += " " + targetLast.value;
           }
         } else if (this.peek().type === "STRING") {
-          targetLabel = this.advance().value;
+          targetFirst = targetLast = this.advance();
+          targetLabel = targetFirst.value;
         } else if (this.peek().type === "AT_ID") {
-          const refId = this.advance().value;
+          const refTok = this.advance();
+          const refId = refTok.value;
           const resolvedId = this.idMap.get(refId);
+          this.noteAlias(refTok, resolvedId, "reference");
           targetLabel = resolvedId ?? refId;
         }
         if (!targetLabel)
           continue;
         const targetId = this.ensureNode(targetLabel, targetShape, arrowTok.line);
+        if (targetFirst && targetLast)
+          this.noteLabel(targetId, targetFirst, targetLast, "reference");
         if (this.peek().type === "COLON") {
           this.advance();
           if (this.peek().type === "STRING")
@@ -844,6 +882,22 @@ class Parser {
       label,
       condition,
       retry: retry || isMagicRetry || undefined
+    });
+  }
+  noteLabel(nodeId, first, last, kind) {
+    const quoted = first.type === "STRING";
+    const startCol = quoted ? first.col + 1 : first.col;
+    const endCol = (last.type === "STRING" ? last.col + 1 : last.col) + last.value.length;
+    this.occurrences.push({ nodeId, line: first.line, startCol, endCol, kind, quoted });
+  }
+  noteAlias(tok, nodeId, kind) {
+    this.aliasOccurrences.push({
+      name: tok.value,
+      nodeId,
+      line: tok.line,
+      startCol: tok.col,
+      endCol: tok.col + 1 + tok.value.length,
+      kind
     });
   }
   nodeExistsByLabel(label) {
@@ -2590,6 +2644,93 @@ var sr = { graphlib: z, version: U, layout: he, debug: fe, util: { time: P, noti
 var To = sr;
 /*! For license information please see dagre.esm.js.LEGAL.txt */
 
+// src/layout/text-wrap.ts
+var CONNECTORS = new Set([
+  "a",
+  "an",
+  "the",
+  "to",
+  "of",
+  "or",
+  "and",
+  "for",
+  "in",
+  "on",
+  "at",
+  "by",
+  "with",
+  "if"
+]);
+var GLUE_LEFT = new Set(["&", "/", "-", "–", "—"]);
+var DANGLE_PENALTY = 3;
+function tokenize2(label) {
+  const words = label.split(/\s+/).filter(Boolean);
+  const tokens = [];
+  for (const w of words) {
+    if (GLUE_LEFT.has(w) && tokens.length > 0) {
+      tokens[tokens.length - 1].text += " " + w;
+      continue;
+    }
+    const parts = w.split(/(?<=\/)(?=[^/])/);
+    parts.forEach((p, i) => tokens.push({ text: p, joinBefore: i === 0 ? " " : "" }));
+  }
+  return tokens;
+}
+function lineText(tokens, from, to) {
+  let s = "";
+  for (let i = from;i < to; i++)
+    s += (i === from ? "" : tokens[i].joinBefore) + tokens[i].text;
+  return s;
+}
+function endsOnConnector(line) {
+  const last = line.split(" ").pop().toLowerCase();
+  return CONNECTORS.has(last);
+}
+function wrapLabelBalanced(label, maxChars) {
+  const text = label.trim();
+  if (text.length <= maxChars)
+    return [text];
+  const tokens = tokenize2(text);
+  const n = tokens.length;
+  if (n <= 1)
+    return [text];
+  const limit = Math.max(maxChars, ...tokens.map((t) => t.text.length));
+  const INF = Number.POSITIVE_INFINITY;
+  for (let lines = 2;lines <= n; lines++) {
+    const cost = Array.from({ length: lines + 1 }, () => new Array(n + 1).fill(INF));
+    const prev = Array.from({ length: lines + 1 }, () => new Array(n + 1).fill(-1));
+    cost[0][0] = 0;
+    for (let k = 1;k <= lines; k++) {
+      for (let i = k;i <= n; i++) {
+        for (let j = k - 1;j < i; j++) {
+          if (cost[k - 1][j] === INF)
+            continue;
+          const line = lineText(tokens, j, i);
+          if (line.length > limit)
+            continue;
+          const pen = i < n && endsOnConnector(line) ? DANGLE_PENALTY : 0;
+          const c = Math.max(cost[k - 1][j], line.length + pen);
+          if (c < cost[k][i]) {
+            cost[k][i] = c;
+            prev[k][i] = j;
+          }
+        }
+      }
+    }
+    if (cost[lines][n] === INF)
+      continue;
+    const out = [];
+    let i = n;
+    for (let k = lines;k > 0; k--) {
+      const j = prev[k][i];
+      out.unshift(lineText(tokens, j, i));
+      i = j;
+    }
+    return out;
+  }
+  return [text];
+}
+
 // src/parser/ast.ts
 function getDirective(doc, key, fallback) {
   const d = doc.directives.find((d) => d.key === key);
@@ -2975,189 +3116,6 @@ function computeBounds(doc) {
   return { minX, minY, maxX, maxY };
 }
 
-// src/layout/dagre-layout.ts
-var { Graph } = exports_dagre_esm;
-var gridMetaForDoc = new WeakMap;
-function getGridMeta(doc) {
-  return gridMetaForDoc.get(doc);
-}
-var SHAPE_SIZES = {
-  start: { width: 180, height: 44 },
-  end: { width: 180, height: 44 },
-  decision: { width: 160, height: 100 },
-  process: { width: 180, height: 44 },
-  subprocess: { width: 180, height: 44 },
-  io: { width: 180, height: 44 },
-  data: { width: 160, height: 50 },
-  circle: { width: 60, height: 60 },
-  note: { width: 180, height: 60 },
-  manual: { width: 180, height: 44 },
-  delay: { width: 180, height: 44 }
-};
-function estimateTextWidth(text, fontSize = 13) {
-  const avgCharWidth = fontSize * 0.58;
-  return text.length * avgCharWidth + 32;
-}
-function layoutDocument(doc) {
-  if (shouldUseGridLayout(doc)) {
-    const meta = gridLayout(doc);
-    const hasColumnExplosion = getDirective(doc, "layout", "") !== "grid" && [...meta.columns.values()].some((c) => c.level > 1);
-    if (!hasColumnExplosion) {
-      gridMetaForDoc.set(doc, meta);
-      return;
-    }
-  }
-  gridMetaForDoc.delete(doc);
-  const direction = getDirection(doc);
-  const spacing = parseInt(getDirective(doc, "spacing", "60"), 10);
-  const g = new Graph({ compound: true });
-  g.setGraph({
-    rankdir: direction,
-    nodesep: spacing,
-    ranksep: spacing + 20,
-    marginx: 40,
-    marginy: 40
-  });
-  g.setDefaultEdgeLabel(() => ({}));
-  for (const group of doc.groups) {
-    g.setNode(group.id, {
-      label: group.label,
-      clusterLabelPos: "top"
-    });
-  }
-  for (const [id, node] of doc.nodes) {
-    const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
-    const textWidth = estimateTextWidth(node.label);
-    const width = Math.max(defaults.width, textWidth);
-    const height = defaults.height;
-    node.width = width;
-    node.height = height;
-    g.setNode(id, { width, height, label: node.label });
-    if (node.group) {
-      g.setParent(id, node.group);
-    }
-  }
-  for (const edge of doc.edges) {
-    g.setEdge(edge.from, edge.to, {
-      label: edge.label ?? "",
-      minlen: 1,
-      weight: edge.condition ? 1 : 2
-    });
-  }
-  he(g);
-  for (const [id, node] of doc.nodes) {
-    const layoutNode = g.node(id);
-    if (layoutNode) {
-      node.x = layoutNode.x;
-      node.y = layoutNode.y;
-      node.width = layoutNode.width;
-      node.height = layoutNode.height;
-    }
-  }
-  for (const group of doc.groups) {
-    const layoutNode = g.node(group.id);
-    if (layoutNode) {
-      group.x = layoutNode.x;
-      group.y = layoutNode.y;
-      group.width = layoutNode.width;
-      group.height = layoutNode.height;
-    }
-  }
-  for (const edge of doc.edges) {
-    const dagreEdge = g.edge(edge.from, edge.to);
-    if (dagreEdge?.points) {
-      edge.points = dagreEdge.points.map((p) => ({
-        x: Math.round(p.x),
-        y: Math.round(p.y)
-      }));
-    }
-  }
-  if (doc.lanes.length > 0) {
-    applySwimlaneLayout(doc, spacing);
-  }
-}
-function applySwimlaneLayout(doc, spacing) {
-  const LANE_PAD = 40;
-  const LANE_GAP = 8;
-  const HEADER_WIDTH = 120;
-  const laneNodeWidths = new Map;
-  for (const lane of doc.lanes) {
-    let maxW = 180;
-    for (const nid of lane.children) {
-      const node = doc.nodes.get(nid);
-      if (node)
-        maxW = Math.max(maxW, node.width ?? 180);
-    }
-    laneNodeWidths.set(lane.id, maxW);
-  }
-  const laneX = new Map;
-  let xCursor = HEADER_WIDTH;
-  for (const lane of doc.lanes) {
-    const nodeW = laneNodeWidths.get(lane.id) ?? 180;
-    const colWidth = nodeW + LANE_PAD * 2;
-    laneX.set(lane.id, {
-      left: xCursor,
-      center: xCursor + colWidth / 2,
-      width: colWidth
-    });
-    xCursor += colWidth + LANE_GAP;
-  }
-  const yValues = new Set;
-  for (const [_, node] of doc.nodes) {
-    if (node.y !== undefined)
-      yValues.add(Math.round(node.y));
-  }
-  for (const [_, node] of doc.nodes) {
-    if (node.lane) {
-      const col = laneX.get(node.lane);
-      if (col) {
-        node.x = col.center;
-      }
-    }
-  }
-  const rankBuckets = new Map;
-  for (const [_, node] of doc.nodes) {
-    if (!node.lane)
-      continue;
-    const key = `${node.lane}::${Math.round(node.y ?? 0)}`;
-    if (!rankBuckets.has(key))
-      rankBuckets.set(key, []);
-    rankBuckets.get(key).push(node);
-  }
-  for (const [_, bucket] of rankBuckets) {
-    if (bucket.length <= 1)
-      continue;
-    const totalH = bucket.reduce((sum, n) => sum + (n.height ?? 44), 0) + (bucket.length - 1) * 20;
-    let yOff = (bucket[0].y ?? 0) - totalH / 2 + (bucket[0].height ?? 44) / 2;
-    for (const n of bucket) {
-      n.y = yOff + (n.height ?? 44) / 2;
-      yOff += (n.height ?? 44) + 20;
-    }
-  }
-  let minY = Infinity, maxY = -Infinity;
-  for (const [_, node] of doc.nodes) {
-    if (node.y === undefined)
-      continue;
-    const hh = (node.height ?? 44) / 2;
-    minY = Math.min(minY, node.y - hh);
-    maxY = Math.max(maxY, node.y + hh);
-  }
-  if (minY === Infinity) {
-    minY = 0;
-    maxY = 400;
-  }
-  const topPad = 40;
-  const bottomPad = 40;
-  for (const lane of doc.lanes) {
-    const col = laneX.get(lane.id);
-    if (!col)
-      continue;
-    lane.width = col.width;
-    lane.height = maxY - minY + topPad + bottomPad;
-    lane.x = col.left + col.width / 2;
-    lane.y = minY - topPad + lane.height / 2;
-  }
-}
 // src/layout/shape-ports.ts
 function getPortForNodeShape(node, dir, offset = 0) {
   const cx = node.x ?? 0;
@@ -3382,8 +3340,516 @@ function semiCardinalToCardinal(dir, preferAxis, width, height) {
   return { cardinal: "W", offset: hOff };
 }
 
+// src/layout/dagre-router.ts
+var MARGIN = 8;
+var LANE_GAP = 6;
+var STUB = 16;
+var PORT_PITCH = 16;
+var BEND_COST = 30;
+var DETOUR_REACH = 400;
+var DETOUR_LANES = 16;
+var CROSS_COST = 25;
+var DIRS = ["N", "S", "E", "W"];
+var VEC = {
+  N: { x: 0, y: -1 },
+  S: { x: 0, y: 1 },
+  E: { x: 1, y: 0 },
+  W: { x: -1, y: 0 }
+};
+function nodeBox(n, grow = 0) {
+  const hw = (n.width ?? 180) / 2 + grow;
+  const hh = (n.height ?? 44) / 2 + grow;
+  return { x0: (n.x ?? 0) - hw, y0: (n.y ?? 0) - hh, x1: (n.x ?? 0) + hw, y1: (n.y ?? 0) + hh };
+}
+function uniqSorted(vals) {
+  const s = [...new Set(vals.map((v) => Math.round(v)))].sort((a, b) => a - b);
+  return s;
+}
+function createDagreRouteContext(doc) {
+  const boxes = new Map;
+  const xs = [];
+  const ys = [];
+  for (const [id, n] of doc.nodes) {
+    const b = nodeBox(n);
+    boxes.set(id, b);
+    xs.push(b.x0 - MARGIN - LANE_GAP, b.x1 + MARGIN + LANE_GAP);
+    ys.push(b.y0 - MARGIN - LANE_GAP, b.y1 + MARGIN + LANE_GAP);
+  }
+  const edgesX = uniqSorted([...boxes.values()].flatMap((b) => [b.x0, b.x1]));
+  const edgesY = uniqSorted([...boxes.values()].flatMap((b) => [b.y0, b.y1]));
+  for (let i = 0;i < edgesX.length - 1; i++)
+    xs.push((edgesX[i] + edgesX[i + 1]) / 2);
+  for (let i = 0;i < edgesY.length - 1; i++)
+    ys.push((edgesY[i] + edgesY[i + 1]) / 2);
+  for (const e of doc.edges) {
+    const pts = e.points ?? [];
+    for (let i = 1;i < pts.length - 1; i++) {
+      xs.push(pts[i].x);
+      ys.push(pts[i].y);
+    }
+  }
+  return {
+    doc,
+    boxes,
+    lanesX: uniqSorted(xs),
+    lanesY: uniqSorted(ys),
+    ports: new Map,
+    routed: []
+  };
+}
+function adjustDecisionExitsForDagre(doc, exits, keyOf) {
+  const out = new Map(exits);
+  const byDecision = new Map;
+  doc.edges.forEach((edge, i) => {
+    const key = keyOf(i, edge);
+    if (!out.has(key))
+      return;
+    const list = byDecision.get(edge.from) ?? [];
+    list.push({ key, edge });
+    byDecision.set(edge.from, list);
+  });
+  for (const [decId, branches] of byDecision) {
+    const dec = doc.nodes.get(decId);
+    if (!dec)
+      continue;
+    const cx = dec.x ?? 0;
+    const below = branches.map((b) => ({ ...b, to: doc.nodes.get(b.edge.to) })).filter((b) => {
+      if (!b.to || (b.to.y ?? 0) <= (dec.y ?? 0))
+        return false;
+      const tb = nodeBox(b.to);
+      return cx > tb.x0 && cx < tb.x1;
+    }).sort((a, b) => Math.abs((a.to.x ?? 0) - cx) - Math.abs((b.to.x ?? 0) - cx));
+    const best = below[0];
+    if (!best || out.get(best.key) === "S")
+      continue;
+    const onS = branches.find((b) => out.get(b.key) === "S");
+    if (!onS) {
+      out.set(best.key, "S");
+      continue;
+    }
+    const sTarget = doc.nodes.get(onS.edge.to);
+    const side = (sTarget?.x ?? 0) - cx >= 0 ? "E" : "W";
+    const taken = branches.some((b) => b.key !== best.key && out.get(b.key) === side);
+    if (taken)
+      continue;
+    out.set(best.key, "S");
+    out.set(onS.key, side);
+  }
+  return out;
+}
+function segHitsBox(a, b, r) {
+  const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x);
+  const sy0 = Math.min(a.y, b.y), sy1 = Math.max(a.y, b.y);
+  return sx1 > r.x0 && sx0 < r.x1 && sy1 > r.y0 && sy0 < r.y1;
+}
+function simplify(points) {
+  const pts = [];
+  for (const p of points) {
+    const q = pts[pts.length - 1];
+    if (q && Math.abs(q.x - p.x) < 0.5 && Math.abs(q.y - p.y) < 0.5)
+      continue;
+    pts.push({ x: p.x, y: p.y });
+  }
+  const out = [pts[0]];
+  for (let i = 1;i < pts.length - 1; i++) {
+    const a = out[out.length - 1], b = pts[i], c = pts[i + 1];
+    const d1x = Math.sign(Math.round(b.x - a.x)), d1y = Math.sign(Math.round(b.y - a.y));
+    const d2x = Math.sign(Math.round(c.x - b.x)), d2y = Math.sign(Math.round(c.y - b.y));
+    if (d1x === d2x && d1y === d2y)
+      continue;
+    if (d1x === -d2x && d1y === -d2y)
+      return null;
+    out.push(b);
+  }
+  out.push(pts[pts.length - 1]);
+  for (let i = 0;i < out.length - 1; i++) {
+    const a = out[i], b = out[i + 1];
+    if (Math.abs(a.x - b.x) > 0.5 && Math.abs(a.y - b.y) > 0.5)
+      return null;
+  }
+  return out;
+}
+function pathLength(wp) {
+  let l = 0;
+  for (let i = 0;i < wp.length - 1; i++)
+    l += Math.abs(wp[i + 1].x - wp[i].x) + Math.abs(wp[i + 1].y - wp[i].y);
+  return l;
+}
+function insetToBox(p, b, dir) {
+  switch (dir) {
+    case "N":
+      return Math.max(0, p.y - b.y0);
+    case "S":
+      return Math.max(0, b.y1 - p.y);
+    case "E":
+      return Math.max(0, b.x1 - p.x);
+    case "W":
+      return Math.max(0, p.x - b.x0);
+  }
+}
+function faceLimit(n, dir, radius) {
+  const half = (dir === "N" || dir === "S" ? n.width ?? 180 : n.height ?? 44) / 2;
+  return Math.max(0, half - Math.max(radius, 8) - 4);
+}
+function faceOffsets(n, dir, align, radius, spread) {
+  if (n.shape === "decision")
+    return [0];
+  const limit = faceLimit(n, dir, radius);
+  const raw = spread ? [0, PORT_PITCH, -PORT_PITCH, 2 * PORT_PITCH, -2 * PORT_PITCH] : [0];
+  if (align !== null) {
+    const centre = dir === "N" || dir === "S" ? n.x ?? 0 : n.y ?? 0;
+    raw.push(align - centre);
+  }
+  return [...new Set(raw.filter((o) => Math.abs(o) <= limit))];
+}
+function portAt(n, dir, offset) {
+  return getPortForNodeShape(n, dir, offset);
+}
+function portFree(ctx, nodeId, p, role) {
+  const used = ctx.ports.get(nodeId);
+  if (!used)
+    return true;
+  const isDiamond = ctx.doc.nodes.get(nodeId)?.shape === "decision";
+  for (const u of used) {
+    if (isDiamond && role === "entry" && u.role === "entry")
+      continue;
+    if (Math.hypot(u.p.x - p.x, u.p.y - p.y) < PORT_PITCH - 0.5)
+      return false;
+  }
+  return true;
+}
+function isValid(ctx, edge, wp) {
+  const last = wp.length - 2;
+  if (last < 0)
+    return false;
+  for (const [id, b] of ctx.boxes) {
+    if (id === edge.from || id === edge.to)
+      continue;
+    const r = { x0: b.x0 - MARGIN, y0: b.y0 - MARGIN, x1: b.x1 + MARGIN, y1: b.y1 + MARGIN };
+    for (let i = 0;i <= last; i++)
+      if (segHitsBox(wp[i], wp[i + 1], r))
+        return false;
+  }
+  const sb = ctx.boxes.get(edge.from);
+  const tb = ctx.boxes.get(edge.to);
+  const shrink = (b) => ({ x0: b.x0 + 1, y0: b.y0 + 1, x1: b.x1 - 1, y1: b.y1 - 1 });
+  const s = shrink(sb), t = shrink(tb);
+  for (let i = 1;i <= last; i++)
+    if (segHitsBox(wp[i], wp[i + 1], s))
+      return false;
+  for (let i = 0;i < last; i++)
+    if (segHitsBox(wp[i], wp[i + 1], t))
+      return false;
+  const p = wp[wp.length - 2], q = wp[wp.length - 1];
+  const finalLen = Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
+  const lastDir = Math.abs(q.x - p.x) > 0.5 ? q.x < p.x ? "E" : "W" : q.y < p.y ? "S" : "N";
+  if (finalLen - insetToBox(q, tb, lastDir) < STUB - 0.5)
+    return false;
+  if (!portFree(ctx, edge.from, wp[0], "exit"))
+    return false;
+  if (!portFree(ctx, edge.to, wp[wp.length - 1], "entry"))
+    return false;
+  if (sharesTrunk(ctx, wp))
+    return false;
+  return true;
+}
+function segsOf(wp) {
+  const out = [];
+  for (let i = 0;i < wp.length - 1; i++) {
+    const a = wp[i], b = wp[i + 1];
+    if (Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5)
+      continue;
+    out.push({ a, b, h: Math.abs(a.y - b.y) < 0.5 });
+  }
+  return out;
+}
+function collinearOverlap(s, t) {
+  if (s.h !== t.h)
+    return 0;
+  const c1 = s.h ? s.a.y : s.a.x, c2 = t.h ? t.a.y : t.a.x;
+  if (Math.abs(c1 - c2) > 4)
+    return 0;
+  const r = (g) => g.h ? [Math.min(g.a.x, g.b.x), Math.max(g.a.x, g.b.x)] : [Math.min(g.a.y, g.b.y), Math.max(g.a.y, g.b.y)];
+  const [s0, s1] = r(s), [t0, t1] = r(t);
+  return Math.min(s1, t1) - Math.max(s0, t0);
+}
+function sharesTrunk(ctx, wp) {
+  const mine = segsOf(wp);
+  for (const other of ctx.routed) {
+    for (const t of segsOf(other.wp)) {
+      for (const s of mine)
+        if (collinearOverlap(s, t) > 8)
+          return true;
+    }
+  }
+  return false;
+}
+function crossingCount(ctx, wp) {
+  let n = 0;
+  const mine = segsOf(wp);
+  for (const other of ctx.routed) {
+    for (const t of segsOf(other.wp)) {
+      for (const s of mine) {
+        if (s.h === t.h)
+          continue;
+        const h = s.h ? s : t, v = s.h ? t : s;
+        const x = v.a.x, y = h.a.y;
+        if (x > Math.min(h.a.x, h.b.x) + 0.5 && x < Math.max(h.a.x, h.b.x) - 0.5 && y > Math.min(v.a.y, v.b.y) + 0.5 && y < Math.max(v.a.y, v.b.y) - 0.5)
+          n++;
+      }
+    }
+  }
+  return n;
+}
+function baseCost(wp, offsetCost) {
+  return pathLength(wp) + BEND_COST * (wp.length - 2) + offsetCost;
+}
+function extraCost(ctx, from, to, wp, exitDir, entryDir) {
+  let c = CROSS_COST * crossingCount(ctx, wp);
+  const dy = (to.y ?? 0) - (from.y ?? 0);
+  if (dy > 20 && entryDir === "S")
+    c += 500;
+  if (dy < -20 && entryDir === "N")
+    c += 300;
+  if (from.shape === "decision" && exitDir === "N")
+    c += 1000;
+  if (from.shape === "io" && (exitDir === "E" || exitDir === "W"))
+    c += 60;
+  if (to.shape === "io" && (entryDir === "E" || entryDir === "W"))
+    c += 60;
+  return c;
+}
+function connectors(p1, q1, ctx, stage) {
+  const out = [];
+  if (stage === 0) {
+    if (Math.abs(p1.x - q1.x) < 0.5 || Math.abs(p1.y - q1.y) < 0.5)
+      out.push([]);
+    out.push([{ x: q1.x, y: p1.y }], [{ x: p1.x, y: q1.y }]);
+    const mx = (p1.x + q1.x) / 2, my = (p1.y + q1.y) / 2;
+    out.push([{ x: mx, y: p1.y }, { x: mx, y: q1.y }], [{ x: p1.x, y: my }, { x: q1.x, y: my }]);
+    return out;
+  }
+  const near = (v, a, b) => v >= Math.min(a, b) - DETOUR_REACH && v <= Math.max(a, b) + DETOUR_REACH;
+  if (stage === 1) {
+    for (const x of ctx.lanesX)
+      if (near(x, p1.x, q1.x))
+        out.push([{ x, y: p1.y }, { x, y: q1.y }]);
+    for (const y of ctx.lanesY)
+      if (near(y, p1.y, q1.y))
+        out.push([{ x: p1.x, y }, { x: q1.x, y }]);
+  } else {
+    const closest = (lanes, a, b) => lanes.filter((v) => near(v, a, b)).sort((u, v) => Math.min(Math.abs(u - a), Math.abs(u - b)) - Math.min(Math.abs(v - a), Math.abs(v - b))).slice(0, DETOUR_LANES);
+    const lx = closest(ctx.lanesX, p1.x, q1.x);
+    const ly = closest(ctx.lanesY, p1.y, q1.y);
+    for (const x of lx) {
+      for (const y of ly) {
+        out.push([{ x, y: p1.y }, { x, y }, { x: q1.x, y }]);
+        out.push([{ x: p1.x, y }, { x, y }, { x, y: q1.y }]);
+      }
+    }
+  }
+  return out;
+}
+function candidates(ctx, from, to, exitDirs, radius, stage, alignedOnly = false) {
+  const out = [];
+  const sb = ctx.boxes.get(from.id);
+  const tb = ctx.boxes.get(to.id);
+  for (const exitDir of exitDirs) {
+    for (const entryDir of DIRS) {
+      const ev = VEC[exitDir], nv = VEC[entryDir];
+      for (const eo of faceOffsets(from, exitDir, null, radius, ctx.ports.has(from.id))) {
+        const P = portAt(from, exitDir, eo);
+        const p1 = { x: P.x + ev.x * (insetToBox(P, sb, exitDir) + STUB), y: P.y + ev.y * (insetToBox(P, sb, exitDir) + STUB) };
+        const align = entryDir === "N" || entryDir === "S" ? p1.x : p1.y;
+        for (const no of faceOffsets(to, entryDir, align, radius, ctx.ports.has(to.id))) {
+          const Q = portAt(to, entryDir, no);
+          const qIn = insetToBox(Q, tb, entryDir) + STUB;
+          const q1 = { x: Q.x + nv.x * qIn, y: Q.y + nv.y * qIn };
+          const offCost = Math.abs(eo) * 0.5 + Math.abs(no) * 0.5;
+          if (alignedOnly && stage === 1)
+            continue;
+          for (const mid of connectors(p1, q1, ctx, stage)) {
+            const wp = simplify([P, p1, ...mid, q1, Q]);
+            if (!wp)
+              continue;
+            out.push({ wp, base: baseCost(wp, offCost), exitDir, entryDir });
+          }
+        }
+        if (stage === 1 && to.shape !== "decision") {
+          const vertical = entryDir === "N" || entryDir === "S";
+          const centre = vertical ? to.x ?? 0 : to.y ?? 0;
+          const lanes = vertical ? ctx.lanesX : ctx.lanesY;
+          const limit = faceLimit(to, entryDir, radius);
+          for (const lane of lanes) {
+            const no = lane - centre;
+            if (Math.abs(no) > limit)
+              continue;
+            const Q = portAt(to, entryDir, no);
+            const turn = vertical ? { x: lane, y: p1.y } : { x: p1.x, y: lane };
+            const wp = simplify([P, p1, turn, Q]);
+            if (!wp)
+              continue;
+            out.push({ wp, base: baseCost(wp, Math.abs(eo) * 0.5 + Math.abs(no) * 0.5), exitDir, entryDir });
+          }
+        }
+      }
+    }
+  }
+  return out.sort((a, b) => a.base - b.base);
+}
+function best(ctx, edge, from, to, list, bound = Infinity) {
+  let bestWp = null;
+  let bestCost = bound;
+  for (const c of list) {
+    if (c.base >= bestCost)
+      break;
+    if (!isValid(ctx, edge, c.wp))
+      continue;
+    const cost = c.base + extraCost(ctx, from, to, c.wp, c.exitDir, c.entryDir);
+    if (cost < bestCost) {
+      bestCost = cost;
+      bestWp = c.wp;
+    }
+  }
+  return bestWp;
+}
+function leaveDir(wp) {
+  const a = wp[0], b = wp[1];
+  if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y))
+    return b.x > a.x ? "E" : "W";
+  return b.y > a.y ? "S" : "N";
+}
+function arriveDir(wp) {
+  const a = wp[wp.length - 2], b = wp[wp.length - 1];
+  if (Math.abs(b.x - a.x) > Math.abs(b.y - a.y))
+    return b.x > a.x ? "W" : "E";
+  return b.y > a.y ? "N" : "S";
+}
+function routeDagreEdge(ctx, edge, from, to, plain, radius, decisionExit) {
+  const fromN = { ...from, id: edge.from };
+  const toN = { ...to, id: edge.to };
+  const exitDirs = from.shape === "decision" ? decisionExit ? [decisionExit] : ["S", "E", "W"] : DIRS;
+  const simple = (dirs, alignedOnly = false) => [
+    ...candidates(ctx, fromN, toN, dirs, radius, 0),
+    ...candidates(ctx, fromN, toN, dirs, radius, 1, alignedOnly)
+  ].sort((a, b) => a.base - b.base);
+  let wp = null;
+  if (isValid(ctx, edge, plain)) {
+    if (plain.length > 2) {
+      const plainCost = baseCost(plain, 0) + extraCost(ctx, fromN, toN, plain, leaveDir(plain), arriveDir(plain));
+      wp = best(ctx, edge, fromN, toN, simple(exitDirs, true), plainCost - 1);
+    }
+    wp = wp ?? plain;
+  } else {
+    const search = (dirs) => best(ctx, edge, fromN, toN, simple(dirs)) ?? best(ctx, edge, fromN, toN, candidates(ctx, fromN, toN, dirs, radius, 2));
+    wp = search(exitDirs);
+    if (!wp && exitDirs.length < DIRS.length)
+      wp = search(DIRS);
+  }
+  const chosen = wp ?? plain;
+  const list = ctx.ports.get(edge.from) ?? [];
+  list.push({ p: chosen[0], role: "exit" });
+  ctx.ports.set(edge.from, list);
+  const list2 = ctx.ports.get(edge.to) ?? [];
+  list2.push({ p: chosen[chosen.length - 1], role: "entry" });
+  ctx.ports.set(edge.to, list2);
+  ctx.routed.push({ from: edge.from, to: edge.to, wp: chosen });
+  return chosen;
+}
+function pointAt(wp, dist) {
+  let d = dist;
+  for (let i = 0;i < wp.length - 1; i++) {
+    const a = wp[i], b = wp[i + 1];
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    if (d <= len) {
+      const t = len > 0 ? d / len : 0;
+      return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    }
+    d -= len;
+  }
+  return wp[wp.length - 1];
+}
+function placeDagreLabel(ctx, edge, wp, text) {
+  const from = ctx.doc.nodes.get(edge.from);
+  const sb = ctx.boxes.get(edge.from);
+  const total = pathLength(wp);
+  let start;
+  if (from.shape === "decision") {
+    let d = 0;
+    for (let s = 0;s <= total; s += 2) {
+      const p = pointAt(wp, s);
+      if (p.x < sb.x0 || p.x > sb.x1 || p.y < sb.y0 || p.y > sb.y1) {
+        d = s;
+        break;
+      }
+    }
+    start = Math.min(d + 14, total / 2);
+  } else {
+    let bestLen = -1, acc = 0;
+    start = total / 2;
+    for (let i = 0;i < wp.length - 1; i++) {
+      const len = Math.abs(wp[i + 1].x - wp[i].x) + Math.abs(wp[i + 1].y - wp[i].y);
+      if (len > bestLen) {
+        bestLen = len;
+        start = acc + len / 2;
+      }
+      acc += len;
+    }
+  }
+  const halfW = text.length * 3.75 + 6;
+  const halfH = 10;
+  const xs = crossingPoints(ctx);
+  const clear = (p) => {
+    for (const c of xs)
+      if (Math.abs(c.x - p.x) < halfW + 2 && Math.abs(c.y - p.y) < halfH + 2)
+        return false;
+    for (const b of ctx.boxes.values()) {
+      if (p.x + halfW > b.x0 && p.x - halfW < b.x1 && p.y + halfH > b.y0 && p.y - halfH < b.y1)
+        return false;
+    }
+    return true;
+  };
+  for (let k = 0;k <= total / 6; k++) {
+    for (const s of k === 0 ? [start] : [start + 6 * k, start - 6 * k]) {
+      if (s < 0 || s > total)
+        continue;
+      const p = pointAt(wp, s);
+      if (clear(p))
+        return { x: Math.round(p.x), y: Math.round(p.y) };
+    }
+  }
+  const p = pointAt(wp, start);
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+}
+var crossingCache = null;
+function crossingPoints(ctx) {
+  if (crossingCache && crossingCache.ctx === ctx && crossingCache.n === ctx.routed.length)
+    return crossingCache.pts;
+  const pts = [];
+  const all = ctx.routed.map((r) => segsOf(r.wp));
+  for (let i = 0;i < all.length; i++) {
+    for (let j = i + 1;j < all.length; j++) {
+      for (const s of all[i]) {
+        for (const t of all[j]) {
+          if (s.h === t.h)
+            continue;
+          const h = s.h ? s : t, v = s.h ? t : s;
+          const x = v.a.x, y = h.a.y;
+          if (x > Math.min(h.a.x, h.b.x) + 0.5 && x < Math.max(h.a.x, h.b.x) - 0.5 && y > Math.min(v.a.y, v.b.y) + 0.5 && y < Math.max(v.a.y, v.b.y) - 0.5)
+            pts.push({ x, y });
+        }
+      }
+    }
+  }
+  crossingCache = { ctx, n: ctx.routed.length, pts };
+  return pts;
+}
+
 // src/layout/router.ts
 function routeEdges(doc) {
+  const v2 = isV2(doc) ? getV2Routes(doc) : undefined;
+  if (v2)
+    return v2;
   const style = getRouting(doc);
   const cornerRadius = parseInt(getDirective(doc, "corner-radius", "8"), 10);
   const routes = new Map;
@@ -3426,6 +3892,8 @@ function routeEdges(doc) {
   const gridMeta = getGridMeta(doc);
   const gridChannels = gridMeta ? buildGridChannels(doc, gridMeta) : null;
   const gridReservation = gridMeta && gridChannels ? buildGridReservation(doc, gridMeta, gridChannels, decisionExitDir) : null;
+  const dagreCtx = !gridMeta && !hasLanes && style === "orthogonal" ? createDagreRouteContext(doc) : null;
+  const dagreExits = dagreCtx ? adjustDecisionExitsForDagre(doc, decisionExitDir, edgeId) : decisionExitDir;
   for (let i = 0;i < doc.edges.length; i++) {
     const edge = doc.edges[i];
     const fromNode = doc.nodes.get(edge.from);
@@ -3433,7 +3901,7 @@ function routeEdges(doc) {
     if (!fromNode || !toNode)
       continue;
     const key = edgeId(i, edge);
-    const overrideExit = decisionExitDir.get(key);
+    const overrideExit = dagreExits.get(key);
     let result;
     const isSkip = gridMeta?.skipEdges.has(edgeId(i, edge));
     if (edge.from === edge.to) {
@@ -3444,10 +3912,29 @@ function routeEdges(doc) {
       result = routeGridLocal(edge, fromNode, toNode, cornerRadius, gridMeta, gridChannels, overrideExit, gridReservation, i, edge);
     } else if (hasLanes) {
       result = routeCardinal(edge, fromNode, toNode, cornerRadius, portUsage, portIndex, i, overrideExit);
+    } else if (dagreCtx) {
+      const plain = routeOrthogonal(edge, fromNode, toNode, cornerRadius, overrideExit);
+      const waypoints = routeDagreEdge(dagreCtx, edge, fromNode, toNode, plain.waypoints, cornerRadius, fromNode.shape === "decision" ? overrideExit : undefined);
+      result = {
+        pathData: waypointsToRoundedPath(waypoints, cornerRadius),
+        labelPosition: getPathMidpoint(waypoints),
+        waypoints: waypoints.map((p) => ({ x: p.x, y: p.y })),
+        yieldOnCross: edge.retry === true
+      };
     } else {
       result = routeEdge(edge, fromNode, toNode, style, cornerRadius, overrideExit);
     }
     routes.set(key, result);
+  }
+  if (dagreCtx) {
+    for (let i = 0;i < doc.edges.length; i++) {
+      const edge = doc.edges[i];
+      const text = edge.label ?? edge.condition;
+      const route = routes.get(edgeId(i, edge));
+      if (!text || edge.from === edge.to || !route?.waypoints)
+        continue;
+      route.labelPosition = placeDagreLabel(dagreCtx, edge, route.waypoints, text);
+    }
   }
   const enableJumps = getDirective(doc, "line-jumps", "on").toLowerCase() !== "off";
   if (enableJumps) {
@@ -4668,6 +5155,1117 @@ function waypointsToRoundedPathWithJumps(points, radius, jumps) {
   }
   return d;
 }
+
+// src/layout/v2/engine.ts
+var SIDES = ["N", "S", "E", "W"];
+var VEC2 = { N: { x: 0, y: -1 }, S: { x: 0, y: 1 }, E: { x: 1, y: 0 }, W: { x: -1, y: 0 } };
+var ROW_GAP2 = 64;
+var COL_GAP = 64;
+var colGap = COL_GAP;
+var LANE_HEADER = 120;
+var TRACK = 14;
+var MARGIN2 = 10;
+var ENTRY_MIN = 28;
+var STUB_HALF = 8;
+var PARALLEL_MIN = 10;
+var routesForDoc = new WeakMap;
+function isV2(doc) {
+  const engine = getDirective(doc, "engine", "").toLowerCase();
+  if (engine)
+    return engine !== "classic";
+  return getRouting(doc) === "orthogonal";
+}
+function getV2Routes(doc) {
+  return routesForDoc.get(doc);
+}
+function layoutV2(doc) {
+  const g = buildGraph(doc);
+  for (const n of doc.nodes.values()) {
+    const { width, height } = n.shape === "circle" ? sizeCircle(n) : sizeDagreNode(n);
+    n.width = width;
+    n.height = height;
+  }
+  const dir = getDirection(doc);
+  const horizontal = dir === "LR" || dir === "RL";
+  let routes = new Map;
+  for (let attempt = 0;attempt < 4; attempt++) {
+    colGap = COL_GAP + attempt * 40;
+    const failed = placeAndRoute(doc, g, dir, horizontal, routes = new Map);
+    if (failed === 0)
+      break;
+  }
+  colGap = COL_GAP;
+  routesForDoc.set(doc, routes);
+}
+function placeAndRoute(doc, g, dir, horizontal, routes) {
+  if (horizontal)
+    for (const n of doc.nodes.values())
+      [n.width, n.height] = [n.height, n.width];
+  const rank = assignRanks(g);
+  if (doc.lanes.length > 0)
+    placeLanes(doc, g, rank);
+  else
+    placeTree(doc, g, rank);
+  placeRows(doc, g, rank);
+  if (horizontal)
+    for (const n of doc.nodes.values()) {
+      [n.x, n.y] = [n.y, n.x];
+      [n.width, n.height] = [n.height, n.width];
+    }
+  if (dir === "BT" || dir === "RL") {
+    const key = dir === "BT" ? "y" : "x";
+    const max = Math.max(...[...doc.nodes.values()].map((n) => n[key]));
+    for (const n of doc.nodes.values())
+      n[key] = max - n[key];
+  }
+  normalize(doc);
+  layoutLanes(doc, dir);
+  layoutGroups(doc);
+  return routeAll(doc, g, rank, dir, routes);
+}
+function sizeCircle(n) {
+  const lines = wrapLabelBalanced(n.label, 12);
+  n.labelLines = lines.length > 1 ? lines : undefined;
+  const tw = Math.max(...lines.map((l) => l.length)) * 13 * 0.58;
+  const th = lines.length * 13 * 1.3;
+  const d = Math.max(64, Math.round(Math.hypot(tw, th) + 16));
+  return { width: d, height: d };
+}
+function buildGraph(doc) {
+  const ids = [...doc.nodes.keys()];
+  const edges = [];
+  const out = new Map(ids.map((id) => [id, []]));
+  const inn = new Map(ids.map((id) => [id, []]));
+  doc.edges.forEach((e, i) => {
+    if (!doc.nodes.has(e.from) || !doc.nodes.has(e.to))
+      return;
+    const ge = { i, e, from: e.from, to: e.to, back: false, sidestep: false };
+    edges.push(ge);
+    if (e.from === e.to)
+      return;
+    out.get(e.from).push(ge);
+    inn.get(e.to).push(ge);
+  });
+  const state = new Map;
+  const visit = (root) => {
+    const stack = [{ id: root, k: 0 }];
+    state.set(root, 1);
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const outs = out.get(top.id);
+      if (top.k >= outs.length) {
+        state.set(top.id, 2);
+        stack.pop();
+        continue;
+      }
+      const ge = outs[top.k++];
+      const s = state.get(ge.to);
+      if (s === 1)
+        ge.back = true;
+      else if (!s) {
+        state.set(ge.to, 1);
+        stack.push({ id: ge.to, k: 0 });
+      }
+    }
+  };
+  for (const id of ids)
+    if (inn.get(id).length === 0 && !state.has(id))
+      visit(id);
+  for (const id of ids)
+    if (!state.has(id))
+      visit(id);
+  const sidestepOf = new Map;
+  for (const d of ids) {
+    if (doc.nodes.get(d).shape !== "decision")
+      continue;
+    const kids = out.get(d).filter((x) => !x.back).map((x) => x.to);
+    for (const b of kids) {
+      const bIn = inn.get(b), bOut = out.get(b);
+      if (bIn.length !== 1 || bOut.length !== 1 || bOut[0].back)
+        continue;
+      const t = bOut[0].to;
+      if (t === b || !kids.includes(t) || sidestepOf.has(b))
+        continue;
+      if ([...sidestepOf.values()].includes(t) && [...sidestepOf.entries()].some(([bb, tt]) => tt === t && inn.get(bb)[0].from === d))
+        continue;
+      sidestepOf.set(b, t);
+      bOut[0].sidestep = true;
+    }
+  }
+  return { ids, node: (id) => doc.nodes.get(id), edges, out, inn, sidestepOf };
+}
+function assignRanks(g) {
+  const rank = new Map;
+  const indeg = new Map;
+  for (const id of g.ids)
+    indeg.set(id, g.inn.get(id).filter((e) => !e.back).length);
+  const queue = g.ids.filter((id) => indeg.get(id) === 0);
+  for (const id of queue)
+    rank.set(id, 0);
+  while (queue.length) {
+    const u = queue.shift();
+    for (const e of g.out.get(u)) {
+      if (e.back)
+        continue;
+      const minlen = e.sidestep ? 0 : 1;
+      rank.set(e.to, Math.max(rank.get(e.to) ?? 0, rank.get(u) + minlen));
+      indeg.set(e.to, indeg.get(e.to) - 1);
+      if (indeg.get(e.to) === 0)
+        queue.push(e.to);
+    }
+  }
+  for (const id of g.ids)
+    if (!rank.has(id))
+      rank.set(id, 0);
+  const lonely = g.ids.filter((id) => g.inn.get(id).length === 0 && g.out.get(id).length === 0);
+  if (lonely.length < g.ids.length) {
+    const last = Math.max(...g.ids.filter((id) => !lonely.includes(id)).map((id) => rank.get(id))) + 1;
+    for (const id of lonely)
+      rank.set(id, last);
+  }
+  for (const [b, t] of g.sidestepOf)
+    rank.set(b, rank.get(t));
+  return rank;
+}
+function addSpan(c, r, l, rr) {
+  const cur = c.get(r);
+  c.set(r, cur ? [Math.min(cur[0], l), Math.max(cur[1], rr)] : [l, rr]);
+}
+function mergeContour(into, c, dx) {
+  for (const [r, [l, rr]] of c.full)
+    addSpan(into.full, r, l + dx, rr + dx);
+  for (const [r, [l, rr]] of c.box)
+    addSpan(into.box, r, l + dx, rr + dx);
+}
+function packOffset(base, child, dir) {
+  let off = dir < 0 ? Infinity : -Infinity;
+  const fit = (b, cl, cr) => {
+    if (!b)
+      return;
+    off = dir < 0 ? Math.min(off, b[0] - colGap - cr) : Math.max(off, b[1] + colGap - cl);
+  };
+  for (const [r, [cl, cr]] of child.full)
+    fit(base.full.get(r), cl, cr);
+  for (const [r, [cl, cr]] of child.box) {
+    fit(base.box.get(r - 1), cl, cr);
+    fit(base.box.get(r + 1), cl, cr);
+  }
+  if (!Number.isFinite(off)) {
+    let edge = dir < 0 ? Infinity : -Infinity;
+    for (const [, [l, r]] of base.full)
+      edge = dir < 0 ? Math.min(edge, l) : Math.max(edge, r);
+    let half = 0;
+    for (const [, [l, r]] of child.full)
+      half = Math.max(half, dir < 0 ? r : -l);
+    off = dir < 0 ? edge - colGap - half : edge + colGap + half;
+  }
+  return off;
+}
+function isNo(e) {
+  const c = (e.condition ?? "").toLowerCase();
+  return c === "no" || c === "false";
+}
+function isYes(e) {
+  const c = (e.condition ?? "").toLowerCase();
+  return c === "yes" || c === "true";
+}
+function treeParents(g, rank) {
+  const parent = new Map;
+  for (const id of g.ids) {
+    const cands = g.inn.get(id).filter((e) => !e.back && !e.sidestep);
+    if (cands.length === 0)
+      continue;
+    let best = cands[0];
+    for (const e of cands)
+      if (rank.get(e.from) > rank.get(best.from))
+        best = e;
+    parent.set(id, best);
+  }
+  return parent;
+}
+function childSlots(g, id, kids) {
+  const slots = new Map;
+  if (kids.length === 0)
+    return slots;
+  const isDecision = g.node(id).shape === "decision";
+  if (!isDecision) {
+    kids.forEach((k, i) => slots.set(k.to, i === 0 ? "down" : "E"));
+    return slots;
+  }
+  for (const k of kids) {
+    const t = g.sidestepOf.get(k.to);
+    if (t && kids.some((x) => x.to === t)) {
+      slots.set(t, "down");
+      slots.set(k.to, isYes(k.e) ? "E" : "W");
+    }
+  }
+  const rest = kids.filter((k) => !slots.has(k.to));
+  const downTaken = () => [...slots.values()].includes("down");
+  if (kids.length === 1) {
+    slots.set(kids[0].to, "down");
+    return slots;
+  }
+  const yes = rest.find((k) => isYes(k.e));
+  if (yes && !downTaken())
+    slots.set(yes.to, "down");
+  for (const k of rest)
+    if (!slots.has(k.to) && isNo(k.e))
+      slots.set(k.to, "W");
+  for (const k of rest) {
+    if (slots.has(k.to))
+      continue;
+    if (!downTaken()) {
+      slots.set(k.to, "down");
+      continue;
+    }
+    const used = [...slots.values()];
+    slots.set(k.to, !used.includes("W") ? "W" : "E");
+  }
+  return slots;
+}
+function placeTree(doc, g, rank) {
+  const parent = treeParents(g, rank);
+  const children = new Map(g.ids.map((id) => [id, []]));
+  for (const ge of g.edges)
+    if (parent.get(ge.to) === ge)
+      children.get(ge.from).push(ge);
+  const rel = new Map;
+  const build = (id) => {
+    const n = g.node(id);
+    const r = rank.get(id);
+    const c = { full: new Map, box: new Map };
+    addSpan(c.full, r, -n.width / 2, n.width / 2);
+    addSpan(c.box, r, -n.width / 2, n.width / 2);
+    const kids = children.get(id);
+    const slots = childSlots(g, id, kids);
+    const order = ["down", "W", "E"];
+    for (const slot of order) {
+      for (const k of kids) {
+        if (slots.get(k.to) !== slot)
+          continue;
+        const kc = build(k.to);
+        const kr = rank.get(k.to);
+        if (slot === "down") {
+          for (let rr = r + 1;rr < kr; rr++)
+            addSpan(kc.full, rr, -STUB_HALF, STUB_HALF);
+          rel.set(k.to, 0);
+          mergeContour(c, kc, 0);
+        } else {
+          for (let rr = r;rr < kr; rr++)
+            addSpan(kc.full, rr, -STUB_HALF, STUB_HALF);
+          const off = packOffset(c, kc, slot === "W" ? -1 : 1);
+          rel.set(k.to, off);
+          mergeContour(c, kc, off);
+        }
+      }
+    }
+    return c;
+  };
+  const roots = g.ids.filter((id) => !parent.has(id));
+  const forest = { full: new Map, box: new Map };
+  const rootX = new Map;
+  for (const root of roots) {
+    const c = build(root);
+    const emptyRow = [...c.full.keys()].every((r) => !forest.full.has(r));
+    const off = forest.full.size === 0 || emptyRow ? 0 : packOffset(forest, c, 1);
+    rootX.set(root, off);
+    mergeContour(forest, c, off);
+  }
+  const absX = (id) => {
+    const p = parent.get(id);
+    return p ? absX(p.from) + rel.get(id) : rootX.get(id);
+  };
+  for (const id of g.ids)
+    g.node(id).x = absX(id);
+}
+function placeLanes(doc, g, rank) {
+  const laneOf = (id) => g.node(id).lane ?? "__none__";
+  const taken = new Set;
+  const order = [...g.ids].sort((a, b) => rank.get(a) - rank.get(b));
+  const final = new Map;
+  const indeg = new Map(g.ids.map((id) => [id, g.inn.get(id).filter((e) => !e.back).length]));
+  const queue = order.filter((id) => indeg.get(id) === 0);
+  const seen = new Set;
+  while (queue.length) {
+    const u = queue.shift();
+    if (seen.has(u))
+      continue;
+    seen.add(u);
+    let r = 0;
+    for (const e of g.inn.get(u))
+      if (!e.back && final.has(e.from))
+        r = Math.max(r, final.get(e.from) + 1);
+    while (taken.has(`${laneOf(u)}:${r}`))
+      r++;
+    taken.add(`${laneOf(u)}:${r}`);
+    final.set(u, r);
+    for (const e of g.out.get(u)) {
+      if (e.back)
+        continue;
+      indeg.set(e.to, indeg.get(e.to) - 1);
+      if (indeg.get(e.to) <= 0)
+        queue.push(e.to);
+    }
+  }
+  for (const id of g.ids)
+    rank.set(id, final.get(id) ?? rank.get(id));
+  const lanes = doc.lanes.map((l) => l.id);
+  if (g.ids.some((id) => !g.node(id).lane))
+    lanes.push("__none__");
+  let x = 0;
+  const laneX = new Map;
+  for (const l of lanes) {
+    const w = Math.max(180, ...g.ids.filter((id) => laneOf(id) === l).map((id) => g.node(id).width));
+    laneX.set(l, x + LANE_HEADER + w / 2 + 40);
+    x += LANE_HEADER + w + 80;
+  }
+  for (const id of g.ids)
+    g.node(id).x = laneX.get(laneOf(id));
+}
+function placeRows(doc, g, rank) {
+  const maxRank = Math.max(0, ...rank.values());
+  const rowH = new Array(maxRank + 1).fill(0);
+  for (const id of g.ids)
+    rowH[rank.get(id)] = Math.max(rowH[rank.get(id)], g.node(id).height);
+  const gap = ROW_GAP2 + (parseInt(getDirective(doc, "spacing", "60"), 10) - 60);
+  let y = 0;
+  const rowY = [];
+  for (let r = 0;r <= maxRank; r++) {
+    if (rowH[r] === 0) {
+      rowY.push(y);
+      continue;
+    }
+    rowY.push(y + rowH[r] / 2);
+    y += rowH[r] + gap;
+  }
+  for (const id of g.ids)
+    g.node(id).y = rowY[rank.get(id)];
+}
+function normalize(doc) {
+  let minX = Infinity, minY = Infinity;
+  for (const n of doc.nodes.values()) {
+    minX = Math.min(minX, n.x - n.width / 2);
+    minY = Math.min(minY, n.y - n.height / 2);
+  }
+  const ox = doc.lanes.length ? 40 : 40 - minX;
+  const oy = (doc.lanes.length ? 80 : 40) - minY;
+  for (const n of doc.nodes.values()) {
+    n.x = Math.round(n.x + ox);
+    n.y = Math.round(n.y + oy);
+  }
+}
+function layoutLanes(doc, dir) {
+  if (!doc.lanes.length)
+    return;
+  const nodes = [...doc.nodes.values()];
+  const minY = Math.min(...nodes.map((n) => n.y - n.height / 2));
+  const maxY = Math.max(...nodes.map((n) => n.y + n.height / 2));
+  for (const lane of doc.lanes) {
+    const kids = lane.children.map((id) => doc.nodes.get(id)).filter(Boolean);
+    if (!kids.length)
+      continue;
+    const w = Math.max(180, ...kids.map((n) => n.width)) + 80;
+    lane.x = kids[0].x;
+    lane.width = w;
+    lane.height = maxY - minY + 80;
+    lane.y = minY - 40 + lane.height / 2;
+  }
+}
+function layoutGroups(doc) {
+  for (const grp of doc.groups) {
+    const kids = grp.children.map((id) => doc.nodes.get(id)).filter(Boolean);
+    if (!kids.length)
+      continue;
+    const x0 = Math.min(...kids.map((n) => n.x - n.width / 2)) - 24;
+    const x1 = Math.max(...kids.map((n) => n.x + n.width / 2)) + 24;
+    const y0 = Math.min(...kids.map((n) => n.y - n.height / 2)) - 40;
+    const y1 = Math.max(...kids.map((n) => n.y + n.height / 2)) + 20;
+    grp.x = (x0 + x1) / 2;
+    grp.y = (y0 + y1) / 2;
+    grp.width = x1 - x0;
+    grp.height = y1 - y0;
+  }
+}
+function boxOf(n, grow = 0) {
+  return {
+    x0: n.x - n.width / 2 - grow,
+    x1: n.x + n.width / 2 + grow,
+    y0: n.y - n.height / 2 - grow,
+    y1: n.y + n.height / 2 + grow
+  };
+}
+function segHitsBox2(a, b, r) {
+  const sx0 = Math.min(a.x, b.x), sx1 = Math.max(a.x, b.x);
+  const sy0 = Math.min(a.y, b.y), sy1 = Math.max(a.y, b.y);
+  return sx1 > r.x0 && sx0 < r.x1 && sy1 > r.y0 && sy0 < r.y1;
+}
+function simplify2(pts) {
+  const out = [];
+  for (const p of pts) {
+    const last = out[out.length - 1];
+    if (last && Math.abs(last.x - p.x) < 0.5 && Math.abs(last.y - p.y) < 0.5)
+      continue;
+    out.push({ x: p.x, y: p.y });
+  }
+  for (let i = 1;i < out.length - 1; ) {
+    const a = out[i - 1], b = out[i], c = out[i + 1];
+    if (Math.abs(a.x - b.x) < 0.5 && Math.abs(b.x - c.x) < 0.5 || Math.abs(a.y - b.y) < 0.5 && Math.abs(b.y - c.y) < 0.5)
+      out.splice(i, 1);
+    else
+      i++;
+  }
+  return out;
+}
+function pathLen(pts) {
+  let s = 0;
+  for (let i = 1;i < pts.length; i++)
+    s += Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y);
+  return s;
+}
+function rawBase(pts) {
+  let len = 0, bends = 0, pdx = 0, pdy = 0;
+  for (let i = 1;i < pts.length; i++) {
+    const dx = pts[i].x - pts[i - 1].x, dy = pts[i].y - pts[i - 1].y;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5)
+      continue;
+    len += Math.abs(dx) + Math.abs(dy);
+    const sx = Math.sign(Math.round(dx)), sy = Math.sign(Math.round(dy));
+    if ((pdx || pdy) && (sx !== pdx || sy !== pdy))
+      bends++;
+    pdx = sx;
+    pdy = sy;
+  }
+  return bends * 1000 + len;
+}
+function hasReversal(pts) {
+  for (let i = 1;i < pts.length - 1; i++) {
+    const d1 = { x: Math.sign(pts[i].x - pts[i - 1].x), y: Math.sign(pts[i].y - pts[i - 1].y) };
+    const d2 = { x: Math.sign(pts[i + 1].x - pts[i].x), y: Math.sign(pts[i + 1].y - pts[i].y) };
+    if (d1.x === -d2.x && d1.y === -d2.y)
+      return true;
+  }
+  return false;
+}
+function flowVec(dir) {
+  return dir === "LR" ? { x: 1, y: 0 } : dir === "RL" ? { x: -1, y: 0 } : dir === "BT" ? { x: 0, y: -1 } : { x: 0, y: 1 };
+}
+function sideFacing(v) {
+  return v.x > 0 ? "E" : v.x < 0 ? "W" : v.y > 0 ? "S" : "N";
+}
+function routeAll(doc, g, rank, dir, routes) {
+  let failed = 0;
+  const radius = parseInt(getDirective(doc, "corner-radius", "8"), 10);
+  const flow = flowVec(dir);
+  const upstream = sideFacing({ x: -flow.x, y: -flow.y });
+  const downstream = sideFacing(flow);
+  const nodes = [...doc.nodes.values()];
+  const boxes = new Map(nodes.map((n) => [n.id, boxOf(n, MARGIN2)]));
+  const use = new Map;
+  for (const n of nodes)
+    use.set(n.id, { N: { out: 0, in: 0 }, S: { out: 0, in: 0 }, E: { out: 0, in: 0 }, W: { out: 0, in: 0 } });
+  const segs = [];
+  const xs = new Set, ys = new Set;
+  const all = nodes.map((n) => boxOf(n));
+  const minX = Math.min(...all.map((b) => b.x0)), maxX = Math.max(...all.map((b) => b.x1));
+  const minY = Math.min(...all.map((b) => b.y0)), maxY = Math.max(...all.map((b) => b.y1));
+  for (const b of all) {
+    for (let k = 0;k < 3; k++) {
+      xs.add(b.x0 - colGap / 2 + k * TRACK);
+      xs.add(b.x0 - colGap / 2 - k * TRACK);
+      xs.add(b.x1 + colGap / 2 + k * TRACK);
+      xs.add(b.x1 + colGap / 2 - k * TRACK);
+      ys.add(b.y0 - ROW_GAP2 / 2 + k * TRACK);
+      ys.add(b.y0 - ROW_GAP2 / 2 - k * TRACK);
+      ys.add(b.y1 + ROW_GAP2 / 2 + k * TRACK);
+      ys.add(b.y1 + ROW_GAP2 / 2 - k * TRACK);
+    }
+    xs.add((b.x0 + b.x1) / 2);
+    ys.add((b.y0 + b.y1) / 2);
+  }
+  OUTER_X = [];
+  OUTER_Y = [];
+  for (let k = 0;k < 8; k++) {
+    OUTER_X.push(Math.round(minX - 32 - k * TRACK), Math.round(maxX + 32 + k * TRACK));
+    OUTER_Y.push(Math.round(minY - 32 - k * TRACK), Math.round(maxY + 32 + k * TRACK));
+  }
+  for (const x of OUTER_X)
+    xs.add(x);
+  for (const y of OUTER_Y)
+    ys.add(y);
+  const XS = [...new Set([...xs].map(Math.round))], YS = [...new Set([...ys].map(Math.round))];
+  XS_ALL = XS;
+  const posOf = (id) => {
+    const n = g.node(id);
+    return dir === "LR" || dir === "RL" ? n.x * flow.x : n.y * flow.y;
+  };
+  const order = g.edges.filter((e) => e.from !== e.to).slice().sort((a, b) => {
+    const cls = (e) => e.back ? 3 : e.sidestep ? 1 : Math.abs(g.node(e.from).x - g.node(e.to).x) < 1 && Math.abs(g.node(e.from).y - g.node(e.to).y) > 0 || Math.abs(g.node(e.from).y - g.node(e.to).y) < 1 ? 0 : 2;
+    const d = cls(a) - cls(b);
+    if (d)
+      return d;
+    const span = (e) => Math.abs(rank.get(e.to) - rank.get(e.from));
+    return span(a) - span(b) || a.i - b.i;
+  });
+  const results = new Map;
+  const sidesOf = new Map;
+  for (const ge of order) {
+    const from = g.node(ge.from), to = g.node(ge.to);
+    const forward = posOf(ge.to) > posOf(ge.from) + 1;
+    let best = null;
+    const pairs = [];
+    const pf = { x: from.x, y: from.y }, pt = { x: to.x, y: to.y };
+    for (const s of SIDES) {
+      if (from.shape === "decision" && s === upstream)
+        continue;
+      const su = use.get(from.id)[s];
+      let sideCost = 0;
+      if (su.in > 0)
+        sideCost += 5000;
+      if (su.out > 0)
+        sideCost += 4000;
+      if (s === upstream && forward)
+        sideCost += 2500;
+      if (from.shape === "decision" && isNo(ge.e) && s === downstream && !ge.sidestep)
+        sideCost += 300;
+      if (from.shape === "decision" && isNo(ge.e) && s === "E" && to.x <= from.x + 1)
+        sideCost += 150;
+      for (const t of SIDES) {
+        const tu = use.get(to.id)[t];
+        let cost = sideCost;
+        if (tu.out > 0)
+          cost += 5000;
+        if (tu.in > 0)
+          cost += 900;
+        if (forward && t === downstream)
+          cost += 2500;
+        if (to.shape === "decision" && t !== upstream)
+          cost += 400;
+        const faces = (side, a, b) => VEC2[side].x * (b.x - a.x) + VEC2[side].y * (b.y - a.y) > 0;
+        const est = cost + (faces(s, pf, pt) ? 0 : 1000) + (faces(t, pt, pf) ? 0 : 1000);
+        pairs.push({ s, t, cost, est });
+      }
+    }
+    pairs.sort((a, b) => a.est - b.est);
+    for (const { s, t, cost: c0 } of pairs) {
+      let cost = c0;
+      if (best && cost >= best.cost)
+        continue;
+      const cand = bestPath(from, to, s, t, ge, XS, YS, boxes, segs, nodes, best ? best.cost - cost : undefined);
+      if (!cand)
+        continue;
+      cost += cand.cost;
+      if (!best || cost < best.cost)
+        best = { pts: cand.pts, cost, s, t };
+    }
+    let pts;
+    if (best) {
+      pts = best.pts;
+      use.get(from.id)[best.s].out++;
+      use.get(to.id)[best.t].in++;
+      sidesOf.set(ge.i, [best.s, best.t]);
+    } else {
+      failed++;
+      const p = getPortForNodeShape(from, downstream), q = getPortForNodeShape(to, upstream);
+      const mid = (p.y + q.y) / 2;
+      pts = simplify2([p, { x: p.x, y: mid }, { x: q.x, y: mid }, q]);
+      sidesOf.set(ge.i, [downstream, upstream]);
+    }
+    results.set(ge.i, pts);
+    const [fs, ts] = sidesOf.get(ge.i);
+    if (best)
+      for (let k = 1;k < pts.length; k++)
+        segs.push({ a: pts[k - 1], b: pts[k], edge: ge.i, to: ge.to, toSide: ts, from: ge.from, fromSide: fs });
+  }
+  for (const ge of g.edges) {
+    if (ge.from !== ge.to)
+      continue;
+    const n = g.node(ge.from), b = boxOf(n);
+    const side = use.get(n.id).E.out + use.get(n.id).E.in === 0 ? "E" : "W";
+    const p = getPortForNodeShape(n, side), q = getPortForNodeShape(n, upstream === "N" ? "N" : upstream);
+    const ox = side === "E" ? b.x1 + 28 : b.x0 - 28;
+    const pts = [p, { x: ox, y: p.y }, { x: ox, y: b.y0 - 28 }, { x: q.x, y: b.y0 - 28 }, q];
+    results.set(ge.i, simplify2(pts));
+    sidesOf.set(ge.i, [side, "N"]);
+  }
+  const joined = new Set;
+  const groups = new Map;
+  for (const ge of g.edges) {
+    if (ge.from === ge.to || !results.has(ge.i))
+      continue;
+    const key = `${ge.to}:${sidesOf.get(ge.i)[1]}`;
+    groups.set(key, [...groups.get(key) ?? [], ge.i]);
+  }
+  const lastRun = (p) => Math.abs(p[p.length - 1].x - p[p.length - 2].x) + Math.abs(p[p.length - 1].y - p[p.length - 2].y);
+  for (const members of groups.values()) {
+    if (members.length < 2)
+      continue;
+    const trunkI = members.reduce((a, b) => lastRun(results.get(b)) > lastRun(results.get(a)) ? b : a);
+    const trunk = results.get(trunkI);
+    for (const i of members) {
+      if (i === trunkI)
+        continue;
+      const cut = joinPoint(results.get(i), trunk);
+      if (cut) {
+        results.set(i, cut);
+        joined.add(i);
+      }
+    }
+  }
+  for (const ge of g.edges) {
+    const pts = results.get(ge.i);
+    if (!pts)
+      continue;
+    const text = ge.e.label ?? ge.e.condition;
+    routes.set(edgeId(ge.i, ge.e), {
+      ...joined.has(ge.i) ? { noArrow: true } : {},
+      pathData: waypointsToRoundedPath(pts, radius),
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from))) : pts[0],
+      waypoints: pts.map((p) => ({ x: p.x, y: p.y })),
+      yieldOnCross: ge.e.retry === true
+    });
+  }
+  if (getDirective(doc, "line-jumps", "on").toLowerCase() !== "off")
+    applyLineJumps(doc, routes, radius);
+  return failed;
+}
+function onSeg(p, a, b) {
+  const eps = 0.5;
+  if (Math.abs(a.x - b.x) < eps)
+    return Math.abs(p.x - a.x) < eps && p.y >= Math.min(a.y, b.y) - eps && p.y <= Math.max(a.y, b.y) + eps;
+  return Math.abs(p.y - a.y) < eps && p.x >= Math.min(a.x, b.x) - eps && p.x <= Math.max(a.x, b.x) + eps;
+}
+function onPath(p, path) {
+  for (let i = 1;i < path.length; i++)
+    if (onSeg(p, path[i - 1], path[i]))
+      return true;
+  return false;
+}
+function joinPoint(pts, trunk) {
+  let k = pts.length - 1;
+  if (!onPath(pts[k], trunk))
+    return null;
+  while (k > 0 && onPath(pts[k - 1], trunk))
+    k--;
+  if (k === 0)
+    return null;
+  const a = pts[k - 1], b = pts[k];
+  const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const dx = Math.sign(a.x - b.x), dy = Math.sign(a.y - b.y);
+  let t = 0;
+  while (t + 1 <= len && onPath({ x: b.x + dx * (t + 1), y: b.y + dy * (t + 1) }, trunk))
+    t++;
+  const cut = { x: b.x + dx * t, y: b.y + dy * t };
+  const out = [...pts.slice(0, k), cut];
+  return out.length >= 2 && pathLen(out) < pathLen(pts) ? simplify2(out) : null;
+}
+function around(vals, a, b) {
+  const lo = Math.min(a, b) - 4 * TRACK, hi = Math.max(a, b) + 4 * TRACK;
+  const sorted = [...vals].sort((x, y) => x - y);
+  return [...sorted.slice(0, 3), ...sorted.filter((v) => v >= lo && v <= hi), ...sorted.slice(-3)];
+}
+function nearest(vals, base, d, k, min = MARGIN2) {
+  const ok = vals.filter((v) => (v - base) * d >= min).sort((a, b) => Math.abs(a - base) - Math.abs(b - base));
+  const out = [];
+  for (const v of ok) {
+    if (out.length >= k)
+      break;
+    if (out.every((o) => Math.abs(o - v) >= TRACK / 2))
+      out.push(v);
+  }
+  const outer = vals === XS_ALL ? OUTER_X : OUTER_Y;
+  for (const v of outer)
+    if ((v - base) * d >= min && !out.includes(v))
+      out.push(v);
+  return out;
+}
+var XS_ALL = [];
+var OUTER_X = [];
+var OUTER_Y = [];
+function bestPath(from, to, s, t, ge, XS, YS, boxes, segs, nodes, bound) {
+  const P = getPortForNodeShape(from, s), Q = getPortForNodeShape(to, t);
+  P.x = Math.round(P.x);
+  P.y = Math.round(P.y);
+  Q.x = Math.round(Q.x);
+  Q.y = Math.round(Q.y);
+  const dp = VEC2[s], dq = VEC2[t];
+  const beyond = (v, base, d) => (v - base) * d >= MARGIN2;
+  const into = (v, base, d) => (v - base) * d >= ENTRY_MIN;
+  const cands = [];
+  const ph = dp.x !== 0, qh = dq.x !== 0;
+  if (ph && qh) {
+    if (P.y === Q.y && dp.x === -dq.x && (Q.x - P.x) * dp.x > 0)
+      cands.push([P, Q]);
+    for (const x of XS)
+      if (beyond(x, P.x, dp.x) && into(x, Q.x, dq.x))
+        cands.push([P, { x, y: P.y }, { x, y: Q.y }, Q]);
+    const X2 = nearest(XS, Q.x, dq.x, 4, ENTRY_MIN), MID = around(YS, P.y, Q.y);
+    for (const x1 of nearest(XS, P.x, dp.x, 4)) {
+      for (const y of MID)
+        for (const x2 of X2) {
+          cands.push([P, { x: x1, y: P.y }, { x: x1, y }, { x: x2, y }, { x: x2, y: Q.y }, Q]);
+        }
+    }
+  } else if (!ph && !qh) {
+    if (P.x === Q.x && dp.y === -dq.y && (Q.y - P.y) * dp.y > 0)
+      cands.push([P, Q]);
+    for (const y of YS)
+      if (beyond(y, P.y, dp.y) && into(y, Q.y, dq.y))
+        cands.push([P, { x: P.x, y }, { x: Q.x, y }, Q]);
+    const Y2 = nearest(YS, Q.y, dq.y, 4, ENTRY_MIN), MID = around(XS, P.x, Q.x);
+    for (const y1 of nearest(YS, P.y, dp.y, 4)) {
+      for (const x of MID)
+        for (const y2 of Y2) {
+          cands.push([P, { x: P.x, y: y1 }, { x, y: y1 }, { x, y: y2 }, { x: Q.x, y: y2 }, Q]);
+        }
+    }
+  } else if (ph && !qh) {
+    if (beyond(Q.x, P.x, dp.x) && into(P.y, Q.y, dq.y))
+      cands.push([P, { x: Q.x, y: P.y }, Q]);
+    const YQ = nearest(YS, Q.y, dq.y, 8, ENTRY_MIN);
+    for (const x of nearest(XS, P.x, dp.x, 8)) {
+      for (const y of YQ)
+        cands.push([P, { x, y: P.y }, { x, y }, { x: Q.x, y }, Q]);
+    }
+  } else {
+    if (into(P.x, Q.x, dq.x) && beyond(Q.y, P.y, dp.y))
+      cands.push([P, { x: P.x, y: Q.y }, Q]);
+    const XQ = nearest(XS, Q.x, dq.x, 8, ENTRY_MIN);
+    for (const y of nearest(YS, P.y, dp.y, 8)) {
+      for (const x of XQ)
+        cands.push([P, { x: P.x, y }, { x, y }, { x, y: Q.y }, Q]);
+    }
+  }
+  const scored = cands.map((raw) => ({ raw, base: rawBase(raw) })).sort((a, b) => a.base - b.base);
+  let best = null;
+  for (const { raw, base } of scored) {
+    if (best && base >= best.cost)
+      break;
+    const pts = simplify2(raw);
+    if (bound !== undefined && base >= bound)
+      break;
+    if (pts.length < 2 || hasReversal(pts))
+      continue;
+    const c = evaluate(pts, from, to, ge, boxes, segs, nodes);
+    if (c === null)
+      continue;
+    if (!best || base + c < best.cost)
+      best = { pts, cost: base + c };
+  }
+  return best;
+}
+function evaluate(pts, from, to, ge, boxes, segs, nodes) {
+  const last = pts.length - 2;
+  for (let i = 0;i <= last; i++) {
+    const a = pts[i], b = pts[i + 1];
+    for (const n of nodes) {
+      if (i === 0 && n.id === from.id)
+        continue;
+      if (i === last && n.id === to.id)
+        continue;
+      if (segHitsBox2(a, b, boxes.get(n.id)))
+        return null;
+    }
+    if (i === 0 && last > 0 && segHitsBox2(a, b, boxes.get(to.id)) && to.id !== from.id)
+      return null;
+  }
+  let cost = 0;
+  for (let i = 0;i <= last; i++) {
+    const a = pts[i], b = pts[i + 1];
+    const h = a.y === b.y;
+    for (const s of segs) {
+      const sh = s.a.y === s.b.y;
+      if (h === sh) {
+        const d = h ? Math.abs(a.y - s.a.y) : Math.abs(a.x - s.a.x);
+        if (d >= PARALLEL_MIN)
+          continue;
+        const lo = h ? Math.max(Math.min(a.x, b.x), Math.min(s.a.x, s.b.x)) : Math.max(Math.min(a.y, b.y), Math.min(s.a.y, s.b.y));
+        const hi = h ? Math.min(Math.max(a.x, b.x), Math.max(s.a.x, s.b.x)) : Math.min(Math.max(a.y, b.y), Math.max(s.a.y, s.b.y));
+        if (hi - lo <= 0)
+          continue;
+        if (s.to === ge.to && d < 0.5) {
+          cost += 200;
+          continue;
+        }
+        if (s.from === ge.from && d < 0.5) {
+          cost += 200;
+          continue;
+        }
+        return null;
+      }
+      const H = h ? [a, b] : [s.a, s.b], V = h ? [s.a, s.b] : [a, b];
+      const y = H[0].y, x = V[0].x;
+      if (x > Math.min(H[0].x, H[1].x) + 0.5 && x < Math.max(H[0].x, H[1].x) - 0.5 && y > Math.min(V[0].y, V[1].y) + 0.5 && y < Math.max(V[0].y, V[1].y) - 0.5)
+        cost += 600;
+    }
+  }
+  return cost;
+}
+function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox) {
+  const w = text.length * 7.5 + 12, h = 20;
+  const clear = (c) => {
+    const r = { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 };
+    if (nodes.some((n) => segHitsBox2({ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y1 }, boxOf(n, 2))))
+      return false;
+    return !segs.some((s) => segHitsBox2(s.a, s.b, r));
+  };
+  const along = (a, b, dist) => {
+    const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    const t = Math.min(dist, Math.max(len / 2, Math.min(dist, len - 4)));
+    const dx = Math.sign(b.x - a.x), dy = Math.sign(b.y - a.y);
+    const p = { x: a.x + dx * t, y: a.y + dy * t };
+    if (dy !== 0) {
+      const right = { x: p.x + w / 2 + 6, y: p.y }, left = { x: p.x - w / 2 - 6, y: p.y };
+      return p.x > centerX ? [left, right] : [right, left];
+    }
+    return [{ x: p.x, y: p.y - h / 2 - 3 }, { x: p.x, y: p.y + h / 2 + 3 }];
+  };
+  const tries = [];
+  if (isCondition) {
+    const a = pts[0], b = pts[1];
+    const inset = srcBox ? a.x === b.x ? 0 : Math.max(0, b.x > a.x ? srcBox.x1 - a.x : a.x - srcBox.x0) : 0;
+    const dist = a.x === b.x ? 18 : inset + w / 2 + 6;
+    const len0 = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+    if (a.y === b.y && len0 < inset + w + 6 && pts.length > 2)
+      tries.push(...along(b, pts[2], 18));
+    else
+      tries.push(...along(a, b, dist));
+  } else {
+    let li = 0, ll = -1;
+    for (let i = 1;i < pts.length; i++) {
+      const l = Math.abs(pts[i].x - pts[i - 1].x) + Math.abs(pts[i].y - pts[i - 1].y);
+      if (l > ll) {
+        ll = l;
+        li = i;
+      }
+    }
+    tries.push(...along(pts[li - 1], pts[li], ll / 2));
+  }
+  for (const c of tries)
+    if (clear(c))
+      return c;
+  const a = pts[0], b = pts[1];
+  const len = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
+  const t = Math.min(isCondition ? 18 : len / 2, len / 2);
+  return { x: a.x + Math.sign(b.x - a.x) * t, y: a.y + Math.sign(b.y - a.y) * t };
+}
+
+// src/layout/dagre-layout.ts
+var { Graph } = exports_dagre_esm;
+var gridMetaForDoc = new WeakMap;
+function getGridMeta(doc) {
+  return gridMetaForDoc.get(doc);
+}
+var SHAPE_SIZES = {
+  start: { width: 180, height: 44 },
+  end: { width: 180, height: 44 },
+  decision: { width: 160, height: 100 },
+  process: { width: 180, height: 44 },
+  subprocess: { width: 180, height: 44 },
+  io: { width: 180, height: 44 },
+  data: { width: 160, height: 50 },
+  circle: { width: 60, height: 60 },
+  note: { width: 180, height: 60 },
+  manual: { width: 180, height: 44 },
+  delay: { width: 180, height: 44 }
+};
+function estimateTextWidth(text, fontSize = 13) {
+  const avgCharWidth = fontSize * 0.58;
+  return text.length * avgCharWidth + 32;
+}
+var FONT_SIZE2 = 13;
+var CHAR_WIDTH2 = FONT_SIZE2 * 0.58;
+var LINE_HEIGHT2 = FONT_SIZE2 * 1.3;
+var MAX_LINE_CHARS = 32;
+var MAX_DECISION_LINE_CHARS = 20;
+function sizeDagreNode(node) {
+  const defaults = SHAPE_SIZES[node.shape] ?? SHAPE_SIZES.process;
+  if (node.shape === "circle") {
+    node.labelLines = undefined;
+    return { width: Math.max(defaults.width, estimateTextWidth(node.label)), height: defaults.height };
+  }
+  const isDecision = node.shape === "decision";
+  const lines = wrapLabelBalanced(node.label, isDecision ? MAX_DECISION_LINE_CHARS : MAX_LINE_CHARS);
+  node.labelLines = lines.length > 1 ? lines : undefined;
+  const longest = Math.max(...lines.map((l) => l.length));
+  const textW = longest * CHAR_WIDTH2;
+  const textH = lines.length * LINE_HEIGHT2;
+  if (lines.length === 1) {
+    return { width: Math.max(defaults.width, estimateTextWidth(node.label)), height: defaults.height };
+  }
+  if (isDecision) {
+    const height = Math.max(defaults.height, Math.round(textH * 2 + 20));
+    const shrink = 1 - textH / 2 / (height / 2);
+    const width = Math.max(defaults.width, Math.round((textW + 20) / shrink));
+    return { width, height };
+  }
+  const slant = node.shape === "io" ? 30 : 0;
+  return {
+    width: Math.max(defaults.width, Math.round(textW + 32 + slant)),
+    height: Math.max(defaults.height, Math.round(textH + 24))
+  };
+}
+function layoutDocument(doc) {
+  if (isV2(doc)) {
+    gridMetaForDoc.delete(doc);
+    layoutV2(doc);
+    return;
+  }
+  if (shouldUseGridLayout(doc)) {
+    const meta = gridLayout(doc);
+    const hasColumnExplosion = getDirective(doc, "layout", "") !== "grid" && [...meta.columns.values()].some((c) => c.level > 1);
+    if (!hasColumnExplosion) {
+      gridMetaForDoc.set(doc, meta);
+      return;
+    }
+  }
+  gridMetaForDoc.delete(doc);
+  const direction = getDirection(doc);
+  const spacing = parseInt(getDirective(doc, "spacing", "60"), 10);
+  const g = new Graph({ compound: true });
+  g.setGraph({
+    rankdir: direction,
+    nodesep: spacing,
+    ranksep: spacing + 20,
+    marginx: 40,
+    marginy: 40
+  });
+  g.setDefaultEdgeLabel(() => ({}));
+  for (const group of doc.groups) {
+    g.setNode(group.id, {
+      label: group.label,
+      clusterLabelPos: "top"
+    });
+  }
+  for (const [id, node] of doc.nodes) {
+    const { width, height } = sizeDagreNode(node);
+    node.width = width;
+    node.height = height;
+    g.setNode(id, { width, height, label: node.label });
+    if (node.group) {
+      g.setParent(id, node.group);
+    }
+  }
+  for (const edge of doc.edges) {
+    g.setEdge(edge.from, edge.to, {
+      label: edge.label ?? "",
+      minlen: 1,
+      weight: edge.condition ? 1 : 2
+    });
+  }
+  he(g);
+  for (const [id, node] of doc.nodes) {
+    const layoutNode = g.node(id);
+    if (layoutNode) {
+      node.x = layoutNode.x;
+      node.y = layoutNode.y;
+      node.width = layoutNode.width;
+      node.height = layoutNode.height;
+    }
+  }
+  for (const group of doc.groups) {
+    const layoutNode = g.node(group.id);
+    if (layoutNode) {
+      group.x = layoutNode.x;
+      group.y = layoutNode.y;
+      group.width = layoutNode.width;
+      group.height = layoutNode.height;
+    }
+  }
+  for (const edge of doc.edges) {
+    const dagreEdge = g.edge(edge.from, edge.to);
+    if (dagreEdge?.points) {
+      edge.points = dagreEdge.points.map((p) => ({
+        x: Math.round(p.x),
+        y: Math.round(p.y)
+      }));
+    }
+  }
+  if (doc.lanes.length > 0) {
+    applySwimlaneLayout(doc, spacing);
+  }
+}
+function applySwimlaneLayout(doc, spacing) {
+  const LANE_PAD = 40;
+  const LANE_GAP = 8;
+  const HEADER_WIDTH = 120;
+  const laneNodeWidths = new Map;
+  for (const lane of doc.lanes) {
+    let maxW = 180;
+    for (const nid of lane.children) {
+      const node = doc.nodes.get(nid);
+      if (node)
+        maxW = Math.max(maxW, node.width ?? 180);
+    }
+    laneNodeWidths.set(lane.id, maxW);
+  }
+  const laneX = new Map;
+  let xCursor = HEADER_WIDTH;
+  for (const lane of doc.lanes) {
+    const nodeW = laneNodeWidths.get(lane.id) ?? 180;
+    const colWidth = nodeW + LANE_PAD * 2;
+    laneX.set(lane.id, {
+      left: xCursor,
+      center: xCursor + colWidth / 2,
+      width: colWidth
+    });
+    xCursor += colWidth + LANE_GAP;
+  }
+  const yValues = new Set;
+  for (const [_, node] of doc.nodes) {
+    if (node.y !== undefined)
+      yValues.add(Math.round(node.y));
+  }
+  for (const [_, node] of doc.nodes) {
+    if (node.lane) {
+      const col = laneX.get(node.lane);
+      if (col) {
+        node.x = col.center;
+      }
+    }
+  }
+  const rankBuckets = new Map;
+  for (const [_, node] of doc.nodes) {
+    if (!node.lane)
+      continue;
+    const key = `${node.lane}::${Math.round(node.y ?? 0)}`;
+    if (!rankBuckets.has(key))
+      rankBuckets.set(key, []);
+    rankBuckets.get(key).push(node);
+  }
+  for (const [_, bucket] of rankBuckets) {
+    if (bucket.length <= 1)
+      continue;
+    const totalH = bucket.reduce((sum, n) => sum + (n.height ?? 44), 0) + (bucket.length - 1) * 20;
+    let yOff = (bucket[0].y ?? 0) - totalH / 2 + (bucket[0].height ?? 44) / 2;
+    for (const n of bucket) {
+      n.y = yOff + (n.height ?? 44) / 2;
+      yOff += (n.height ?? 44) + 20;
+    }
+  }
+  let minY = Infinity, maxY = -Infinity;
+  for (const [_, node] of doc.nodes) {
+    if (node.y === undefined)
+      continue;
+    const hh = (node.height ?? 44) / 2;
+    minY = Math.min(minY, node.y - hh);
+    maxY = Math.max(maxY, node.y + hh);
+  }
+  if (minY === Infinity) {
+    minY = 0;
+    maxY = 400;
+  }
+  const topPad = 40;
+  const bottomPad = 40;
+  for (const lane of doc.lanes) {
+    const col = laneX.get(lane.id);
+    if (!col)
+      continue;
+    lane.width = col.width;
+    lane.height = maxY - minY + topPad + bottomPad;
+    lane.x = col.left + col.width / 2;
+    lane.y = minY - topPad + lane.height / 2;
+  }
+}
 // src/render/svg-tree.ts
 function el(tag, attrs = {}, ...children) {
   return { tag, attrs, children };
@@ -4713,7 +6311,7 @@ function renderNode(node, theme) {
   const w = node.width ?? 180;
   const h = node.height ?? 44;
   const shapeEl = renderShapeBackground(node.shape, cx, cy, w, h, fill, stroke, theme);
-  const textEl = renderLabel(node.label, cx, cy, w, textColor, theme);
+  const textEl = renderLabel(node.label, cx, cy, w, textColor, theme, node.labelLines);
   return el("g", {
     class: "fs-node",
     "data-node-id": node.id,
@@ -4844,11 +6442,11 @@ function renderShapeBackground(shape, cx, cy, w, h, fill, stroke, theme) {
       });
   }
 }
-function renderLabel(label, cx, cy, maxWidth, color, theme) {
+function renderLabel(label, cx, cy, maxWidth, color, theme, presetLines) {
   const font = theme.node.font;
   const charWidth = font.size * 0.58;
   const maxChars = Math.floor((maxWidth - 20) / charWidth);
-  if (label.length <= maxChars) {
+  if (!presetLines && label.length <= maxChars) {
     return el("text", {
       x: cx,
       y: cy,
@@ -4861,19 +6459,21 @@ function renderLabel(label, cx, cy, maxWidth, color, theme) {
       class: "fs-label"
     }, label);
   }
-  const words = label.split(" ");
-  const lines = [];
-  let current = "";
-  for (const word of words) {
-    if (current && (current + " " + word).length > maxChars) {
-      lines.push(current);
-      current = word;
-    } else {
-      current = current ? current + " " + word : word;
+  const lines = presetLines ? [...presetLines] : [];
+  if (!presetLines) {
+    const words = label.split(" ");
+    let current = "";
+    for (const word of words) {
+      if (current && (current + " " + word).length > maxChars) {
+        lines.push(current);
+        current = word;
+      } else {
+        current = current ? current + " " + word : word;
+      }
     }
+    if (current)
+      lines.push(current);
   }
-  if (current)
-    lines.push(current);
   const lineHeight = font.size * 1.3;
   const totalHeight = lines.length * lineHeight;
   const startY = cy - totalHeight / 2 + lineHeight / 2;
@@ -4990,7 +6590,7 @@ function renderLanes(doc, theme) {
   const laneEls = [];
   const headerWidth = theme.lane.headerWidth;
   const font = theme.lane.labelFont;
-  const labelColors = ["#334155", "#854d0e", "#166534", "#5b21b6", "#9f1239"];
+  const labelColors = theme.lane.labelColors ?? ["#334155", "#854d0e", "#166534", "#5b21b6", "#9f1239"];
   let topY = Infinity, bottomY = -Infinity;
   for (const lane of doc.lanes) {
     if (lane.y === undefined || lane.height === undefined)
@@ -5093,7 +6693,7 @@ function renderGroups(doc, theme) {
     const stroke = group.style?.stroke ?? theme.group.strokes[colorIdx];
     const headerFill = theme.group.headerFills[colorIdx];
     const font = theme.group.labelFont;
-    const labelColors = ["#1e40af", "#166534", "#5b21b6", "#92400e"];
+    const labelColors = theme.group.labelColors ?? ["#1e40af", "#166534", "#5b21b6", "#92400e"];
     const labelColor = labelColors[colorIdx % labelColors.length];
     const headerHeight = 32;
     return el("g", {
@@ -5156,7 +6756,7 @@ function renderEdges(doc, routes, theme) {
       fill: "none",
       stroke: semanticStroke,
       "stroke-width": theme.edge.strokeWidth,
-      "marker-end": `url(#${markerId})`,
+      ...route.noArrow ? {} : { "marker-end": `url(#${markerId})` },
       class: ["fs-edge-path", semanticClass].filter(Boolean).join(" "),
       ...isDashed ? { "stroke-dasharray": "6,3" } : {}
     }));
@@ -5213,6 +6813,17 @@ function calculateBounds(doc, routes, padding) {
       maxY = Math.max(maxY, wp.y);
     }
   }
+  doc.edges.forEach((edge, i) => {
+    const text = edge.label ?? edge.condition;
+    const pos = routes.get(edgeId(i, edge))?.labelPosition;
+    if (!text || !pos)
+      return;
+    const hw = (text.length * 7.5 + 12) / 2;
+    minX = Math.min(minX, pos.x - hw);
+    maxX = Math.max(maxX, pos.x + hw);
+    minY = Math.min(minY, pos.y - 10);
+    maxY = Math.max(maxY, pos.y + 10);
+  });
   for (const [_, node] of doc.nodes) {
     if (node.x === undefined || node.y === undefined)
       continue;
@@ -5538,7 +7149,8 @@ var cleanDarkTheme = {
     fills: ["#1a2040", "#142216", "#1e1432", "#2c2410"],
     strokes: ["#3060a0", "#306040", "#6040a0", "#908020"],
     headerFills: ["#1e2850", "#182a1a", "#22183a", "#342c12"],
-    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#7eb3f0", weight: 700 }
+    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#7eb3f0", weight: 700 },
+    labelColors: ["#93c5fd", "#86efac", "#c4b5fd", "#fcd34d"]
   },
   lane: {
     fills: ["#1a1e24", "#241e14", "#162216", "#1e1430", "#24161a"],
@@ -5547,13 +7159,178 @@ var cleanDarkTheme = {
     headerWidth: 120,
     dividerStroke: "#3a3a50",
     dividerDash: "4,3",
-    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#a0b0c0", weight: 700 }
+    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#a0b0c0", weight: 700 },
+    labelColors: ["#cbd5e1", "#fcd34d", "#86efac", "#c4b5fd", "#fda4af"]
+  }
+};
+// src/themes/indigo.ts
+var INK = "#3730a3";
+var FONT = "'Inter', system-ui, sans-serif";
+var shape = { fill: "#ffffff", stroke: INK, textColor: INK };
+var indigoTheme = {
+  name: "indigo",
+  background: "#ffffff",
+  node: {
+    fill: "#ffffff",
+    stroke: INK,
+    strokeWidth: 1.4,
+    borderRadius: 6,
+    shadow: false,
+    font: { family: FONT, size: 13, color: INK, weight: 500 }
+  },
+  edge: {
+    stroke: INK,
+    strokeWidth: 1.5,
+    arrowSize: 10,
+    labelFont: { family: FONT, size: 11, color: INK, weight: 500 },
+    semanticStrokes: { "fs-edge-yes": INK, "fs-edge-no": INK, "fs-edge-retry": INK }
+  },
+  shapes: {
+    start: shape,
+    end: shape,
+    decision: shape,
+    process: shape,
+    subprocess: shape,
+    io: shape,
+    data: shape,
+    circle: shape,
+    note: shape,
+    manual: shape,
+    delay: shape
+  },
+  group: {
+    fills: ["#f7f7ff"],
+    strokes: ["#a5b4fc"],
+    headerFills: ["#e0e7ff"],
+    labelFont: { family: FONT, size: 12, color: INK, weight: 700 },
+    labelColors: [INK]
+  },
+  lane: {
+    fills: ["#ffffff", "#f7f7ff"],
+    strokes: ["#c7d2fe", "#c7d2fe"],
+    headerFills: ["#eef2ff", "#e0e7ff"],
+    headerWidth: 120,
+    dividerStroke: "#c7d2fe",
+    dividerDash: "4,3",
+    labelFont: { family: FONT, size: 12, color: INK, weight: 700 },
+    labelColors: [INK]
+  }
+};
+// src/themes/mono.ts
+var INK2 = "#1f1f1f";
+var FONT2 = "'Inter', system-ui, sans-serif";
+var shape2 = { fill: "#ffffff", stroke: INK2, textColor: INK2 };
+var monoTheme = {
+  name: "mono",
+  background: "#ffffff",
+  node: {
+    fill: "#ffffff",
+    stroke: INK2,
+    strokeWidth: 1.4,
+    borderRadius: 6,
+    shadow: false,
+    font: { family: FONT2, size: 13, color: INK2, weight: 500 }
+  },
+  edge: {
+    stroke: INK2,
+    strokeWidth: 1.5,
+    arrowSize: 10,
+    labelFont: { family: FONT2, size: 11, color: "#4a4a4a", weight: 500 },
+    semanticStrokes: { "fs-edge-yes": INK2, "fs-edge-no": INK2, "fs-edge-retry": INK2 }
+  },
+  shapes: {
+    start: { fill: "#f2f2f2", stroke: INK2, textColor: INK2 },
+    end: { fill: "#f2f2f2", stroke: INK2, textColor: INK2 },
+    decision: shape2,
+    process: shape2,
+    subprocess: shape2,
+    io: shape2,
+    data: shape2,
+    circle: shape2,
+    note: { fill: "#fafafa", stroke: "#6b6b6b", textColor: INK2 },
+    manual: shape2,
+    delay: shape2
+  },
+  group: {
+    fills: ["#fafafa"],
+    strokes: ["#9e9e9e"],
+    headerFills: ["#ececec"],
+    labelFont: { family: FONT2, size: 12, color: INK2, weight: 700 },
+    labelColors: [INK2]
+  },
+  lane: {
+    fills: ["#ffffff", "#f6f6f6"],
+    strokes: ["#bdbdbd", "#bdbdbd"],
+    headerFills: ["#eeeeee", "#e4e4e4"],
+    headerWidth: 120,
+    dividerStroke: "#bdbdbd",
+    dividerDash: "4,3",
+    labelFont: { family: FONT2, size: 12, color: INK2, weight: 700 },
+    labelColors: [INK2]
+  }
+};
+// src/themes/blueprint.ts
+var BG = "#0d2a4a";
+var LINE = "#9cc6f2";
+var TEXT = "#e6f1ff";
+var FONT3 = "'Inter', system-ui, sans-serif";
+var shape3 = { fill: "#11365e", stroke: LINE, textColor: TEXT };
+var blueprintTheme = {
+  name: "blueprint",
+  background: BG,
+  node: {
+    fill: "#11365e",
+    stroke: LINE,
+    strokeWidth: 1.3,
+    borderRadius: 4,
+    shadow: false,
+    font: { family: FONT3, size: 13, color: TEXT, weight: 500 }
+  },
+  edge: {
+    stroke: LINE,
+    strokeWidth: 1.5,
+    arrowSize: 10,
+    labelFont: { family: FONT3, size: 11, color: "#b9d6f5", weight: 500 },
+    semanticStrokes: { "fs-edge-yes": "#86e0ad", "fs-edge-no": "#ff9e9e", "fs-edge-retry": "#c3b5ff" }
+  },
+  shapes: {
+    start: shape3,
+    end: shape3,
+    process: shape3,
+    subprocess: shape3,
+    io: shape3,
+    data: shape3,
+    circle: shape3,
+    manual: shape3,
+    delay: shape3,
+    decision: { fill: "#11365e", stroke: LINE, textColor: "#ffe08a" },
+    note: { fill: "#163f6b", stroke: "#6f9fd1", textColor: TEXT }
+  },
+  group: {
+    fills: ["#103258"],
+    strokes: ["#4f86c0"],
+    headerFills: ["#174172"],
+    labelFont: { family: FONT3, size: 12, color: TEXT, weight: 700 },
+    labelColors: [TEXT]
+  },
+  lane: {
+    fills: ["#0f2f53", "#11365e"],
+    strokes: ["#3d6fa3", "#3d6fa3"],
+    headerFills: ["#143c68", "#174172"],
+    headerWidth: 120,
+    dividerStroke: "#3d6fa3",
+    dividerDash: "4,3",
+    labelFont: { family: FONT3, size: 12, color: TEXT, weight: 700 },
+    labelColors: [TEXT]
   }
 };
 // src/themes/index.ts
 var registry = {
   clean: cleanTheme,
-  "clean-dark": cleanDarkTheme
+  "clean-dark": cleanDarkTheme,
+  indigo: indigoTheme,
+  mono: monoTheme,
+  blueprint: blueprintTheme
 };
 function resolveTheme(name) {
   return registry[name.toLowerCase().trim()] ?? cleanTheme;
@@ -5561,9 +7338,424 @@ function resolveTheme(name) {
 function listThemes() {
   return Object.keys(registry);
 }
+// src/language/analyze.ts
+function analyze(source) {
+  try {
+    const { doc, occurrences, aliases } = parseDetailed(source);
+    return { doc, occurrences, aliases };
+  } catch (err) {
+    const e = err;
+    const line = err instanceof ParseError ? err.line : 1;
+    const col = err instanceof ParseError ? err.col : 1;
+    return { doc: null, occurrences: [], aliases: [], error: { message: e.message, line, col } };
+  }
+}
+function contains(r, line, col) {
+  return r.line === line && col >= r.startCol && col <= r.endCol;
+}
+function symbolAt(index, line, col) {
+  if (!index.doc)
+    return null;
+  for (const a of index.aliases) {
+    if (contains(a, line, col))
+      return { kind: "alias", name: a.name, nodeId: a.nodeId, occurrence: a };
+  }
+  for (const o of index.occurrences) {
+    if (contains(o, line, col)) {
+      const node = index.doc.nodes.get(o.nodeId);
+      if (node)
+        return { kind: "node", nodeId: o.nodeId, label: node.label, occurrence: o };
+    }
+  }
+  return null;
+}
+function occurrencesOf(index, symbol) {
+  const list = symbol.kind === "node" ? index.occurrences.filter((o) => o.nodeId === symbol.nodeId) : index.aliases.filter((a) => a.name === symbol.name);
+  return dedupeRanges(list);
+}
+function definitionOf(index, symbol) {
+  const all = symbol.kind === "node" ? index.occurrences.filter((o) => o.nodeId === symbol.nodeId) : index.aliases.filter((a) => a.name === symbol.name);
+  return all.find((o) => o.kind === "definition") ?? all[0] ?? symbol.occurrence;
+}
+function nodeOccurrences(index, nodeId) {
+  return index.occurrences.filter((o) => o.nodeId === nodeId);
+}
+function dedupeRanges(list) {
+  const seen = new Set;
+  const out = [];
+  for (const r of list) {
+    const k = `${r.line}:${r.startCol}:${r.endCol}`;
+    if (!seen.has(k)) {
+      seen.add(k);
+      out.push(r);
+    }
+  }
+  return out.sort((a, b) => a.line - b.line || a.startCol - b.startCol);
+}
+function lineOf(source, line) {
+  return source.split(`
+`)[line - 1] ?? "";
+}
+function textAt(source, r) {
+  return lineOf(source, r.line).slice(r.startCol - 1, r.endCol - 1);
+}
+function linkedRanges(source, index, line, col) {
+  const sym = symbolAt(index, line, col);
+  if (!sym || sym.kind !== "node")
+    return null;
+  const ranges = occurrencesOf(index, sym).filter((r) => textAt(source, r) === sym.label);
+  if (ranges.length < 2)
+    return null;
+  if (!ranges.some((r) => contains(r, line, col)))
+    return null;
+  return ranges;
+}
+// src/language/rename.ts
+function needsQuotes(name) {
+  return /[,:{}"@#']|->|~>|(^|\s)\/\//.test(name);
+}
+function applyEdits(source, edits) {
+  const lines = source.split(`
+`);
+  const sorted = [...edits].sort((a, b) => b.range.line - a.range.line || b.range.startCol - a.range.startCol);
+  for (const e of sorted) {
+    const i = e.range.line - 1;
+    const l = lines[i] ?? "";
+    lines[i] = l.slice(0, e.range.startCol - 1) + e.text + l.slice(e.range.endCol - 1);
+  }
+  return lines.join(`
+`);
+}
+function startsPlainLine(source, r) {
+  const l = lineOf(source, r.line);
+  return l.slice(0, r.startCol - 1).trim() === "";
+}
+function edgeSignatures(doc, labelOf) {
+  return doc.edges.map((e) => [labelOf(e.from), labelOf(e.to), e.condition ?? "", e.label ?? "", e.retry ? "r" : ""].join("\x01")).sort();
+}
+function renameAt(source, index, line, col, newName) {
+  if (!index.doc)
+    return { ok: false, error: "Fix the parse error first, then rename." };
+  const sym = symbolAt(index, line, col);
+  if (!sym)
+    return { ok: false, error: "Put the cursor on a shape name or an @id to rename it." };
+  if (sym.kind === "alias")
+    return renameAlias(index, sym.name, newName);
+  return renameNode(source, index, sym.nodeId, newName);
+}
+function renameNode(source, index, nodeId, rawName) {
+  const doc = index.doc;
+  if (!doc)
+    return { ok: false, error: "Fix the parse error first, then rename." };
+  const node = doc.nodes.get(nodeId);
+  if (!node)
+    return { ok: false, error: "Unknown shape." };
+  const newName = rawName.trim();
+  if (!newName)
+    return { ok: false, error: "A shape name cannot be empty." };
+  if (/[\r\n]/.test(newName))
+    return { ok: false, error: "A shape name must fit on one line." };
+  if (newName.includes('"'))
+    return { ok: false, error: "Double quotes are not supported in shape names yet." };
+  if (newName === node.label)
+    return { ok: true, edits: [] };
+  const occs = nodeOccurrences(index, nodeId);
+  if (occs.length === 0) {
+    return { ok: false, error: `"${node.label}" is not spelled out in the text (it is a default or @id label), so there is nothing to rename.` };
+  }
+  const quote = needsQuotes(newName);
+  const edits = [];
+  for (const o of occsDeduped(index, nodeId)) {
+    if (o.quoted) {
+      edits.push({ range: o, text: newName });
+    } else if (quote) {
+      if (startsPlainLine(source, o)) {
+        return {
+          ok: false,
+          error: `"${newName}" needs quotes, and line ${o.line} starts with this name unquoted, where quotes are not allowed. ` + `Avoid , : { } @ # ' -> ~> // in the name, or start that line with #process "${newName}".`
+        };
+      }
+      edits.push({ range: o, text: `"${newName}"` });
+    } else {
+      edits.push({ range: o, text: newName });
+    }
+  }
+  let mergesWith;
+  for (const other of doc.nodes.values()) {
+    if (other.id !== nodeId && other.label === newName) {
+      const first = nodeOccurrences(index, other.id)[0];
+      mergesWith = { label: other.label, line: first?.line ?? other.line ?? 0 };
+    }
+  }
+  const after = analyze(applyEdits(source, edits));
+  if (!after.doc)
+    return { ok: false, error: `The renamed text would not parse: ${after.error?.message}` };
+  const oldLabel = (id) => id === nodeId ? newName : doc.nodes.get(id)?.label ?? id;
+  const newLabel = (id) => after.doc.nodes.get(id)?.label ?? id;
+  const before = edgeSignatures(doc, oldLabel);
+  const now = edgeSignatures(after.doc, newLabel);
+  const same = mergesWith ? sameSet(before, now) : before.length === now.length && before.every((s, i) => s === now[i]);
+  const expectedNodes = doc.nodes.size - (mergesWith ? 1 : 0);
+  if (!same || after.doc.nodes.size !== expectedNodes) {
+    const hint = newName.length <= 10 && !quote ? ` A short name before a colon reads as a branch condition; try a longer name, or quote the condition ('${newName}').` : "";
+    return { ok: false, error: `Renaming to "${newName}" would change the diagram's arrows.${hint}` };
+  }
+  return { ok: true, edits, mergesWith };
+}
+function occsDeduped(index, nodeId) {
+  const seen = new Set;
+  return nodeOccurrences(index, nodeId).filter((o) => {
+    const k = `${o.line}:${o.startCol}`;
+    if (seen.has(k))
+      return false;
+    seen.add(k);
+    return true;
+  });
+}
+function sameSet(a, b) {
+  const sa = new Set(a), sb = new Set(b);
+  if (sa.size !== sb.size)
+    return false;
+  for (const x of sa)
+    if (!sb.has(x))
+      return false;
+  return true;
+}
+function renameAlias(index, oldName, rawName) {
+  const newName = rawName.trim().replace(/^@/, "");
+  if (!/^[A-Za-z0-9_-]+$/.test(newName)) {
+    return { ok: false, error: "An @id may contain only letters, digits, _ and -." };
+  }
+  if (DIRECTIVE_KEYS.has(newName))
+    return { ok: false, error: `@${newName} is a directive name.` };
+  if (newName === oldName)
+    return { ok: true, edits: [] };
+  if (index.aliases.some((a) => a.name === newName))
+    return { ok: false, error: `@${newName} is already used.` };
+  const sym = index.aliases.find((a) => a.name === oldName);
+  if (!sym)
+    return { ok: false, error: `Unknown @${oldName}.` };
+  const edits = occurrencesOf(index, { kind: "alias", name: oldName, occurrence: sym }).map((r) => ({ range: r, text: "@" + newName }));
+  return { ok: true, edits };
+}
+// src/language/complete.ts
+var DIRECTIVE_VALUES = {
+  direction: ["TB", "LR", "BT", "RL"],
+  layout: ["grid", "dagre"],
+  routing: ["orthogonal", "bezier", "polyline"],
+  connections: ["implicit", "explicit"],
+  "line-jumps": ["on", "off"]
+};
+var NODE_SHAPES = [...SHAPE_KEYWORDS];
+function inFrontmatter(lines, line) {
+  let open = false;
+  let seen = 0;
+  for (let i = 0;i < line - 1; i++) {
+    if (lines[i].trim() === "---") {
+      seen++;
+      open = seen === 1;
+      if (seen === 2)
+        return false;
+    }
+  }
+  return open;
+}
+function completionContext(source, line, col) {
+  const lines = source.split(`
+`);
+  if (inFrontmatter(lines, line))
+    return null;
+  const prefix = (lines[line - 1] ?? "").slice(0, col - 1);
+  if (/^\s*\/\//.test(prefix) || /\s\/\/.*$/.test(prefix))
+    return null;
+  let m;
+  if (m = prefix.match(/^(\s*)@([\w-]*)$/)) {
+    return { kind: "directive", startCol: m[1].length + 1 };
+  }
+  if ((m = prefix.match(/^\s*@([\w-]+)\s+(\S*)$/)) && DIRECTIVE_KEYS.has(m[1])) {
+    return { kind: "directive-value", key: m[1], startCol: col - m[2].length };
+  }
+  if (/\{[^}]*$/.test(prefix))
+    return null;
+  if (m = prefix.match(/(^\s*|(?:->|~>)\s*(?:'[^']*'\s*|[^\s:,'"]{1,10}\s*:\s*)?)#([a-zA-Z]*)$/)) {
+    return { kind: "shape-keyword", startCol: col - m[2].length - 1 };
+  }
+  if (m = prefix.match(/(?:->|~>)\s*(?:'[^']*'\s*|[^\s:,'"]{1,10}\s*:\s*)?@([\w-]*)$/)) {
+    return { kind: "alias", startCol: col - m[1].length - 1 };
+  }
+  if (/->|~>/.test(prefix) && (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)([^,:{}"@#]*)$/))) {
+    const typed = m[4].replace(/^\s+/, "");
+    return {
+      kind: "node-name",
+      startCol: col - typed.length,
+      conditionAllowed: !m[1] && !m[2] && !m[3],
+      quoted: m[3] === '"'
+    };
+  }
+  if (m = prefix.match(/^(\s*)([^,:{}"@#\-~'/][^,:{}"@#]*)?$/)) {
+    return { kind: "line-start", startCol: m[1].length + 1 };
+  }
+  return null;
+}
+function completionCandidates(source, index, line, col, ctx) {
+  switch (ctx.kind) {
+    case "directive":
+      return [...DIRECTIVE_KEYS].map((k, i) => ({ label: "@" + k, kind: "directive", rank: i }));
+    case "directive-value": {
+      const values = ctx.key === "theme" ? listThemes() : DIRECTIVE_VALUES[ctx.key ?? ""] ?? [];
+      return values.map((v, i) => ({ label: v, kind: "value", rank: i }));
+    }
+    case "shape-keyword":
+      return NODE_SHAPES.map((k, i) => ({ label: "#" + k, kind: "keyword", rank: i }));
+    case "alias": {
+      const seen = new Set;
+      const out = [];
+      for (const a of index.aliases) {
+        if (a.kind !== "definition" || seen.has(a.name))
+          continue;
+        seen.add(a.name);
+        const label = a.nodeId ? index.doc?.nodes.get(a.nodeId)?.label : undefined;
+        out.push({ label: "@" + a.name, detail: label, kind: "alias", rank: 0 });
+      }
+      return out;
+    }
+    case "node-name":
+    case "line-start": {
+      const out = nodeCandidates(index, line, col, ctx);
+      if (ctx.kind === "node-name" && ctx.conditionAllowed) {
+        out.push(...conditionCandidates(index));
+      }
+      if (ctx.kind === "line-start" || ctx.conditionAllowed) {
+        out.push(...NODE_SHAPES.map((k, i) => ({ label: "#" + k, kind: "keyword", rank: 2000 + i })));
+      }
+      return out;
+    }
+  }
+}
+function nodeCandidates(index, line, col, ctx) {
+  const doc = index.doc;
+  if (!doc)
+    return [];
+  const out = [];
+  for (const node of doc.nodes.values()) {
+    const occs = index.occurrences.filter((o) => o.nodeId === node.id);
+    const elsewhere = occs.filter((o) => !(o.line === line && o.startCol <= col && o.endCol >= ctx.startCol));
+    if (occs.length > 0 && elsewhere.length === 0)
+      continue;
+    const nearest = elsewhere.filter((o) => o.line !== line).reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
+    const needsQuote = /[,:{}"@#']|->|~>|(^|\s)\/\//.test(node.label);
+    const insertText = needsQuote && !ctx.quoted && ctx.kind === "node-name" ? `"${node.label}"` : undefined;
+    out.push({
+      label: node.label,
+      insertText,
+      detail: `${node.shape}${elsewhere[0] ? ` · line ${elsewhere[0].line}` : ""}`,
+      kind: "node",
+      rank: Number.isFinite(nearest) ? nearest : 1000
+    });
+  }
+  return out;
+}
+function conditionCandidates(index) {
+  const byKey = new Map;
+  for (const e of index.doc?.edges ?? []) {
+    if (e.condition && !byKey.has(e.condition.toLowerCase()))
+      byKey.set(e.condition.toLowerCase(), e.condition);
+  }
+  for (const c of ["yes", "no"])
+    if (!byKey.has(c))
+      byKey.set(c, c);
+  return [...byKey.values()].map((c, i) => ({
+    label: `'${c}'`,
+    insertText: `'${c}' `,
+    detail: "branch condition",
+    kind: "condition",
+    rank: 1500 + i
+  }));
+}
+// src/language/diagnostics.ts
+function norm(s) {
+  return s.toLowerCase().replace(/\s+/g, " ").trim();
+}
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max)
+    return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1;i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1;j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      best = Math.min(best, cur[j]);
+    }
+    if (best > max)
+      return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+function nearDuplicate(a, b) {
+  if (a === b)
+    return false;
+  const na = norm(a), nb = norm(b);
+  if (na === nb)
+    return true;
+  return Math.min(na.length, nb.length) >= 8 && editDistance(na, nb, 2) <= 2;
+}
+function diagnose(index) {
+  const doc = index.doc;
+  if (!doc)
+    return [];
+  const out = [];
+  const nodes = [...doc.nodes.values()];
+  const count = new Map(nodes.map((n) => [n.id, nodeOccurrences(index, n.id).length]));
+  for (let i = 0;i < nodes.length; i++) {
+    for (let j = i + 1;j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      if (!nearDuplicate(a.label, b.label))
+        continue;
+      const [minor, major] = (count.get(a.id) ?? 0) > (count.get(b.id) ?? 0) ? [b, a] : [a, b];
+      const majorLine = nodeOccurrences(index, major.id)[0]?.line;
+      for (const o of nodeOccurrences(index, minor.id)) {
+        const text = o.quoted || !needsQuotes(major.label) ? major.label : null;
+        out.push({
+          range: o,
+          severity: "warning",
+          message: `"${minor.label}" is a different shape from "${major.label}"${majorLine ? ` (line ${majorLine})` : ""}. Labels must match exactly to connect.`,
+          fix: text ? { title: `Change to "${major.label}"`, text } : undefined
+        });
+      }
+    }
+  }
+  const incoming = new Set(doc.edges.map((e) => e.to));
+  const firstId = nodes[0]?.id;
+  for (const n of nodes) {
+    if (n.shape === "start" || n.shape === "note" || n.id === firstId || incoming.has(n.id))
+      continue;
+    const def = nodeOccurrences(index, n.id)[0];
+    if (!def)
+      continue;
+    out.push({ range: def, severity: "info", message: `No arrow leads to "${n.label}".` });
+  }
+  return out;
+}
+function describeNode(index, nodeId) {
+  const node = index.doc?.nodes.get(nodeId);
+  if (!node)
+    return null;
+  const inn = index.doc.edges.filter((e) => e.to === nodeId).length;
+  const outn = index.doc.edges.filter((e) => e.from === nodeId).length;
+  const spelled = nodeOccurrences(index, nodeId).length;
+  return `**${node.label}** · #${node.shape}
+
+${inn} in · ${outn} out · named ${spelled}×`;
+}
 // src/index.ts
 function render(source, options = {}) {
   const doc = parse(source);
+  if (options.engine) {
+    doc.directives = doc.directives.filter((d) => d.key !== "engine");
+    doc.directives.push({ key: "engine", value: options.engine });
+  }
   layoutDocument(doc);
   const routes = routeEdges(doc);
   const theme = options.theme ?? resolveTheme(getDirective(doc, "theme", "clean"));
@@ -5574,14 +7766,30 @@ function render(source, options = {}) {
   });
 }
 export {
+  analyze,
+  applyEdits,
+  blueprintTheme,
   cleanDarkTheme,
   cleanTheme,
+  completionCandidates,
+  completionContext,
+  definitionOf,
+  describeNode,
+  diagnose,
+  indigoTheme,
   jsonToFlow,
   layoutDocument as layout,
+  linkedRanges,
   listThemes,
+  monoTheme,
+  needsQuotes,
+  occurrencesOf,
   parse,
+  renameAt,
   render,
   renderSVG,
   resolveTheme,
-  routeEdges as route
+  routeEdges as route,
+  symbolAt,
+  textAt
 };

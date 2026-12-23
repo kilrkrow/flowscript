@@ -119,6 +119,8 @@
 
     input[type="text"],
     input[type="url"],
+    input[type="password"],
+    select,
     textarea {
       width: 100%;
       background: var(--surface);
@@ -259,15 +261,15 @@
     .export-dropdown {
       display: none;
       position: absolute;
-      bottom: calc(100% + 4px);
-      left: 0;
+      top: calc(100% + 4px);
+      right: 0;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
       overflow: hidden;
       z-index: 100;
       min-width: 150px;
-      box-shadow: 0 -4px 12px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     }
     .export-dropdown.open { display: block; }
     .export-dropdown button {
@@ -300,10 +302,136 @@
       opacity: 0.3;
     }
 
+    .model-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .model-panel h2 { font-size: 13px; margin: 0; }
+    .model-row { display: flex; gap: 8px; }
+    .model-row > * { flex: 1; min-width: 0; }
+    .model-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
+    .model-note a { color: var(--muted); }
+
     .model-hint {
       font-size: 11px;
       color: var(--muted);
       text-align: right;
+    }
+
+    .checklist-head, .batch-head {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    .check-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .check-row input[type="text"] {
+      width: 100%;
+      background: transparent;
+      color: var(--text);
+      border: 1px solid transparent;
+      border-radius: 4px;
+      font: inherit;
+      padding: 2px 6px;
+    }
+    .check-row input[type="text"]:focus { border-color: var(--accent); outline: none; }
+    .check-preview { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .output-panel.showing-results {
+      justify-content: flex-start;
+      align-items: stretch;
+    }
+    #batchWrap.output-wrap {
+      height: auto;
+      justify-content: flex-start;
+      align-items: stretch;
+    }
+    #batchList {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 16px;
+    }
+    .batch-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+    }
+    .batch-card h3 {
+      font-size: 13px;
+      font-weight: 600;
+      margin: 0;
+    }
+    .thumb {
+      height: min(640px, calc(100vh - 230px));
+      min-height: 180px;
+      width: 100%;
+      min-width: 0;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #12121f;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 8px;
+      box-sizing: border-box;
+    }
+    .thumb:hover { border-color: var(--accent); }
+    .thumb svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .preview-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 6, 16, 0.78);
+      z-index: 300;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+    }
+    .preview-frame {
+      width: min(1100px, 100%);
+      height: min(86vh, 980px);
+      background: #0d0d1a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.45);
+    }
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .preview-bar span {
+      font-size: 13px;
+      font-weight: 600;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .preview-frame .svg-scroll {
+      flex: 1;
+      min-height: 0;
+      border: none;
+      border-radius: 0;
     }
   </style>
 </head>
@@ -313,7 +441,7 @@
   <a href="/" style="color:var(--muted);text-decoration:none;font-size:13px;margin-right:4px;">← Home</a>
   <h1>FlowScript</h1>
   <span class="badge">POC</span>
-  <span class="tagline">SOP → Diagram — self-hosted</span>
+  <span class="tagline" id="tagline">SOP → Diagram — self-hosted</span>
 </header>
 
 <main>
@@ -321,6 +449,40 @@
   <div class="panel input-panel">
 
     <div id="serverStatus" class="status" style="display:none"></div>
+
+    <!-- Hosted site only: the visitor's own model key. Never stored. -->
+    <div class="model-panel" id="modelPanel" style="display:none">
+      <h2>Your model</h2>
+      <div class="model-row">
+        <div>
+          <label for="providerSelect">Provider</label>
+          <select id="providerSelect">
+            <option value="claude">Claude (Anthropic)</option>
+            <option value="openai">OpenAI</option>
+            <option value="grok">Grok (xAI)</option>
+          </select>
+        </div>
+        <div>
+          <label for="modelSelect">Model</label>
+          <select id="modelSelect"></select>
+        </div>
+      </div>
+      <div>
+        <label for="keyInput">API key</label>
+        <div class="model-row">
+          <input type="password" id="keyInput" autocomplete="off" spellcheck="false"
+            placeholder="Paste your key (optional)" />
+          <button class="btn btn-sm" id="forgetKey" type="button" style="flex:0 0 auto">Forget</button>
+        </div>
+      </div>
+      <div class="model-note">
+        Your key stays in this tab's memory and is cleared when you close it or press Forget.
+        It is sent only when you generate, through a
+        <a href="https://github.com/kilrkrow/flowscript/tree/master/workers/byok" target="_blank" rel="noopener">small relay</a>
+        that has no database and keeps no copy. Your provider bills you for the calls.
+        Want the key to stay on your own machines? <a href="/#deploy">Run it with Docker</a>.
+      </div>
+    </div>
 
     <div class="tabs">
       <div class="tab active" data-tab="url">URL</div>
@@ -359,8 +521,9 @@
     </div>
 
     <button class="btn btn-primary" id="generateBtn" disabled>
-      Generate Diagram
+      Find procedures
     </button>
+    <button class="btn btn-sm" id="sampleBtn" type="button">Load sample</button>
 
     <div class="model-hint" id="modelHint"></div>
 
@@ -382,34 +545,81 @@
       <div style="color:var(--muted);font-size:13px">Extracting process &amp; rendering…</div>
     </div>
 
-    <div class="output-wrap" id="resultWrap" style="display:none">
-      <div class="svg-scroll" id="svgContainer"></div>
+    <div class="output-wrap" id="checklistWrap" style="display:none">
+      <div class="checklist-head" id="checklistHead"></div>
+      <div id="checklist"></div>
+    </div>
+
+    <div class="output-wrap" id="batchWrap" style="display:none">
+      <div class="batch-head" id="batchHead"></div>
+      <div id="batchList"></div>
       <div class="output-actions">
-        <div class="export-wrap">
-          <button class="btn btn-sm" id="exportToggle">Export ▾</button>
-          <div class="export-dropdown" id="exportDropdown">
-            <button id="downloadSvg">Download SVG</button>
-            <button id="downloadPng">Download PNG</button>
-            <button id="copyImage">🖼 Copy Image</button>
-          </div>
-        </div>
-        <button class="btn btn-sm" id="downloadFlow">Download .flow</button>
-        <button class="btn btn-sm" id="copyFlow" title="Copy .flow source to clipboard">📋 Copy .flow</button>
-        <button class="btn btn-sm" id="editFlow" title="Open in live editor">✏️ Edit .flow</button>
+        <button class="btn btn-sm" id="editAll">Edit in editor</button>
+        <button class="btn btn-sm" id="exportAll">Export all</button>
+        <button class="btn btn-sm" id="backToList">Change selection</button>
       </div>
     </div>
+
+    <div class="preview-backdrop" id="preview" style="display:none">
+      <div class="preview-frame" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+        <div class="preview-bar">
+          <span id="previewTitle"></span>
+          <div class="export-wrap">
+            <button class="btn btn-sm" id="exportToggle" type="button">Export ▾</button>
+            <div class="export-dropdown" id="exportDropdown">
+              <button id="downloadSvg" type="button">SVG</button>
+              <button id="downloadPng" type="button">PNG</button>
+              <button id="copyImage" type="button">Copy image</button>
+              <button id="downloadFlow" type="button">.flow file</button>
+            </div>
+          </div>
+          <button class="btn btn-sm" id="copyFlow" type="button" title="Copy the .flow source">Copy .flow</button>
+          <button class="btn btn-sm" id="editFlow" type="button" title="Open this diagram in the editor">Edit</button>
+          <button class="btn btn-sm" id="previewClose" type="button">Close</button>
+        </div>
+        <div class="svg-scroll" id="previewSvg"></div>
+      </div>
+    </div>
+
   </div>
 </main>
 
 <script>
   // ── State ──────────────────────────────────────────────────────────────────
   let activeTab  = 'url';
+  // The diagram open in the preview. Its Export / Copy / Edit actions use these.
   let lastFlow   = '';
   let lastSvg    = '';
+  let lastName   = 'diagram';
   let serverReady = false;
+  let stubMode = false;
+  let sopLimit = 10;
+  let found = null;
+  let batch = [];
+
+  // Set by docs/generate/index.html on the public site: no server there, so
+  // intake, detection, render, and export run in the browser (web/hosted.ts)
+  // and only the model call goes out, through the BYOK Worker.
+  const HOSTED = window.FLOWSCRIPT_HOSTED || null;
+  let hosted = null;
+  const editorUrl = (hash) => (HOSTED ? 'editor.html#' : '/editor#') + hash;
+
+  const SAMPLE = [
+    '# Visitor access',
+    '',
+    'Check the badge at the door and record the visitor name in the log before issuing a temporary pass.',
+    'Walk the visitor to the host.',
+    '',
+    '# Incident reporting',
+    '',
+    'Call security, keep people clear of the area, and write down what happened before the shift ends.',
+    'File the report with the supervisor.',
+    '',
+  ].join('\n');
 
   // ── Server status check ───────────────────────────────────────────────────
   async function checkStatus() {
+    if (HOSTED) return setupHosted();
     try {
       const r = await fetch('/status');
       const d = await r.json();
@@ -417,20 +627,93 @@
 
       const el = document.getElementById('serverStatus');
       const hint = document.getElementById('modelHint');
-      hint.textContent = `Model: ${d.model}`;
+      stubMode = !!d.stub;
+      sopLimit = d.sopLimit ?? 10;
+      hint.textContent = stubMode
+        ? `Local stub · up to ${sopLimit} procedures. Set LLM_API_KEY for a real extraction.`
+        : `Model: ${d.model} · up to ${sopLimit} procedures`;
 
-      if (!d.apiKeySet) {
+      if (stubMode) {
         el.className = 'status warn';
-        el.textContent = '⚠  LLM_API_KEY not set. Set it via environment variable.';
+        el.textContent = 'No model key. Diagrams are built from the text itself until LLM_API_KEY is set.';
         el.style.display = '';
-        document.getElementById('generateBtn').disabled = true;
       } else {
         el.style.display = 'none';
-        updateGenerateBtn();
       }
+      updateGenerateBtn();
     } catch {
       serverReady = false;
     }
+  }
+
+  async function setupHosted() {
+    try {
+      hosted = await import(HOSTED.module);
+    } catch {
+      showError('Could not load the generator. Reload the page to try again.');
+      return;
+    }
+    serverReady = true;
+    sopLimit = hosted.PUBLIC_LIMIT;
+    document.getElementById('tagline').textContent = 'SOP → Diagram';
+    // URL intake needs a server-side fetch; the hosted page takes text or files.
+    document.querySelector('.tab[data-tab="url"]').style.display = 'none';
+    selectTab('text');
+    document.getElementById('modelPanel').style.display = '';
+    const providerSelect = document.getElementById('providerSelect');
+    providerSelect.addEventListener('change', fillModels);
+    document.getElementById('keyInput').addEventListener('input', updateModelHint);
+    document.getElementById('forgetKey').addEventListener('click', () => {
+      document.getElementById('keyInput').value = '';
+      updateModelHint();
+    });
+    fillModels();
+    updateGenerateBtn();
+  }
+
+  function fillModels() {
+    const provider = document.getElementById('providerSelect').value;
+    const select = document.getElementById('modelSelect');
+    select.innerHTML = '';
+    for (const id of hosted.MODELS[provider]) {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = id;
+      select.appendChild(opt);
+    }
+    updateModelHint();
+  }
+
+  function updateModelHint() {
+    document.getElementById('modelHint').textContent = modelChoice()
+      ? `Your ${document.getElementById('modelSelect').value} key · up to ${sopLimit} procedures`
+      : `No key: Load sample shows example diagrams · up to ${sopLimit} procedures`;
+  }
+
+  /** The visitor's model and key, or null when no key is entered. */
+  function modelChoice() {
+    const key = document.getElementById('keyInput').value.trim();
+    if (!key) return null;
+    return {
+      provider: document.getElementById('providerSelect').value,
+      model: document.getElementById('modelSelect').value,
+      key,
+    };
+  }
+
+  async function hostedInputText() {
+    if (activeTab === 'file') {
+      const f = document.getElementById('fileInput').files[0];
+      if (!f) throw new Error('No file selected.');
+      return hosted.readFileText(f);
+    }
+    return document.getElementById('textInput').value.trim();
+  }
+
+  function selectTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+    document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === `pane-${name}`));
+    activeTab = name;
   }
 
   checkStatus();
@@ -448,12 +731,13 @@
   });
 
   // ── Input events ──────────────────────────────────────────────────────────
-  document.getElementById('urlInput').addEventListener('input', updateGenerateBtn);
-  document.getElementById('textInput').addEventListener('input', updateGenerateBtn);
+  document.getElementById('urlInput').addEventListener('input', () => { resetFound(); updateGenerateBtn(); });
+  document.getElementById('textInput').addEventListener('input', () => { resetFound(); updateGenerateBtn(); });
 
   document.getElementById('fileInput').addEventListener('change', e => {
     const f = e.target.files[0];
     document.getElementById('fileName').textContent = f ? f.name : '';
+    resetFound();
     updateGenerateBtn();
   });
 
@@ -468,6 +752,7 @@
     if (f) {
       document.getElementById('fileInput').files = e.dataTransfer.files;
       document.getElementById('fileName').textContent = f.name;
+      resetFound();
       updateGenerateBtn();
     }
   });
@@ -480,34 +765,57 @@
     document.getElementById('generateBtn').disabled = !hasInput || !serverReady;
   }
 
-  // ── Generate ──────────────────────────────────────────────────────────────
-  document.getElementById('generateBtn').addEventListener('click', generate);
+  document.getElementById('sampleBtn').addEventListener('click', () => {
+    selectTab('text');
+    document.getElementById('textInput').value = hosted ? hosted.SAMPLE_TEXT : SAMPLE;
+    resetFound();
+    updateGenerateBtn();
+  });
 
-  async function generate() {
+  // ── Find, then generate the ticked procedures ─────────────────────────────
+  document.getElementById('generateBtn').addEventListener('click', () => {
+    if (found) generateSelected();
+    else findProcedures();
+  });
+
+  function resetFound() {
+    found = null;
+    document.getElementById('checklistWrap').style.display = 'none';
+    document.getElementById('generateBtn').textContent = 'Find procedures';
+  }
+
+  function selectedSegments() {
+    return [...document.querySelectorAll('.check-row')].filter(row => row.querySelector('input[type="checkbox"]').checked).map(row => ({
+      id: row.dataset.id,
+      title: row.querySelector('input[type="text"]').value.trim() || 'Procedure',
+      text: found.find(s => s.id === row.dataset.id).text,
+    }));
+  }
+
+  function refreshGenerateLabel() {
+    const n = document.querySelectorAll('.check-row input[type="checkbox"]:checked').length;
+    const btn = document.getElementById('generateBtn');
+    btn.textContent = n ? `Generate ${n} diagram${n === 1 ? '' : 's'}` : 'Generate diagrams';
+    btn.disabled = n === 0;
+  }
+
+  async function findProcedures() {
     setLoading(true);
     clearError();
-
     try {
-      const form = new FormData();
-
-      if (activeTab === 'url') {
-        form.append('url', document.getElementById('urlInput').value.trim());
-      } else if (activeTab === 'text') {
-        form.append('text', document.getElementById('textInput').value.trim());
-      } else {
-        const f = document.getElementById('fileInput').files[0];
-        if (!f) throw new Error('No file selected.');
-        form.append('file', f);
+      if (hosted) {
+        const text = await hostedInputText();
+        if (text.trim().length < 20) throw new Error('Extracted text too short — check the source.');
+        found = await hosted.detect(text, modelChoice());
+        showChecklist();
+        return;
       }
-
-      const res  = await fetch('/generate', { method: 'POST', body: form });
+      const res = await fetch('/ingest/detect', { method: 'POST', body: inputForm() });
       const data = await res.json();
-
       if (!res.ok || data.error) throw new Error(data.error ?? 'Unknown error');
-
-      lastFlow = data.flow;
-      lastSvg  = data.svg;
-      showResult(data.svg);
+      found = data.segments;
+      sopLimit = data.limit ?? sopLimit;
+      showChecklist();
     } catch (err) {
       showError(err.message);
     } finally {
@@ -515,33 +823,234 @@
     }
   }
 
+  function showChecklist() {
+    document.getElementById('outputPanel').classList.remove('showing-results');
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('batchWrap').style.display = 'none';
+    const wrap = document.getElementById('checklistWrap');
+    wrap.style.display = '';
+    const ticked = found.filter(s => s.suggested).length;
+    document.getElementById('checklistHead').textContent =
+      `${found.length} section${found.length === 1 ? '' : 's'}. ${ticked} suggested. Edit a title if it is wrong. Up to ${sopLimit} diagrams per request.`;
+    const list = document.getElementById('checklist');
+    list.innerHTML = '';
+    for (const seg of found) {
+      const row = document.createElement('div');
+      row.className = 'check-row';
+      row.dataset.id = seg.id;
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.checked = seg.suggested;
+      box.addEventListener('change', refreshGenerateLabel);
+      const body = document.createElement('div');
+      body.style.flex = '1';
+      const title = document.createElement('input');
+      title.type = 'text';
+      title.value = seg.title;
+      const preview = document.createElement('div');
+      preview.className = 'check-preview';
+      preview.textContent = seg.preview;
+      body.append(title, preview);
+      row.append(box, body);
+      list.appendChild(row);
+    }
+    refreshGenerateLabel();
+  }
+
+  async function generateSelected() {
+    const segments = selectedSegments();
+    if (segments.length === 0) return;
+    if (segments.length > sopLimit) {
+      showError(`Select at most ${sopLimit} procedures.`);
+      return;
+    }
+    setLoading(true);
+    clearError();
+    try {
+      if (hosted) {
+        const data = await hosted.generate(segments, modelChoice());
+        batch = data.results;
+        showBatch(data.source);
+        return;
+      }
+      const res = await fetch('/ingest/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ segments }),
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) throw new Error(data.error ?? 'Unknown error');
+      batch = data.results;
+      showBatch(data.stub);
+    } catch (err) {
+      showError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function fitThumb(container, svg) {
+    container.innerHTML = svg;
+    const el = container.querySelector('svg');
+    if (!el) return;
+    el.removeAttribute('width');
+    el.removeAttribute('height');
+    el.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  }
+
+  function openPreview(result) {
+    lastSvg = result.svg;
+    lastFlow = result.flow;
+    lastName = fileStem(result.title);
+    document.getElementById('previewTitle').textContent = result.title;
+    document.getElementById('previewSvg').innerHTML = result.svg;
+    document.getElementById('preview').style.display = 'flex';
+  }
+
+  function closePreview() {
+    exportDropdown.classList.remove('open');
+    document.getElementById('preview').style.display = 'none';
+    document.getElementById('previewSvg').innerHTML = '';
+  }
+
+  function showBatch(stub) {
+    document.getElementById('placeholder').style.display = 'none';
+    document.getElementById('checklistWrap').style.display = 'none';
+    document.getElementById('outputPanel').classList.add('showing-results');
+    document.getElementById('batchWrap').style.display = '';
+    const ok = batch.filter(r => r.flow).length;
+    const n = `${ok} diagram${ok === 1 ? '' : 's'}`;
+    const heads = {
+      example: `${n}: prebuilt examples for the sample. Add your model key to diagram your own document.`,
+      stub: `${n} built from the text alone. Add your model key for a real extraction.`,
+    };
+    document.getElementById('batchHead').textContent = heads[stub]
+      ?? (stub === true ? `${n} from the text. Set LLM_API_KEY for a real extraction.` : `${ok} of ${batch.length} ready.`);
+    const list = document.getElementById('batchList');
+    list.innerHTML = '';
+    batch.forEach((result, index) => {
+      const card = document.createElement('div');
+      card.className = 'batch-card';
+      const h = document.createElement('h3');
+      h.textContent = result.title;
+      card.appendChild(h);
+      if (result.error) {
+        const err = document.createElement('div');
+        err.className = 'status error';
+        err.textContent = result.error;
+        const retry = document.createElement('button');
+        retry.className = 'btn btn-sm';
+        retry.textContent = 'Retry';
+        retry.addEventListener('click', () => retryOne(index));
+        card.append(err, retry);
+      } else {
+        const thumb = document.createElement('div');
+        thumb.className = 'thumb';
+        thumb.title = 'Open ' + result.title;
+        fitThumb(thumb, result.svg);
+        thumb.addEventListener('click', () => openPreview(result));
+        card.appendChild(thumb);
+      }
+      list.appendChild(card);
+    });
+  }
+
+  async function retryOne(index) {
+    const seg = selectedSegments().find(s => s.id === batch[index].id) || {
+      id: batch[index].id,
+      title: batch[index].title,
+      text: found.find(s => s.id === batch[index].id)?.text ?? '',
+    };
+    if (hosted) {
+      clearError();
+      try {
+        const data = await hosted.generate([seg], modelChoice());
+        batch[index] = data.results[0];
+        showBatch(data.source);
+      } catch (err) {
+        showError(err.message);
+      }
+      return;
+    }
+    const res = await fetch('/ingest/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ segments: [seg] }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.error) { showError(data.error ?? 'Retry failed'); return; }
+    batch[index] = data.results[0];
+    showBatch(data.stub);
+  }
+
+  document.getElementById('editAll').addEventListener('click', () => {
+    const procedures = batch.filter(r => r.flow).map(r => ({ id: r.id, title: r.title, flow: r.flow }));
+    if (!procedures.length) return;
+    const key = 'fs-handoff-' + Date.now();
+    localStorage.setItem(key, JSON.stringify({ procedures }));
+    window.open(editorUrl('handoff=' + encodeURIComponent(key)), '_blank');
+  });
+
+  document.getElementById('exportAll').addEventListener('click', async () => {
+    const procedures = batch.filter(r => r.flow).map(r => ({ title: r.title, flow: r.flow }));
+    if (!procedures.length) return;
+    if (hosted) {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(hosted.exportZip(procedures));
+      a.download = 'procedures.zip';
+      a.click();
+      return;
+    }
+    const res = await fetch('/ingest/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ procedures }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showError(data.error ?? 'Export failed');
+      return;
+    }
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'procedures.zip';
+    a.click();
+  });
+
+  document.getElementById('backToList').addEventListener('click', () => {
+    if (found) showChecklist();
+  });
+
+  function inputForm() {
+    const form = new FormData();
+    if (activeTab === 'url') form.append('url', document.getElementById('urlInput').value.trim());
+    else if (activeTab === 'text') form.append('text', document.getElementById('textInput').value.trim());
+    else form.append('file', document.getElementById('fileInput').files[0]);
+    return form;
+  }
+
   // ── UI helpers ────────────────────────────────────────────────────────────
   function setLoading(on) {
     if (on) {
-      // Entering loading state: hide everything except the spinner
       document.getElementById('placeholder').style.display = 'none';
-      document.getElementById('resultWrap').style.display  = 'none';
+      document.getElementById('checklistWrap').style.display = 'none';
+      document.getElementById('batchWrap').style.display = 'none';
     }
     document.getElementById('loadingWrap').style.display = on ? '' : 'none';
     document.getElementById('generateBtn').disabled = on;
-    if (!on) updateGenerateBtn();
-  }
-
-  function showResult(svg) {
-    document.getElementById('placeholder').style.display = 'none';
-    document.getElementById('loadingWrap').style.display = 'none';
-    const wrap = document.getElementById('resultWrap');
-    wrap.style.display = '';
-    document.getElementById('svgContainer').innerHTML = svg;
+    if (!on && !found) updateGenerateBtn();
+    if (!on && found) refreshGenerateLabel();
   }
 
   function showError(msg) {
     const el = document.getElementById('errorBox');
     el.textContent = '✗ ' + msg;
     el.style.display = '';
-    document.getElementById('placeholder').style.display = '';
+    document.getElementById('outputPanel').classList.remove('showing-results');
+    document.getElementById('placeholder').style.display = found ? 'none' : '';
     document.getElementById('loadingWrap').style.display = 'none';
-    document.getElementById('resultWrap').style.display  = 'none';
+    if (found) document.getElementById('checklistWrap').style.display = '';
   }
 
   function clearError() {
@@ -593,7 +1102,7 @@
 
   // ── Downloads & clipboard ─────────────────────────────────────────────────
   document.getElementById('downloadSvg').addEventListener('click', () => {
-    download('diagram.svg', lastSvg, 'image/svg+xml');
+    download(lastName + '.svg', lastSvg, 'image/svg+xml');
   });
 
   document.getElementById('downloadPng').addEventListener('click', async () => {
@@ -603,7 +1112,7 @@
       const blob = await svgToPng(2);
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = 'diagram.png';
+      a.download = lastName + '.png';
       a.click();
     } catch (err) {
       showError('PNG export failed: ' + err.message);
@@ -619,16 +1128,16 @@
       const blob = await svgToPng(2);
       if (navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        btn.textContent = '✓ Copied!';
+        btn.textContent = 'Copied';
       } else {
         // Safari / no Clipboard API — fall back to download
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'diagram.png';
+        a.download = lastName + '.png';
         a.click();
-        btn.textContent = '↓ Saved!';
+        btn.textContent = 'Saved as PNG';
       }
-      setTimeout(() => { btn.textContent = '🖼 Copy Image'; btn.disabled = false; }, 2000);
+      setTimeout(() => { btn.textContent = 'Copy image'; btn.disabled = false; }, 2000);
       return; // skip the finally re-enable; setTimeout handles it
     } catch (err) {
       showError('Copy image failed: ' + err.message);
@@ -637,15 +1146,15 @@
   });
 
   document.getElementById('downloadFlow').addEventListener('click', () => {
-    download('diagram.flow', lastFlow, 'text/plain');
+    download(lastName + '.flow', lastFlow, 'text/plain');
   });
 
   document.getElementById('copyFlow').addEventListener('click', async () => {
     const btn = document.getElementById('copyFlow');
     try {
       await navigator.clipboard.writeText(lastFlow);
-      btn.textContent = '✓ Copied!';
-      setTimeout(() => { btn.textContent = '📋 Copy .flow'; }, 2000);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy .flow'; }, 2000);
     } catch {
       // Fallback: select a temporary textarea
       const ta = document.createElement('textarea');
@@ -655,15 +1164,27 @@
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      btn.textContent = '✓ Copied!';
-      setTimeout(() => { btn.textContent = '📋 Copy .flow'; }, 2000);
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy .flow'; }, 2000);
     }
   });
 
   document.getElementById('editFlow').addEventListener('click', () => {
-    const url = '/editor#' + encodeURIComponent(lastFlow);
+    const url = editorUrl(encodeURIComponent(lastFlow));
     window.open(url, '_blank');
   });
+
+  document.getElementById('previewClose').addEventListener('click', closePreview);
+  document.getElementById('preview').addEventListener('click', (event) => {
+    if (event.target.id === 'preview') closePreview();
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') closePreview();
+  });
+
+  function fileStem(title) {
+    return (title || 'diagram').trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'diagram';
+  }
 
   function download(filename, content, type) {
     const a = document.createElement('a');

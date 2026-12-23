@@ -22,6 +22,7 @@
   --accent-hover: #28969e;
   --preview-bg: #1a1a2e;
   --toolbar-h: 48px;
+  --tabstrip-h: 38px;
 }
 
 [data-theme="light"] {
@@ -148,6 +149,34 @@ html, body {
   border-color: var(--border-light);
 }
 
+/* Export menu */
+.export-wrap { position: relative; display: inline-flex; }
+.export-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 150px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  z-index: 100;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+.export-menu.open { display: block; }
+.toolbar .export-menu button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  border-radius: 0;
+  padding: 9px 14px;
+  font-weight: 400;
+}
+.toolbar .export-menu button:hover { background: var(--accent); color: #fff; }
+
 .toolbar .status {
   font-size: 12px;
   color: var(--text-faint);
@@ -155,9 +184,41 @@ html, body {
 }
 
 /* ---- Split Pane ---- */
+.tabstrip {
+  height: var(--tabstrip-h);
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  overflow-x: auto;
+}
+.tabstrip button {
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.tabstrip button.active {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+.tabstrip .tab-x { color: var(--text-faint); font-size: 14px; line-height: 1; }
+.tabstrip .tab-add { font-size: 16px; padding: 0 10px; }
+
 .split-container {
   display: flex;
-  height: calc(100vh - var(--toolbar-h));
+  height: calc(100vh - var(--toolbar-h) - var(--tabstrip-h));
 }
 
 .editor-pane {
@@ -329,22 +390,40 @@ html, body {
   <div class="separator"></div>
   <select id="examples">
     <option value="">Examples...</option>
-    <option value="registration">User Registration</option>
     <option value="security">Security Incident</option>
-    <option value="benchmark">SaaS Onboarding (Grid)</option>
-    <option value="benchmark-dagre">SaaS Onboarding (Dagre)</option>
+    <option value="registration">User Registration</option>
+    <option value="support">Support Ticket (3-way decision)</option>
+    <option value="deploy">CI/CD Pipeline (edge labels)</option>
+    <option value="swimlanes">Incident Response (swimlanes)</option>
+    <option value="groups">Order Fulfillment (groups)</option>
+    <option value="shapes">Every Shape</option>
+    <option value="lr">Pull Request Review (left to right)</option>
+    <option value="benchmark">SaaS Onboarding (retry loops)</option>
     <option value="minimal">Minimal</option>
   </select>
   <div class="separator"></div>
   <select id="diagramTheme" title="Diagram theme">
     <option value="clean">Diagram: Light</option>
     <option value="clean-dark" selected>Diagram: Dark</option>
+    <option value="indigo">Diagram: Indigo</option>
+    <option value="mono">Diagram: Mono</option>
+    <option value="blueprint">Diagram: Blueprint</option>
   </select>
   <div class="spacer"></div>
   <span class="status" id="status"></span>
   <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
-  <button id="exportBtn">Export SVG</button>
+  <div class="export-wrap">
+    <button id="exportBtn" type="button">Export ▾</button>
+    <div class="export-menu" id="exportMenu">
+      <button id="exportSvg" type="button">SVG</button>
+      <button id="exportPng" type="button">PNG</button>
+      <button id="copyImage" type="button">Copy image</button>
+      <button id="exportFlow" type="button">.flow file</button>
+    </div>
+  </div>
+  <button id="exportAllBtn" title="Zip every procedure's .flow and .svg">Export all</button>
 </div>
+<div class="tabstrip" id="tabstrip"></div>
 
 <!-- Split Pane -->
 <div class="split-container">
@@ -369,11 +448,43 @@ html, body {
 <!-- FlowScript bundle — served from this server -->
 <script type="module">
 import { render, resolveTheme } from '/flowscript.js';
+import * as fs from '/flowscript.js';
+import { installFlowScriptLanguage, attachFlowScriptEditor } from '/flowscript-language.js';
 
 // ============================================================
 // Example diagrams
 // ============================================================
 const EXAMPLES = {
+  security: `---
+title: Security Incident Workflow
+---
+
+@theme clean
+@direction TB
+
+#start Start
+Review CCTV footage.
+
+#decision Is there a security incident?
+  -> Yes: Call Police
+  -> No: Document
+
+Call Police
+Observe until police arrive
+
+#decision Police arrived?
+  -> Yes: Monitor until resolved.
+  ~> No: Observe until police arrive
+
+Monitor until resolved.
+
+#decision Resolved?
+  -> Yes: #end Done
+  ~> No: Monitor until resolved.
+
+Document
+-> Done`,
+
   registration: `---
 title: User Registration Flow
 ---
@@ -402,43 +513,178 @@ title: User Registration Flow
     Send Welcome Email
     #end Registration Complete`,
 
-  security: `---
-title: Security Incident Workflow
+  support: `---
+title: Support Ticket Triage
+subtitle: One decision with three branches
 ---
 
 @theme clean
 @direction TB
-@layout grid
+
+#start Ticket Created
+  Read Ticket
+  #decision Priority?
+    -> 'P1' Page On-Call Engineer
+    -> 'P2' Assign to Team Lead
+    -> 'P3' Add to Backlog
+
+// Each branch gets its own steps, then they meet again
+Page On-Call Engineer -> Fix Immediately
+Assign to Team Lead -> Schedule Fix This Week
+Add to Backlog -> #delay Wait for Sprint
+Fix Immediately -> Close Ticket
+Schedule Fix This Week -> Close Ticket
+Wait for Sprint -> Close Ticket
+Close Ticket -> #end Resolved`,
+
+  deploy: `---
+title: CI/CD Deployment Pipeline
+---
+
+@direction TB
+
+#start Push to Main
+
+  Run Unit Tests
+  #decision Tests Pass?
+    -> yes: Build Docker Image
+    -> no: Notify Developer
+
+  Notify Developer
+  #end Fix Required
+
+  Build Docker Image
+    Push to Registry
+    Deploy to Staging
+
+  #decision Smoke Tests Pass?
+    -> yes: Deploy to Production
+    -> no: Rollback Staging
+
+  Rollback Staging -> Notify Developer: "alert"
+
+  Deploy to Production
+    Run Health Checks
+
+  #decision Healthy?
+    -> yes: #end Done
+    -> no: Rollback Production
+
+  Rollback Production -> Notify Developer: "critical"`,
+
+  swimlanes: `---
+title: Incident Response Flow
+---
+
+@theme clean
+@direction TB
+
+#lane Customer
+  #start Report Issue
+  Provide Details
+  #end Resolved
+
+#lane Support Agent
+  Triage Ticket
+  #decision Severity?
+    -> high: Escalate to Engineering
+    -> low: Apply Known Fix
+
+#lane Engineering
+  Investigate Root Cause
+  Deploy Fix
+
+#lane System
+  Run Automated Tests
+  #decision Tests Pass?
+    -> yes: Close Ticket
+    -> no: Investigate Root Cause
+
+// Cross-lane edges (explicit)
+Provide Details -> Triage Ticket
+Apply Known Fix -> Close Ticket
+Escalate to Engineering -> Investigate Root Cause
+Deploy Fix -> Run Automated Tests
+Close Ticket -> Resolved`,
+
+  groups: `---
+title: Order Fulfillment
+subtitle: Groups keep related steps together
+---
+
+@theme clean
+@direction TB
+
+#start Order Received
+
+#group Payment
+  Validate Card
+  #decision Card Approved?
+    -> yes: Charge Card
+    -> no: #end Order Declined
+  Charge Card
+  #io Email Receipt
+
+#group Warehouse
+  Pick Items
+  Pack Order
+  #data Update Inventory
+
+#group Shipping
+  Print Label
+  Hand to Carrier
+  #end Order Shipped
+
+// Arrows between groups are explicit
+Order Received -> Validate Card
+Email Receipt -> Pick Items
+Update Inventory -> Print Label`,
+
+  shapes: `---
+title: Every Shape
+subtitle: One of each FlowScript shape
+---
+
+@theme clean
+@direction TB
 
 #start Start
-Review CCTV footage.
+  #io Read Input File
+  Validate Records
+  #decision All Valid?
+    -> yes: #subprocess Import Records
+    -> no: #manual Fix Records by Hand
 
-#decision Is there a security incident?
-  -> Yes: Call Police
-  -> No: Document
+#manual Fix Records by Hand
+  #delay Wait for Corrections
+Wait for Corrections ~> Validate Records: "recheck"
 
-Call Police
-Observe until police arrive
+#subprocess Import Records
+  #data Customer Database
+  #circle Join
+  #end Done
 
-#decision Police arrived?
-  -> Yes: Monitor until resolved.
-  ~> No: Observe until police arrive
+#note A note sits beside the flow with no arrows`,
 
-Monitor until resolved.
+  lr: `---
+title: Pull Request Review
+subtitle: Left to right, with dashed retry loops
+---
 
-#decision Resolved?
-  -> Yes: #end Done
-  ~> No: Monitor until resolved.
+@theme clean
+@direction LR
 
-Document
--> Done`,
-
-  minimal: `#start Hello
-  World
-  #decision Like it?
-    -> yes: #end Ship It
-    -> no: Try Again
-  Try Again -> World`,
+#start Open Pull Request
+  Run CI Checks
+  #decision Checks Pass?
+    -> yes: Request Review
+    ~> no: Run CI Checks: "fix and push"
+  Request Review
+  #decision Approved?
+    -> yes: Merge
+    ~> no: Run CI Checks: "address comments"
+  Merge
+  #end Deployed`,
 
   benchmark: `---
 title: SaaS Onboarding Flow
@@ -446,7 +692,6 @@ title: SaaS Onboarding Flow
 
 @theme clean
 @direction TB
-@layout grid
 
 #start Create Account
 Complete Profile
@@ -491,72 +736,79 @@ Retry Connection
 Explore Solo
 #end Start Free Trial`,
 
-  'benchmark-dagre': `---
-title: SaaS Onboarding Flow (Dagre)
----
-
-@theme clean
-@direction TB
-@layout dagre
-
-#start Create Account
-Complete Profile
-
-#decision Profile complete?
-  -> 'Yes' Connect Integrations
-  -> 'No' Complete Profile
-
-Connect Integrations
-
-#decision Integrations working?
-  -> 'Yes' #circle Setup Complete
-  -> 'No' Review Integration Guide
-
-#circle Setup Complete
-
-#decision Ready to invite team?
-  -> 'Yes' Invite Team Members
-  -> 'No' Explore Solo
-
-Invite Team Members
-Run Team Walkthrough
-
-#decision Team onboarded?
-  -> 'Yes' Go Live
-  ~> 'No' Run Team Walkthrough
-
-Go Live
-#circle Now Live
-#end Onboarding Complete
-
-// Remediation path
-Review Integration Guide
-Check API Credentials
-Retry Connection
-
-#decision Connection successful?
-  -> 'Yes' #circle Setup Complete
-  ~> 'No' Review Integration Guide
-
-// Solo exploration path
-Explore Solo
-#end Start Free Trial`
+  minimal: `#start Hello
+  World
+  #decision Like it?
+    -> yes: #end Ship It
+    -> no: Try Again
+  Try Again -> World`
 };
 
 // ============================================================
-// Resolve initial content — URL hash takes priority over examples
-// (hash = encoded .flow handed off from the generator page)
+// Procedures. A hash handoff is a set; a bare hash is one .flow.
+// Refresh restores the last set from localStorage.
 // ============================================================
-let _initialValue = EXAMPLES.security;
-const _rawHash = window.location.hash.slice(1);
-if (_rawHash) {
-  try {
-    _initialValue = decodeURIComponent(_rawHash);
-    // Clean the hash from the URL so refresh doesn't re-load stale content
-    history.replaceState(null, '', '/editor');
-  } catch {
-    // Malformed hash — fall through to default example
+function titleOf(source) {
+  const fm = source.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (fm) {
+    const line = fm[1].match(/^title:\s*(.+)$/m);
+    if (line) return line[1].trim().replace(/^["']|["']$/g, '');
   }
+  const shape = source.match(/^#\w+\s+(.+)$/m);
+  return shape ? shape[1].trim() : 'Procedure';
+}
+
+function readHandoff(raw) {
+  if (!raw) return null;
+  if (raw.startsWith('handoff=')) {
+    try {
+      const key = decodeURIComponent(raw.slice('handoff='.length));
+      const data = JSON.parse(localStorage.getItem(key) || 'null');
+      if (data?.procedures?.length) return data.procedures;
+    } catch { /* ignore a bad handoff */ }
+    return null;
+  }
+  try {
+    const flow = decodeURIComponent(raw);
+    return [{ id: 'p1', title: titleOf(flow), flow }];
+  } catch {
+    return null;
+  }
+}
+
+function loadInitialProcedures() {
+  const raw = window.location.hash.slice(1);
+  const handed = readHandoff(raw);
+  if (handed) {
+    history.replaceState(null, '', location.pathname);
+    return handed;
+  }
+  if (!raw) {
+    try {
+      const saved = JSON.parse(localStorage.getItem('fs-project') || 'null');
+      if (saved?.procedures?.length) return saved.procedures;
+    } catch { /* first visit */ }
+  }
+  return [{ id: 'p1', title: titleOf(EXAMPLES.security), flow: EXAMPLES.security }];
+}
+
+let flowTabs = [];
+let activeTabIndex = 0;
+let switchFlowTab = () => {};
+let exportAllFlows = async () => {};
+
+function bindSubprocessLinks() {
+  const preview = document.getElementById('preview');
+  preview.querySelectorAll('.fs-node[data-shape="subprocess"]').forEach(node => {
+    const label = (node.textContent || '').replace(/\s+/g, ' ').trim();
+    const idx = flowTabs.findIndex((tab, i) => i !== activeTabIndex && tab.title === label);
+    if (idx < 0) return;
+    node.style.cursor = 'pointer';
+    node.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      switchFlowTab(idx);
+    });
+  });
 }
 
 // ============================================================
@@ -578,24 +830,8 @@ window.require.config({
 window.require(['vs/editor/editor.main'], function (monaco) {
   window._monaco = monaco;
 
-  monaco.languages.register({ id: 'flowscript' });
-
-  monaco.languages.setMonarchTokensProvider('flowscript', {
-    tokenizer: {
-      root: [
-        [/\/\/.*$/, 'comment'],
-        [/^---\s*$/, 'keyword'],
-        [/@(theme|direction|spacing|font|routing|corner-radius|connections|layout|line-jumps)\b/, 'keyword'],
-        [/@[a-zA-Z_]\w*/, 'variable'],
-        [/#(start|end|decision|process|subprocess|io|data|circle|note|group|lane|manual|delay)\b/, 'type'],
-        [/~>|->/, 'operator'],
-        [/"[^"]*"/, 'string'],
-        [/'[^']*'/, 'string'],
-        [/^[a-zA-Z_][\w-]*(?=\s*:)/, 'attribute.name'],
-        [/\b(yes|no|true|false)\b(?=\s*:)/, 'string'],
-      ],
-    },
-  });
+  // FlowScript language: highlighting, live rename, autocomplete, hints
+  installFlowScriptLanguage(monaco, fs);
 
   monaco.editor.defineTheme('flowscript-dark', {
     base: 'vs-dark',
@@ -648,8 +884,17 @@ window.require(['vs/editor/editor.main'], function (monaco) {
   const initialMonacoTheme = (document.documentElement.dataset.theme === 'light')
     ? 'flowscript-light' : 'flowscript-dark';
 
+  const initial = loadInitialProcedures();
+  flowTabs = initial.map((proc, i) => ({
+    id: proc.id || `p${i + 1}`,
+    title: proc.title || titleOf(proc.flow || ''),
+    model: monaco.editor.createModel(proc.flow || '', 'flowscript'),
+    view: null,
+  }));
+  activeTabIndex = 0;
+
   editor = monaco.editor.create(document.getElementById('editor'), {
-    value: _initialValue,
+    model: flowTabs[0].model,
     language: 'flowscript',
     theme: initialMonacoTheme,
     fontSize: 14,
@@ -667,16 +912,143 @@ window.require(['vs/editor/editor.main'], function (monaco) {
     cursorBlinking: 'smooth',
     bracketPairColorization: { enabled: false },
   });
+  attachFlowScriptEditor(monaco, editor, fs);
 
   editor.onDidChangeCursorPosition((e) => {
     highlightNodeAtLine(e.position.lineNumber);
   });
 
+  function persistProject() {
+    const procedures = flowTabs.map(tab => ({
+      id: tab.id,
+      title: tab.title,
+      flow: tab.model.getValue(),
+    }));
+    localStorage.setItem('fs-project', JSON.stringify({ procedures }));
+  }
+
+  function renderTabStrip() {
+    const bar = document.getElementById('tabstrip');
+    bar.innerHTML = '';
+    flowTabs.forEach((tab, i) => {
+      const btn = document.createElement('button');
+      btn.className = 'doctab' + (i === activeTabIndex ? ' active' : '');
+      btn.type = 'button';
+      btn.draggable = true;
+      const label = document.createElement('span');
+      label.className = 'tab-label';
+      label.textContent = tab.title;
+      btn.appendChild(label);
+      if (flowTabs.length > 1) {
+        const x = document.createElement('span');
+        x.className = 'tab-x';
+        x.textContent = '×';
+        x.addEventListener('click', (ev) => { ev.stopPropagation(); closeTab(i); });
+        btn.appendChild(x);
+      }
+      btn.addEventListener('click', () => switchFlowTab(i));
+      btn.addEventListener('dragstart', (ev) => ev.dataTransfer.setData('text/plain', String(i)));
+      btn.addEventListener('dragover', (ev) => ev.preventDefault());
+      btn.addEventListener('drop', (ev) => {
+        ev.preventDefault();
+        moveTab(Number(ev.dataTransfer.getData('text/plain')), i);
+      });
+      bar.appendChild(btn);
+    });
+    const add = document.createElement('button');
+    add.type = 'button';
+    add.className = 'tab-add';
+    add.textContent = '+';
+    add.title = 'New procedure';
+    add.addEventListener('click', addTab);
+    bar.appendChild(add);
+  }
+
+  function syncActiveTitle() {
+    const title = titleOf(editor.getValue());
+    flowTabs[activeTabIndex].title = title;
+    const label = document.querySelector(`#tabstrip .doctab:nth-child(${activeTabIndex + 1}) .tab-label`);
+    if (label) label.textContent = title;
+    persistProject();
+  }
+
+  switchFlowTab = function (i) {
+    if (!flowTabs[i] || !editor) return;
+    if (i !== activeTabIndex) {
+      flowTabs[activeTabIndex].view = editor.saveViewState();
+      flowTabs[activeTabIndex].title = titleOf(flowTabs[activeTabIndex].model.getValue());
+      activeTabIndex = i;
+      editor.setModel(flowTabs[i].model);
+      if (flowTabs[i].view) editor.restoreViewState(flowTabs[i].view);
+      editor.focus();
+    }
+    renderTabStrip();
+    doRender();
+    persistProject();
+  };
+
+  function closeTab(i) {
+    if (flowTabs.length === 1) return;
+    const [removed] = flowTabs.splice(i, 1);
+    if (activeTabIndex === i) {
+      activeTabIndex = Math.max(0, i - 1);
+      editor.setModel(flowTabs[activeTabIndex].model);
+    } else if (activeTabIndex > i) {
+      activeTabIndex--;
+    }
+    removed.model.dispose();
+    renderTabStrip();
+    doRender();
+    persistProject();
+  }
+
+  function addTab() {
+    const source = '---\ntitle: New procedure\n---\n\n#start Start\n#end End\n';
+    flowTabs.push({
+      id: 'p' + Date.now(),
+      title: 'New procedure',
+      model: monaco.editor.createModel(source, 'flowscript'),
+      view: null,
+    });
+    switchFlowTab(flowTabs.length - 1);
+  }
+
+  function moveTab(from, to) {
+    if (from === to || !flowTabs[from] || !flowTabs[to]) return;
+    const [tab] = flowTabs.splice(from, 1);
+    flowTabs.splice(to, 0, tab);
+    if (activeTabIndex === from) activeTabIndex = to;
+    else if (from < activeTabIndex && to >= activeTabIndex) activeTabIndex--;
+    else if (from > activeTabIndex && to <= activeTabIndex) activeTabIndex++;
+    renderTabStrip();
+    persistProject();
+  }
+
+  exportAllFlows = async () => {
+    const procedures = flowTabs.map(tab => ({ title: tab.title, flow: tab.model.getValue() }));
+    const res = await fetch('/ingest/export', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ procedures }),
+    });
+    if (!res.ok) return;
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'procedures.zip';
+    a.click();
+  };
+
   editor.onDidChangeModelContent(() => {
     clearTimeout(renderTimer);
-    renderTimer = setTimeout(doRender, 250);
+    renderTimer = setTimeout(() => {
+      syncActiveTitle();
+      doRender();
+    }, 250);
   });
 
+  renderTabStrip();
+  persistProject();
   doRender();
 });
 
@@ -699,6 +1071,7 @@ function doRender() {
   const t0 = performance.now();
   try {
     const svg = render(source, {
+      engine: 'v2',
       theme: resolveTheme(diagramThemeName),
       watermark: {
         lines:   ['Created with FlowScript', 'flowscript.foxanddoveconsulting.com'],
@@ -721,6 +1094,7 @@ function doRender() {
     const nodes = preview.querySelectorAll('.fs-node').length;
     const edges = preview.querySelectorAll('.fs-edge').length;
     status.textContent = `${nodes} nodes · ${edges} edges · ${elapsed}ms`;
+    bindSubprocessLinks();
 
     if (editor) highlightNodeAtLine(editor.getPosition().lineNumber);
   } catch (err) {
@@ -805,17 +1179,92 @@ document.getElementById('examples').addEventListener('change', (e) => {
 });
 
 // ============================================================
-// Export SVG
+// Export: the active procedure as SVG, PNG, image on the clipboard, or .flow
 // ============================================================
-document.getElementById('exportBtn').addEventListener('click', () => {
-  if (!lastSvg) return;
-  const blob = new Blob([lastSvg], { type: 'image/svg+xml' });
+document.getElementById('exportAllBtn').addEventListener('click', () => { exportAllFlows(); });
+
+const exportMenu = document.getElementById('exportMenu');
+document.getElementById('exportBtn').addEventListener('click', (ev) => {
+  ev.stopPropagation();
+  exportMenu.classList.toggle('open');
+});
+document.addEventListener('click', () => exportMenu.classList.remove('open'));
+
+function exportStem() {
+  const title = flowTabs[activeTabIndex]?.title || 'flowscript-diagram';
+  return title.trim().replace(/[^\w\- ]+/g, '').replace(/\s+/g, '-').toLowerCase() || 'flowscript-diagram';
+}
+
+function saveBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'flowscript-diagram.svg';
+  a.download = filename;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// The current SVG drawn onto a canvas at 2x, as a PNG blob.
+function svgToPng(scale = 2) {
+  return new Promise((resolve, reject) => {
+    const svgEl = new DOMParser().parseFromString(lastSvg, 'image/svg+xml').documentElement;
+    const w = parseFloat(svgEl.getAttribute('width') || svgEl.viewBox?.baseVal?.width || 800);
+    const h = parseFloat(svgEl.getAttribute('height') || svgEl.viewBox?.baseVal?.height || 600);
+    const canvas = document.createElement('canvas');
+    canvas.width = w * scale;
+    canvas.height = h * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    const url = URL.createObjectURL(new Blob([lastSvg], { type: 'image/svg+xml' }));
+    const img = new Image();
+    img.onload = () => {
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      canvas.toBlob(b => b ? resolve(b) : reject(new Error('toBlob failed')), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG load failed')); };
+    img.src = url;
+  });
+}
+
+function flashStatus(text) {
+  const el = document.getElementById('status');
+  el.textContent = text;
+  setTimeout(() => { if (el.textContent === text) el.textContent = ''; }, 2000);
+}
+
+document.getElementById('exportSvg').addEventListener('click', () => {
+  if (lastSvg) saveBlob(new Blob([lastSvg], { type: 'image/svg+xml' }), exportStem() + '.svg');
+});
+
+document.getElementById('exportPng').addEventListener('click', async () => {
+  if (!lastSvg) return;
+  try {
+    saveBlob(await svgToPng(), exportStem() + '.png');
+  } catch (err) {
+    flashStatus('PNG export failed');
+  }
+});
+
+document.getElementById('copyImage').addEventListener('click', async () => {
+  if (!lastSvg) return;
+  try {
+    const blob = await svgToPng();
+    if (navigator.clipboard?.write && window.ClipboardItem) {
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      flashStatus('Image copied');
+    } else {
+      saveBlob(blob, exportStem() + '.png');
+      flashStatus('Saved as PNG');
+    }
+  } catch (err) {
+    flashStatus('Copy image failed');
+  }
+});
+
+document.getElementById('exportFlow').addEventListener('click', () => {
+  if (!editor) return;
+  saveBlob(new Blob([editor.getValue()], { type: 'text/plain' }), exportStem() + '.flow');
 });
 
 // ============================================================
