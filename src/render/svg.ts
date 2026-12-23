@@ -72,7 +72,7 @@ export function renderSVG(doc: FlowDocument, routes: Map<string, RouteResult>, o
     renderDefs(theme),
     bgRect,
     renderLanes(doc, theme),
-    renderGroups(doc, theme),
+    renderGroups(doc, theme, routes),
     renderEdges(doc, routes, theme),
     renderNodes(doc, theme),
     ...(title ? [title] : []),
@@ -362,16 +362,59 @@ function renderLanes(doc: FlowDocument, theme: Theme): SvgElement {
   return el('g', { class: 'fs-lanes', 'data-lane-count': doc.lanes.length }, ...laneEls);
 }
 
-function renderGroups(doc: FlowDocument, theme: Theme): SvgElement {
+/**
+ * Where to put a group's title in its header strip (issue #71): centered,
+ * else left or right aligned, else just beside the edge that crosses the
+ * strip, so no arrow runs through the title. When the title only fits beside
+ * the edge by widening the box, `grow` says by how much on which side.
+ */
+function groupLabelSpot(
+  label: string, size: number, gx: number, gy: number, gw: number, headerHeight: number,
+  routes: Map<string, RouteResult>,
+): { x: number; anchor: 'start' | 'middle' | 'end'; growLeft: number; growRight: number } {
+  // Bold, letter-spacing 1: about 0.62em plus 1px per character.
+  const w = label.length * (size * 0.62 + 1);
+  const crossings: number[] = [];
+  for (const [, r] of routes) {
+    const pts = r.waypoints ?? [];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      if (a.x !== b.x) continue;
+      const y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+      if (y1 > gy && y0 < gy + headerHeight && a.x > gx && a.x < gx + gw) crossings.push(a.x);
+    }
+  }
+  const pad = 14, gap = 10;
+  const clearOf = (x0: number, x1: number) => crossings.every(cx => cx < x0 - gap || cx > x1 + gap);
+  const mid = gx + gw / 2;
+  if (clearOf(mid - w / 2, mid + w / 2)) return { x: mid, anchor: 'middle', growLeft: 0, growRight: 0 };
+  if (clearOf(gx + pad, gx + pad + w)) return { x: gx + pad, anchor: 'start', growLeft: 0, growRight: 0 };
+  if (clearOf(gx + gw - pad - w, gx + gw - pad)) return { x: gx + gw - pad, anchor: 'end', growLeft: 0, growRight: 0 };
+  // Beside the leftmost or rightmost crossing, on the roomier side, widening if needed.
+  const lo = Math.min(...crossings), hi = Math.max(...crossings);
+  const roomLeft = lo - gx, roomRight = gx + gw - hi;
+  if (roomLeft >= roomRight) {
+    const x = lo - gap;
+    return { x, anchor: 'end', growLeft: Math.max(0, gx + pad - (x - w)), growRight: 0 };
+  }
+  const x = hi + gap;
+  return { x, anchor: 'start', growLeft: 0, growRight: Math.max(0, x + w - (gx + gw - pad)) };
+}
+
+function renderGroups(doc: FlowDocument, theme: Theme, routes: Map<string, RouteResult>): SvgElement {
   if (doc.groups.length === 0) return el('g', {});
 
   const groupEls = doc.groups.map((group, index) => {
     if (group.x === undefined || group.y === undefined) return el('g', {});
 
-    const gx = group.x - (group.width ?? 200) / 2;
+    let gx = group.x - (group.width ?? 200) / 2;
     const gy = group.y - (group.height ?? 300) / 2;
-    const gw = group.width ?? 200;
+    let gw = group.width ?? 200;
     const gh = group.height ?? 300;
+    const headerHeight = 32;
+    const spot = groupLabelSpot(group.label, theme.group.labelFont.size, gx, gy, gw, headerHeight, routes);
+    gx -= spot.growLeft;
+    gw += spot.growLeft + spot.growRight;
 
     const colorIdx = index % theme.group.fills.length;
     const fill = group.style?.fill ?? theme.group.fills[colorIdx];
@@ -381,8 +424,6 @@ function renderGroups(doc: FlowDocument, theme: Theme): SvgElement {
     // Cycle through a set of group label colors
     const labelColors = theme.group.labelColors ?? ['#1e40af', '#166534', '#5b21b6', '#92400e'];
     const labelColor = labelColors[colorIdx % labelColors.length];
-
-    const headerHeight = 32;
 
     return el('g', {
       class: 'fs-group',
@@ -403,10 +444,11 @@ function renderGroups(doc: FlowDocument, theme: Theme): SvgElement {
         x: gx, y: gy + headerHeight - 8, width: gw, height: 8,
         fill: headerFill, stroke: 'none',
       }),
-      // Label
+      // Label: centered unless an edge runs through the title strip there.
       el('text', {
-        x: gx + gw / 2, y: gy + headerHeight / 2 + 2,
-        'text-anchor': 'middle',
+        x: spot.x,
+        'text-anchor': spot.anchor,
+        y: gy + headerHeight / 2 + 2,
         'dominant-baseline': 'central',
         'font-family': font.family,
         'font-size': font.size,

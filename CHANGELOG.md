@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Layout v2 with groups: each `#group` gets its own rows with room for its title, so group boxes no longer overlap; a group title moves aside (and the box widens if needed) when an arrow crosses its title strip; branch labels stay off group borders and title strips. (#71)
 - The diagram title is drawn on the diagram: `title`, `subtitle` and `author` from the `---` block, top left by default. `@title-position` (top-left, top-center, top-right, bottom-left, bottom-right, none) or the `titlePosition` render option moves or hides it, and the editors have a Title menu. (#30)
 - Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
 - An `@id` that starts a line now refers to its declared node.
