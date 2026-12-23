@@ -46,7 +46,7 @@ Input schema:
 {
   "title":     "string (optional)",
   "subtitle":  "string (optional)",
-  "theme":     "\"clean\" | \"clean-dark\" (optional, default clean)",
+  "theme":     "\"clean\" | \"clean-dark\" | \"indigo\" | \"mono\" | \"blueprint\" (optional, default clean)",
   "direction": "\"TB\" | \"LR\" | \"BT\" | \"RL\" (optional, default TB)",
   "nodes": [
     {
