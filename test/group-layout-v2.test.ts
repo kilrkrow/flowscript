@@ -1,5 +1,5 @@
 /**
- * Issue #71: v2 layout with several #group blocks (Guy's PSIM sample).
+ * Issue #71: v2 layout with several #group blocks (the PSIM sample).
  * Groups get their own rows, titles dodge the edges that cross their strip,
  * and branch labels stay off group borders and title strips.
  */
