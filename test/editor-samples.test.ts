@@ -14,9 +14,7 @@ import { render } from '../src/index.js';
 import { listThemes, resolveTheme } from '../src/themes/index.js';
 import { hasLanes, setDirective } from '../src/language/directives.js';
 import { TITLE_POSITIONS } from '../src/render/svg.js';
-import { routeViolations, routedEdges } from './helpers/route-invariants.js';
-import { joinedMergeArrival } from './helpers/joined-merge-78.js';
-import { sharedRightBranch, namesPair } from './helpers/shared-right-branch.js';
+import { routeViolations } from './helpers/route-invariants.js';
 
 const ROOT = join(import.meta.dir, '..');
 const PAGES = ['docs/editor.html', 'editor/index.html', 'server/ui/editor.html'];
@@ -81,15 +79,7 @@ describe('editor examples', () => {
       doc.directives = doc.directives.filter(d => d.key !== 'engine');
       doc.directives.push({ key: 'engine', value: 'v2' });
       layoutDocument(doc);
-      const routes = routeEdges(doc);
-      // A4 exception (issue #78): branches that share the line out of a TB
-      // decision's East tip share its port and that first stretch only.
-      const all = routedEdges(doc, routes);
-      const v = routeViolations(doc, routes).filter(x =>
-        !all.some(a => all.some(b => b !== a && namesPair(x, a, b) && sharedRightBranch(doc, routes, a, b))) &&
-        // A6 merge: a no-arrow join that ends on another edge into the same target.
-        !joinedMergeArrival(doc, routes, x));
-      expect(v).toEqual([]);
+      expect(routeViolations(doc, routeEdges(doc))).toEqual([]);
     });
   }
 });

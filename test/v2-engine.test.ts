@@ -14,8 +14,7 @@ import { routeEdges, findRoute } from '../src/layout/router.js';
 import { getPortForNodeShape } from '../src/layout/shape-ports.js';
 import type { FlowDocument, FlowEdge, FlowNode } from '../src/parser/ast.js';
 import type { RouteResult } from '../src/layout/router.js';
-import { routeViolations, edgeName, routedEdges } from './helpers/route-invariants.js';
-import { sharedRightBranch, namesPair } from './helpers/shared-right-branch.js';
+import { routeViolations, edgeName } from './helpers/route-invariants.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const FIXTURES = join(__dirname, 'fixtures');
@@ -90,10 +89,7 @@ function aestheticViolations(doc: FlowDocument, routes: Map<string, RouteResult>
   for (const [k, u] of use) {
     const id = k.split(':')[0];
     if ((degree.get(id) ?? 0) > 4) continue;   // more edges than sides: sharing is unavoidable
-    // A4 exception: in TB, 3+ branches of a decision share the East tip's line.
-    const sharedEast = k.endsWith(':E') && routedEdges(doc, routes).some((a, i, all) =>
-      all.some(b => b !== a && a.from === id && sharedRightBranch(doc, routes, a, b)));
-    if (u.out > 1 && !sharedEast) out.push(`${doc.nodes.get(id)!.label}: ${u.out} exits on side ${k.split(':')[1]}`);
+    if (u.out > 1) out.push(`${doc.nodes.get(id)!.label}: ${u.out} exits on side ${k.split(':')[1]}`);
     if (u.out > 0 && u.in > 0) out.push(`${doc.nodes.get(id)!.label}: side ${k.split(':')[1]} both exit and entry`);
   }
   // Correctness invariants; joins into one target (A6) are allowed to share.
@@ -130,9 +126,9 @@ describe("v2 engine: kilrkrow's Workplace Security SOP", () => {
   const node = (prefix: string) => [...doc.nodes.values()].find(n => n.label.startsWith(prefix))!;
   const edge = (a: string, b: string) => doc.edges.find(e => e.from === node(a).id && e.to === node(b).id)!;
 
-  it('side-step (A7): "no" leaves the E tip and lands on the top center of "Employee registers"', () => {
+  it('side-step (A7): "no" leaves the W tip and lands on the top center of "Employee registers"', () => {
     const p = pts(doc, routes, edge('Pre-registered', 'Employee registers'));
-    expect(sideAt(node('Pre-registered'), p[0])).toBe('E');
+    expect(sideAt(node('Pre-registered'), p[0])).toBe('W');
     expect(sideAt(node('Employee registers'), p[p.length - 1])).toBe('N');
     expect(p.length).toBe(3); // one bend
   });
@@ -141,8 +137,8 @@ describe("v2 engine: kilrkrow's Workplace Security SOP", () => {
     expect(node('Employee registers').y).toBe(node('Show government ID').y);
     const p = pts(doc, routes, edge('Employee registers', 'Show government ID'));
     expect(p.length).toBe(2); // one straight horizontal
-    expect(sideAt(node('Employee registers'), p[0])).toBe('W');
-    expect(sideAt(node('Show government ID'), p[1])).toBe('E');
+    expect(sideAt(node('Employee registers'), p[0])).toBe('E');
+    expect(sideAt(node('Show government ID'), p[1])).toBe('W');
   });
 
   it('columns (A3): "yes" runs straight down to "Show government ID"', () => {
