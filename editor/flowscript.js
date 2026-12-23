@@ -578,6 +578,7 @@ class Parser {
     if (!label) {
       label = shape.charAt(0).toUpperCase() + shape.slice(1);
     }
+    const isExistingNode = this.nodeExistsByLabel(label);
     const nodeId = this.ensureNode(label, shape, shapeToken.line);
     if (firstTok && lastTok)
       this.noteLabel(nodeId, firstTok, lastTok, "definition");
@@ -586,9 +587,11 @@ class Parser {
       const node = this.doc.nodes.get(nodeId);
       node.style = { ...node.style, ...style };
     }
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
     this.parseInlineConnections(nodeId);
-    if (this.implicitPrev && shape !== "start") {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && shape !== "start" && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = shape === "end" ? null : nodeId;
     if (shape === "decision") {
@@ -596,6 +599,8 @@ class Parser {
       if (branchCount > 0) {
         this.implicitPrev = null;
       }
+    } else {
+      this.parseIndentedArrows(nodeId);
     }
     return nodeId;
   }
@@ -613,16 +618,18 @@ class Parser {
       node.style = { ...node.style, ...style };
     }
     const hasExplicitConnection = this.isArrow(this.peek().type);
+    const prev = this.implicitPrev;
     this.parseInlineConnections(nodeId);
     const isReferenceLine = isExistingNode && hasExplicitConnection;
-    if (this.implicitPrev && !isReferenceLine) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     if (hasExplicitConnection) {
       this.implicitPrev = null;
     } else {
       this.implicitPrev = nodeId;
     }
+    this.parseIndentedArrows(nodeId);
     return nodeId;
   }
   parseAtIdLine() {
@@ -641,12 +648,15 @@ class Parser {
       label = labelTok.value;
     }
     let nodeId;
+    let isExistingNode;
     if (!hasShape && !label && this.idMap.has(atId)) {
       nodeId = this.idMap.get(atId);
+      isExistingNode = true;
       this.noteAlias(idToken, nodeId, "reference");
     } else {
       if (!label)
         label = atId;
+      isExistingNode = this.nodeExistsByLabel(label);
       nodeId = this.ensureNode(label, shape, idToken.line);
       this.idMap.set(atId, nodeId);
       this.noteAlias(idToken, nodeId, "definition");
@@ -658,11 +668,14 @@ class Parser {
       const node = this.doc.nodes.get(nodeId);
       node.style = { ...node.style, ...style };
     }
+    const prev = this.implicitPrev;
+    const isReferenceLine = isExistingNode && this.isArrow(this.peek().type);
     this.parseInlineConnections(nodeId);
-    if (this.implicitPrev) {
-      this.addEdge(this.implicitPrev, nodeId);
+    if (prev && !isReferenceLine) {
+      this.addEdge(prev, nodeId);
     }
     this.implicitPrev = nodeId;
+    this.parseIndentedArrows(nodeId);
     return nodeId;
   }
   parseInlineConnections(fromId) {
@@ -680,7 +693,10 @@ class Parser {
           const isShortCondition = maybeCondition.length <= 10 && !this.nodeExistsByLabel(maybeCondition);
           if (isShortCondition) {
             this.advance();
-            if (this.peek().type === "COLON") {
+            const next = this.tokens[this.pos + 1];
+            const after = this.tokens[this.pos + 2];
+            const isTargetWithLabel = next?.type === "STRING" && (!after || after.type === "NEWLINE" || after.type === "EOF" || after.type === "COMMA" || after.type === "COMMENT");
+            if (this.peek().type === "COLON" && !isTargetWithLabel) {
               this.advance();
               condition = maybeCondition;
             } else {
@@ -753,6 +769,31 @@ class Parser {
       }
       break;
     }
+  }
+  parseIndentedArrows(parentId) {
+    let count = 0;
+    while (this.peek().type === "NEWLINE")
+      this.advance();
+    while (this.peek().type === "INDENT") {
+      const indentPos = this.pos;
+      this.advance();
+      if (count > 0 && this.peek().type === "COMMENT") {
+        while (this.peek().type === "NEWLINE" || this.peek().type === "COMMENT")
+          this.advance();
+        continue;
+      }
+      if (!this.isArrow(this.peek().type)) {
+        this.pos = indentPos;
+        break;
+      }
+      this.parseInlineConnections(parentId);
+      count++;
+      while (this.peek().type === "NEWLINE" || this.peek().type === "COMMENT")
+        this.advance();
+    }
+    if (count > 0)
+      this.implicitPrev = null;
+    return count;
   }
   parseDecisionBranches(decisionId) {
     let branchCount = 0;

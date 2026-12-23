@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How FlowScript works, click by click</title>
+<meta name="description" content="Every click it takes to turn a written procedure, or steps you know by heart, into a flowchart with FlowScript.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#141416;background:#ffffff;font-size:17px;line-height:1.55}
+a{color:#1d7a80}a:hover{color:#125459}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;letter-spacing:-0.01em}
+p{margin:0}
+nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:16px max(20px,5vw);border-bottom:1px solid #e4e7e8}
+.logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;color:#141416;text-decoration:none}
+.logo span{color:#1d7a80}
+main{max-width:980px;margin:0 auto;padding:36px max(20px,5vw) 64px}
+.lead{font-size:18px;color:#3a4245;margin-top:10px;max-width:640px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px;max-width:720px}
+.pick{font:inherit;text-align:left;background:#ffffff;color:#141416;border:2px solid #dfe3e4;border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px}
+.pick strong{display:block;font-size:16px}
+.pick span{display:block;font-size:14px;color:#4d5558}
+.pick[aria-pressed="true"]{border-color:#1d7a80;background:#e3f3f2}
+.facts{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:24px;font-size:15px;color:#2f3739}
+.facts b{font-family:'Space Grotesk',sans-serif;font-size:18px;color:#141416}
+.walk{margin-top:16px;border:1px solid #e4e7e8;border-radius:14px;padding:20px}
+.progress{font-size:14px;color:#4d5558}
+.say{font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;margin-top:6px}
+.detail{color:#3a4245;margin-top:6px;max-width:680px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+.btn{display:inline-block;background:#1d7a80;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;border:0;font:inherit;font-weight:600;cursor:pointer;min-height:44px;box-sizing:border-box}
+.btn:hover{background:#125459;color:#ffffff}
+.btn.quiet{background:#f2f4f4;color:#141416}
+.btn.quiet:hover{background:#e4e7e8;color:#141416}
+.btn[disabled]{opacity:.4;cursor:default}
+.note{font-size:14px;color:#4d5558;margin-top:12px;max-width:680px}
+
+/* A drawing of the generator page, in its own colours. */
+.screen{margin-top:16px;background:#0f0f1a;color:#d4d4e8;border-radius:12px;overflow:hidden;font-size:13px;border:1px solid #2e2e4a}
+.s-bar{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #2e2e4a;background:#1a1a2e}
+.s-bar b{font-size:15px}
+.s-bar small{color:#6868a0}
+.s-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.s-left{padding:16px 14px;display:flex;flex-direction:column;gap:12px;border-right:1px solid #2e2e4a}
+.s-right{padding:16px 14px;display:flex;flex-direction:column;gap:10px}
+.s-box{border:1px solid #2e2e4a;border-radius:8px;padding:10px;background:#1a1a2e}
+.s-label{color:#6868a0;font-size:12px;margin-bottom:4px}
+.s-field{background:#0f0f1a;border:1px solid #2e2e4a;border-radius:6px;padding:7px 9px;min-height:16px}
+.s-tabs{display:flex;border-bottom:1px solid #2e2e4a}
+.s-tab{padding:7px 10px;color:#6868a0;border-bottom:2px solid transparent;margin-bottom:-1px}
+.s-tab.on{color:#7c6af7;border-bottom-color:#7c6af7}
+.s-text{background:#0f0f1a;border:1px solid #2e2e4a;border-radius:6px;padding:8px 10px;min-height:92px;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:12px;line-height:1.5}
+.s-text .ph{color:#6868a0}
+.s-drop{border:2px dashed #2e2e4a;border-radius:8px;padding:18px 10px;text-align:center;color:#6868a0}
+.s-drop .fname{color:#d4d4e8;margin-top:6px;font-weight:600}
+.s-primary{background:#7c6af7;color:#ffffff;border-radius:6px;padding:9px;text-align:center;font-weight:600}
+.s-primary.off{opacity:.45}
+.s-small{display:inline-block;border:1px solid #2e2e4a;border-radius:6px;padding:5px 9px}
+.s-muted{color:#6868a0}
+.s-check{display:flex;gap:10px;align-items:flex-start;border:1px solid #2e2e4a;border-radius:6px;padding:10px}
+.s-tick{width:14px;height:14px;border:1.5px solid #6868a0;border-radius:3px;flex:0 0 auto;margin-top:2px;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1}
+.s-tick.on{background:#7c6af7;border-color:#7c6af7;color:#ffffff}
+.s-thumb{background:#ffffff;border-radius:8px;padding:8px;display:flex;justify-content:center}
+.s-thumb img{max-width:100%;max-height:260px;height:auto}
+.s-caret{display:inline-block;width:1px;height:1em;background:#d4d4e8;vertical-align:text-bottom;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* Where to click */
+.hit{position:relative;display:block;border-radius:8px;box-shadow:0 0 0 3px #ffb020;animation:pulse 1.4s ease-in-out infinite}
+.hit.inline{display:inline-block}
+.tap{position:absolute;right:6px;top:-13px;background:#ffb020;color:#141416;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;z-index:1}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 3px #ffb020}50%{box-shadow:0 0 0 6px rgba(255,176,32,.45)}}
+@media (prefers-reduced-motion:reduce){.hit,.s-caret{animation:none}}
+@media (max-width:640px){
+  h1{font-size:30px!important}
+  main{padding-top:24px}
+  .picks{grid-template-columns:1fr}
+  .s-body{grid-template-columns:1fr}
+  .s-left{border-right:0;border-bottom:1px solid #2e2e4a}
+  .say{font-size:20px}
+  .walk{padding:16px}
+}
+</style>
+</head>
+<body>
+<nav>
+<a class="logo" href="/">Flow<span>Script</span></a>
+<a href="/try/" style="color:#141416;text-decoration:none;font-size:15px">Back</a>
+</nav>
+
+<main>
+<h1 style="font-size:40px;line-height:1.1">Here's exactly how it works.</h1>
+<p class="lead">Pick what you have. We'll show you every click, so you know what you're in for before you start.</p>
+
+<div class="picks" role="group" aria-label="What do you have?">
+<button class="pick" type="button" data-walk="doc" aria-pressed="true"><strong>I have a written document</strong><span>A PDF, Word file or similar</span></button>
+<button class="pick" type="button" data-walk="typed" aria-pressed="false"><strong>I know the steps</strong><span>They just aren't written down yet</span></button>
+</div>
+
+<div class="facts" id="facts"></div>
+
+<section class="walk" aria-live="polite">
+<p class="progress" id="progress"></p>
+<p class="say" id="say"></p>
+<p class="detail" id="detail"></p>
+<div id="screen"></div>
+<div class="row">
+<button class="btn quiet" type="button" id="prev">Back</button>
+<button class="btn" type="button" id="next">Next</button>
+<button class="btn quiet" type="button" id="replay" hidden>Show the typing again</button>
+</div>
+</section>
+<p class="note">These screens are drawings of the real generator page, with the same buttons and words. Times are our estimate for someone taking their time, not a race.</p>
+</main>
+
+<script>
+  // ── The generator page, drawn. Every label here matches server/ui/index.html. ──
+  function screen(o) {
+    const hit = (id, html, inline) => o.hit === id
+      ? '<span class="hit' + (inline ? ' inline' : '') + '">' + html + '<span class="tap">' + (o.tap || 'Click here') + '</span></span>'
+      : html;
+    let key = '<div class="s-box">' + hit('key', '<div>▸ <b>Drawing your own document? Add an AI key (optional)</b></div>') + '</div>';
+    if (o.key === 'open' || o.key === 'filled') {
+      key = '<div class="s-box"><div>▾ <b>Drawing your own document? Add an AI key (optional)</b></div>'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">'
+        + '<div><div class="s-label">Provider</div>' + hit('provider', '<div class="s-field">Claude (Anthropic) ▾</div>') + '</div>'
+        + '<div><div class="s-label">Model</div><div class="s-field">(leave as is)</div></div></div>'
+        + '<div style="margin-top:10px"><div class="s-label">API key</div>'
+        + hit('keyfield', '<div class="s-field">' + (o.key === 'filled' ? '••••••••••••••••' : '<span class="s-muted">Paste your key (optional)</span>') + '</div>')
+        + '</div></div>';
+    }
+    const tabs = '<div class="s-tabs"><span class="s-tab' + (o.tab !== 'file' ? ' on' : '') + '">Paste Text</span>'
+      + hit('filetab', '<span class="s-tab' + (o.tab === 'file' ? ' on' : '') + '">Upload File</span>', true) + '</div>';
+    const input = o.tab === 'file'
+      ? '<div><div class="s-label">Upload document (PDF, DOCX, TXT, MD, RTF)</div>'
+        + hit('drop', '<div class="s-drop">Drop file here or click to browse' + (o.file ? '<div class="fname">' + o.file + '</div>' : '') + '</div>') + '</div>'
+      : '<div><div class="s-label">Paste SOP or procedure text</div>'
+        + hit('text', '<div class="s-text" id="typed">' + (o.text ? esc(o.text) : '<span class="ph">1. Receive alert…</span>') + '</div>') + '</div>';
+    const off = o.mainOff ?? !(o.text || o.file);
+    const main = hit('main', '<div class="s-primary' + (off ? ' off' : '') + '">' + (o.main || 'Find procedures') + '</div>');
+    const intro = '<div class="s-box s-muted">New here? Press <b>Load sample</b> below to see three example procedures turned into flowcharts. No key and no account needed.</div>';
+    const left = '<div class="s-left">' + intro + key + tabs + input + main + '<div><span class="s-small">Load sample</span></div></div>';
+    let right = '<div class="s-muted" style="padding:30px 0;text-align:center">Your flowchart will show up here.</div>';
+    if (o.right === 'list') {
+      right = '<div class="s-muted">' + o.listHead + '</div>'
+        + '<div class="s-check">' + hit('tick', '<span class="s-tick' + (o.ticked ? ' on' : '') + '">' + (o.ticked ? '✓' : '') + '</span>', true)
+        + '<div style="flex:1"><div class="s-field">' + o.listTitle + '</div><div class="s-muted" style="margin-top:4px">' + o.listPreview + '</div></div></div>';
+    }
+    if (o.right === 'done') {
+      right = '<div class="s-muted">' + o.doneHead + '</div><b>' + o.doneTitle + '</b>'
+        + '<div class="s-thumb"><img src="' + o.img + '" alt="' + o.alt + '"></div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:10px 6px;padding-top:4px"><span class="s-small">Edit in editor</span>'
+        + hit('export', '<span class="s-small">Export all</span>', true) + '<span class="s-small">Change selection</span></div>';
+    }
+    return '<div class="screen"><div class="s-bar"><b>FlowScript</b><small>SOP → Diagram</small></div>'
+      + '<div class="s-body">' + left + '<div class="s-right">' + right + '</div></div></div>';
+  }
+
+  // ── The two walkthroughs. Clicks are counted per step. ──
+  const FILE = 'visitor-check-in-policy.pdf';
+  const VISITOR_LIST = { right: 'list', listHead: '1 section. 1 suggested. Edit a title if it is wrong. Up to 3 diagrams per request.', listTitle: 'Visitor check-in', listPreview: 'Greet the visitor at the front desk and ask for photo ID…' };
+  const OFFICE = '1. Unlock the front door.\n2. Turn off the alarm.\n3. Turn on the lights.\n4. Check the voicemail.';
+  const OFFICE_LIST = { right: 'list', listHead: '1 section. 0 suggested. Edit a title if it is wrong. Up to 3 diagrams per request.', listTitle: '1. Unlock the front door.', listPreview: 'Unlock the front door. Turn off the alarm…' };
+  const SAVE = { say: 'That\'s it. Here\'s your flowchart.', detail: 'Click it to see it bigger. Click Export all to save it to your computer as a picture.', clicks: 1 };
+  const WALKS = {
+    doc: {
+      facts: '<span><b>10</b> clicks and one paste, saving included</span><span><b>About 3 to 4 minutes</b>, plus the wait while the AI reads your document</span>',
+      end: { href: '/generate/#key', label: 'Open the generator' },
+      note: 'This one needs an AI key from Claude, OpenAI or Grok, because an AI reads your document. If you don\'t have one yet, you\'ll make an account on their website first, which takes longer. Your provider bills you for what you use. The hosted version, coming later, won\'t need a key.',
+      steps: [
+        { say: 'Open the generator page.', detail: 'It\'s the button at the end of this walkthrough. Say your company\'s visitor check-in policy is a PDF on your computer.', clicks: 1, s: { tab: 'text' } },
+        { say: 'Click "Add an AI key".', detail: 'It\'s the line near the top that starts with "Drawing your own document?"', clicks: 1, s: { tab: 'text', hit: 'key' } },
+        { say: 'Pick your AI company.', detail: 'Click the Provider list and choose Claude, OpenAI or Grok. If yours is already showing, skip this.', clicks: 2, s: { key: 'open', tab: 'text', hit: 'provider', tap: 'Click, then choose' } },
+        { say: 'Click the API key box and paste your key.', detail: 'Your key stays in this browser tab and is never saved.', clicks: 1, s: { key: 'open', tab: 'text', hit: 'keyfield', tap: 'Click, then paste' } },
+        { say: 'Click the Upload File tab.', detail: '', clicks: 1, s: { key: 'filled', tab: 'text', hit: 'filetab' } },
+        { say: 'Drag your PDF onto the dashed box.', detail: 'Or click the box and pick the file from your computer. Word, plain text, Markdown and RTF files work too.', clicks: 1, s: { key: 'filled', tab: 'file', hit: 'drop', tap: 'Drop it here' } },
+        { say: 'Click Find procedures.', detail: 'FlowScript looks through your document for the procedures in it.', clicks: 1, s: { key: 'filled', tab: 'file', file: FILE, hit: 'main' } },
+        { say: 'Check the list, then click Generate.', detail: 'The procedures FlowScript suggests are already ticked. Then wait while the AI reads them. This is the only wait.', clicks: 1, s: Object.assign({ key: 'filled', tab: 'file', file: FILE, main: 'Generate 1 diagram', mainOff: false, hit: 'main', ticked: true }, VISITOR_LIST) },
+        Object.assign({}, SAVE, { s: { key: 'filled', tab: 'file', file: FILE, main: 'Generate 1 diagram', mainOff: false, right: 'done', hit: 'export', tap: 'Save it', doneHead: '1 of 1 ready.', doneTitle: 'Visitor check-in', img: '/assets/visitor-access.svg', alt: 'Flowchart of the visitor check-in policy, with two yes-or-no questions' } }),
+      ],
+    },
+    typed: {
+      facts: '<span><b>6</b> clicks and some typing, saving included</span><span><b>About 2 to 3 minutes</b></span><span>No account, no AI key</span>',
+      end: { href: '/generate/', label: 'Open the generator' },
+      note: 'Without an AI key, FlowScript draws your steps in order, one box after another. With a key, an AI reads your words and turns your "if" steps into yes-or-no forks.',
+      steps: [
+        { say: 'Open the generator page.', detail: 'It\'s the button at the end of this walkthrough. The Paste Text box is already open. Say you\'re writing down how to open the office in the morning.', clicks: 1, s: { tab: 'text' } },
+        { say: 'Click in the big box.', detail: '', clicks: 1, s: { tab: 'text', hit: 'text' } },
+        { say: 'Type your steps, one per line.', detail: 'Write them the way you\'d tell a new coworker.', clicks: 0, type: OFFICE, s: { tab: 'text', text: ' ' } },
+        { say: 'Click Find procedures.', detail: '', clicks: 1, s: { tab: 'text', text: OFFICE, hit: 'main' } },
+        { say: 'Tick the box next to your steps.', detail: 'FlowScript lists what it found. A short list of steps isn\'t ticked for you, so tick it.', clicks: 1, s: Object.assign({ tab: 'text', text: OFFICE, main: 'Generate diagrams', mainOff: true, ticked: false, hit: 'tick' }, OFFICE_LIST) },
+        { say: 'Click Generate 1 diagram.', detail: '', clicks: 1, s: Object.assign({ tab: 'text', text: OFFICE, main: 'Generate 1 diagram', mainOff: false, hit: 'main', ticked: true }, OFFICE_LIST) },
+        Object.assign({}, SAVE, { s: { tab: 'text', text: OFFICE, main: 'Generate 1 diagram', mainOff: false, right: 'done', hit: 'export', tap: 'Save it', doneHead: '1 diagram built from the text alone. Add your model key for a real extraction.', doneTitle: '1. Unlock the front door.', img: '/assets/office-opening.svg', alt: 'Flowchart of the four office opening steps, one after another' } }),
+      ],
+    },
+  };
+
+  let walk = 'doc';
+  let at = 0;
+  let typing = null;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  // Simulated keystrokes, a little slower than a confident typist.
+  function typeOut(text) {
+    clearInterval(typing);
+    const box = document.getElementById('typed');
+    if (!box) return;
+    if (reduced) { box.innerHTML = esc(text); return; }
+    let i = 0;
+    box.innerHTML = '<span class="s-caret"></span>';
+    typing = setInterval(() => {
+      i++;
+      box.innerHTML = esc(text.slice(0, i)) + '<span class="s-caret"></span>';
+      if (i >= text.length) clearInterval(typing);
+    }, 70);
+  }
+
+  function show() {
+    const w = WALKS[walk];
+    const step = w.steps[at];
+    const last = at === w.steps.length - 1;
+    const sofar = w.steps.slice(0, at + 1).reduce((n, s) => n + s.clicks, 0);
+    document.getElementById('facts').innerHTML = w.facts;
+    document.getElementById('progress').textContent = 'Step ' + (at + 1) + ' of ' + w.steps.length + ' · ' + sofar + ' click' + (sofar === 1 ? '' : 's') + ' so far';
+    document.getElementById('say').textContent = step.say;
+    document.getElementById('detail').textContent = step.detail;
+    let html = screen(step.s);
+    if (last) html += '<p class="note">' + w.note + '</p><div class="row"><a class="btn" href="' + w.end.href + '">' + w.end.label + '</a></div>';
+    document.getElementById('screen').innerHTML = html;
+    document.getElementById('prev').disabled = at === 0;
+    document.getElementById('next').hidden = last;
+    document.getElementById('replay').hidden = !step.type;
+    clearInterval(typing);
+    if (step.type) typeOut(step.type);
+  }
+
+  document.getElementById('prev').addEventListener('click', () => { if (at > 0) { at--; show(); } });
+  document.getElementById('next').addEventListener('click', () => { at++; show(); });
+  document.getElementById('replay').addEventListener('click', () => typeOut(WALKS[walk].steps[at].type));
+  document.querySelectorAll('.pick').forEach(b => b.addEventListener('click', () => {
+    walk = b.dataset.walk;
+    at = 0;
+    document.querySelectorAll('.pick').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    show();
+  }));
+  if (location.hash === '#typed') document.querySelector('[data-walk="typed"]').click();
+  else show();
+</script>
+</body>
+</html>

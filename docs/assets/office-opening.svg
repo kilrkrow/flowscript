@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0.060000000000002274 0 277.88 664" width="277.88" height="664" class="fs-diagram">
+  <defs>
+    <marker id="fs-arrow" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#5a5a62" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-yes" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#2e7d32" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-no" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#c62828" class="fs-arrow-head"/>
+    </marker>
+    <marker id="fs-arrow-retry" markerWidth="10" markerHeight="8" refX="9" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 Z" fill="#7e57c2" class="fs-arrow-head"/>
+    </marker>
+    <filter id="fs-shadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#00000018"/>
+    </filter>
+  </defs>
+  <g/>
+  <g/>
+  <g/>
+  <g class="fs-edges">
+    <g class="fs-edge" data-from="n1" data-to="n2">
+      <path d="M139,84 L139,148" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n2" data-to="n3">
+      <path d="M139,192 L139,256" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n3" data-to="n4">
+      <path d="M139,300 L139,364" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n4" data-to="n5">
+      <path d="M139,408 L139,472" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+    <g class="fs-edge" data-from="n5" data-to="n6">
+      <path d="M139,516 L139,580" fill="none" stroke="#5a5a62" stroke-width="1.5" marker-end="url(#fs-arrow)" class="fs-edge-path"/>
+    </g>
+  </g>
+  <g class="fs-nodes">
+    <g class="fs-node" data-node-id="n1" data-shape="start" data-line="5">
+      <g filter="url(#fs-shadow)">
+        <rect x="49" y="40" width="180" height="44" rx="22" fill="#d4edda" stroke="#4caf50" stroke-width="1.2"/>
+      </g>
+      <text x="139" y="62" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#2e7d32" class="fs-label">Start</text>
+    </g>
+    <g class="fs-node" data-node-id="n2" data-shape="process" data-line="6">
+      <g filter="url(#fs-shadow)">
+        <rect x="40.06" y="148" width="197.88" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="139" y="170" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Unlock the front door.</text>
+    </g>
+    <g class="fs-node" data-node-id="n3" data-shape="process" data-line="7">
+      <g filter="url(#fs-shadow)">
+        <rect x="49" y="256" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="139" y="278" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Turn off the alarm.</text>
+    </g>
+    <g class="fs-node" data-node-id="n4" data-shape="process" data-line="8">
+      <g filter="url(#fs-shadow)">
+        <rect x="49" y="364" width="180" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="139" y="386" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Turn on the lights.</text>
+    </g>
+    <g class="fs-node" data-node-id="n5" data-shape="process" data-line="9">
+      <g filter="url(#fs-shadow)">
+        <rect x="47.60000000000001" y="472" width="182.79999999999998" height="44" rx="6" fill="#ffffff" stroke="#d0d0d6" stroke-width="1.2"/>
+      </g>
+      <text x="139" y="494" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#28251D" class="fs-label">Check the voicemail.</text>
+    </g>
+    <g class="fs-node" data-node-id="n6" data-shape="end" data-line="10">
+      <g filter="url(#fs-shadow)">
+        <rect x="49" y="580" width="180" height="44" rx="22" fill="#eceff1" stroke="#78909c" stroke-width="1.2"/>
+      </g>
+      <text x="139" y="602" text-anchor="middle" dominant-baseline="central" font-family="'Inter', system-ui, sans-serif" font-size="13" font-weight="500" fill="#37474f" class="fs-label">End</text>
+    </g>
+  </g>
+  <g/>
+</svg>

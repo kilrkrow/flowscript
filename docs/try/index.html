@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try FlowScript</title>
+<meta name="description" content="Tell us where you're at, and we'll show you the best way to try FlowScript.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;700&amp;display=swap" rel="stylesheet">
+<style>
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Inter,system-ui,sans-serif;color:#141416;background:#ffffff;font-size:17px;line-height:1.55}
+a{color:#1d7a80}a:hover{color:#125459}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;margin:0;letter-spacing:-0.01em}
+p{margin:0}
+nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:18px max(24px,5vw);border-bottom:1px solid #e4e7e8}
+.logo{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:22px;color:#141416;text-decoration:none}
+.logo span{color:#1d7a80}
+main{max-width:1000px;margin:0 auto;padding:48px max(24px,5vw) 72px}
+.lead{font-size:19px;color:#3a4245;max-width:640px;margin-top:12px}
+.choices{display:grid;gap:12px;margin-top:28px;max-width:720px}
+.choice{display:block;text-decoration:none;text-align:left;font:inherit;color:#141416;background:#ffffff;border:2px solid #dfe3e4;border-radius:12px;padding:16px 18px;cursor:pointer;min-height:44px}
+.choice:hover,.choice:focus-visible{border-color:#1d7a80;outline:none;color:#141416}
+.choice strong{display:block;font-size:18px}
+.choice span{display:block;color:#4d5558;font-size:15px;margin-top:2px}
+.panel{display:none;margin-top:36px}
+.panel.on{display:block}
+.btn{display:inline-block;background:#1d7a80;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:600;border:0;font:inherit;font-weight:600;cursor:pointer}
+.btn:hover{color:#ffffff;background:#125459}
+.btn.quiet{background:#f2f4f4;color:#141416}
+.btn.quiet:hover{background:#e4e7e8;color:#141416}
+.btn[disabled]{opacity:.4;cursor:default}
+.back{background:none;border:0;font:inherit;color:#1d7a80;cursor:pointer;padding:0;margin-top:20px}
+.slide{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:28px;align-items:start;margin-top:20px}
+.steps{background:#fbfaf6;border:1px solid #e4e1d6;border-radius:12px;padding:22px;font-size:16px;display:grid;gap:8px}
+.diagram{background:#ffffff;border:1px solid #dfe3e4;border-radius:12px;padding:16px;display:flex;justify-content:center}
+.diagram img{width:100%;max-width:420px;height:auto}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.caption{font-size:18px;color:#2f3739}
+.counter{font-size:14px;color:#4d5558;margin-top:28px}
+.nav-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.next-list{display:grid;gap:12px;margin-top:16px;max-width:640px}
+.note{font-size:15px;color:#4d5558;margin-top:14px;max-width:640px}
+@media (max-width:640px){h1{font-size:32px!important}}
+</style>
+</head>
+<body>
+<nav>
+<a class="logo" href="/">Flow<span>Script</span></a>
+<a href="/" style="color:#141416;text-decoration:none;font-size:15px">Back to the homepage</a>
+</nav>
+
+<main>
+<h1 style="font-size:44px;line-height:1.1">Let's find the best way for you to try it.</h1>
+<p class="lead">Pick the one that sounds most like you. There are no wrong answers.</p>
+
+<div class="choices">
+<a class="choice" href="/start/"><strong>I'm new to this</strong><span>Show me every click first, then let me try it myself.</span></a>
+<a class="choice" href="/editor.html"><strong>I'm comfortable with flowcharts</strong><span>Open the live editor: write a flowchart as plain text and watch it draw as you type. No key needed.</span></a>
+<a class="choice" href="/generate/#key"><strong>I know what an API key is</strong><span>Bring a key from Claude, OpenAI or Grok and draw your own documents. Your provider bills you.</span></a>
+</div>
+<p class="note">Rather run it on your own server? <a href="/#deploy">Here's how</a>.</p>
+</main>
+</body>
+</html>

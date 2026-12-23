@@ -9,7 +9,7 @@
  *   LLM_BASE_URL           OpenAI-compatible base URL (default: https://api.openai.com/v1)
  *   LLM_MODEL              Model name (default: gpt-4o-mini)
  *   LLM_STUB=1             Build diagrams from the text. No model call.
- *   FLOW_PUBLIC=1          Public-site procedure cap (3) instead of self-hosted (10).
+ *   FLOW_PUBLIC=1          Public-site cap of 5 procedures per request (self-hosted: no limit).
  *   MAX_SOPS_PER_REQUEST   Override that cap.
  *   PORT                   HTTP port (default: 3000)
  */
@@ -26,7 +26,7 @@ const WATERMARK: WatermarkConfig = {
 };
 import { extractFromUrl, extractFromFile } from './extract.js';
 import { extractGraph, hasApiKey, locateProcedures, useStubGraph } from './llm.js';
-import { detectDocument, exportZip, generateProcedures, sopLimit, stubGraph } from './ingest.js';
+import { detectDocument, exportZip, generateProcedures, sopLimitJson, stubGraph } from './ingest.js';
 
 const PORT = parseInt(process.env.PORT ?? '3000', 10);
 const LANDING_HTML = readFileSync(join(import.meta.dir, 'ui/landing.html'), 'utf-8');
@@ -96,7 +96,7 @@ async function handleDetect(req: Request): Promise<Response> {
   }
   const locate = useStubGraph() ? undefined : locateProcedures;
   const segments = await detectDocument(text, locate);
-  return json({ segments, limit: sopLimit(), stub: useStubGraph() });
+  return json({ segments, limit: sopLimitJson(), stub: useStubGraph() });
 }
 
 async function handleIngestGenerate(req: Request): Promise<Response> {
@@ -139,7 +139,7 @@ const server = Bun.serve({
         apiKeySet: hasApiKey(),
         stub: useStubGraph(),
         model: process.env.LLM_MODEL ?? 'gpt-4o-mini',
-        sopLimit: sopLimit(),
+        sopLimit: sopLimitJson(),
       });
     }
 
