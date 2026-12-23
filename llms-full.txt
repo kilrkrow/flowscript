@@ -46,7 +46,7 @@ Input schema:
 {
   "title":     "string (optional)",
   "subtitle":  "string (optional)",
-  "theme":     "\"clean\" | \"clean-dark\" (optional, default clean)",
+  "theme":     "\"clean\" | \"clean-dark\" | \"indigo\" | \"mono\" | \"blueprint\" (optional, default clean)",
   "direction": "\"TB\" | \"LR\" | \"BT\" | \"RL\" (optional, default TB)",
   "nodes": [
     {
@@ -182,7 +182,7 @@ version: 2.1
 Directives configure the layout and renderer. All optional.
 
 ```
-@theme clean          # visual theme (clean is the only built-in default)
+@theme clean          # visual theme: clean (default), clean-dark, indigo, mono, blueprint
 @direction TB         # flow direction: TB (default), BT, LR, RL
 @routing orthogonal   # edge routing: orthogonal (default), bezier, polyline
 @line-jumps on        # Visio-style arc hops at crossings: on (default), off

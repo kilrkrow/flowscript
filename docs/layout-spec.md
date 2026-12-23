@@ -20,7 +20,7 @@ either engine's result.
 | `@engine classic` | old engine (grid / dagre + router) |
 | `@engine v2` | v2, even with non-orthogonal `@routing` |
 | `render(src, { engine: 'classic' })` | API override (wins over the directive) |
-| Editor "Layout" dropdown (or `?engine=classic` in the URL) | passes the option above |
+| Live editors | always pass `engine: 'v2'`; they offer no engine choice |
 
 Milestones: tag `milestone/layout-v2-optin` (commit 45b6c6c, v2 opt-in) and
 `milestone/layout-v2-default` (v2 default).
