@@ -161,7 +161,7 @@ function renderLanes(doc: FlowDocument, theme: Theme): SvgElement {
   const laneEls: (SvgElement | string)[] = [];
   const headerWidth = theme.lane.headerWidth;
   const font = theme.lane.labelFont;
-  const labelColors = ['#334155', '#854d0e', '#166534', '#5b21b6', '#9f1239'];
+  const labelColors = theme.lane.labelColors ?? ['#334155', '#854d0e', '#166534', '#5b21b6', '#9f1239'];
 
   // Compute overall Y extent from lane geometry
   let topY = Infinity, bottomY = -Infinity;
@@ -260,7 +260,7 @@ function renderGroups(doc: FlowDocument, theme: Theme): SvgElement {
     const headerFill = theme.group.headerFills[colorIdx];
     const font = theme.group.labelFont;
     // Cycle through a set of group label colors
-    const labelColors = ['#1e40af', '#166534', '#5b21b6', '#92400e'];
+    const labelColors = theme.group.labelColors ?? ['#1e40af', '#166534', '#5b21b6', '#92400e'];
     const labelColor = labelColors[colorIdx % labelColors.length];
 
     const headerHeight = 32;

@@ -23,6 +23,9 @@ export { jsonToFlow } from './compiler/json-to-flow.js';
 export type { JsonGraph, JsonNode, JsonEdge } from './compiler/json-to-flow.js';
 export { cleanTheme } from './themes/clean.js';
 export { cleanDarkTheme } from './themes/clean-dark.js';
+export { indigoTheme } from './themes/indigo.js';
+export { monoTheme } from './themes/mono.js';
+export { blueprintTheme } from './themes/blueprint.js';
 export { resolveTheme, listThemes } from './themes/index.js';
 export type { Theme } from './themes/clean.js';
 

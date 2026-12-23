@@ -6590,7 +6590,7 @@ function renderLanes(doc, theme) {
   const laneEls = [];
   const headerWidth = theme.lane.headerWidth;
   const font = theme.lane.labelFont;
-  const labelColors = ["#334155", "#854d0e", "#166534", "#5b21b6", "#9f1239"];
+  const labelColors = theme.lane.labelColors ?? ["#334155", "#854d0e", "#166534", "#5b21b6", "#9f1239"];
   let topY = Infinity, bottomY = -Infinity;
   for (const lane of doc.lanes) {
     if (lane.y === undefined || lane.height === undefined)
@@ -6693,7 +6693,7 @@ function renderGroups(doc, theme) {
     const stroke = group.style?.stroke ?? theme.group.strokes[colorIdx];
     const headerFill = theme.group.headerFills[colorIdx];
     const font = theme.group.labelFont;
-    const labelColors = ["#1e40af", "#166534", "#5b21b6", "#92400e"];
+    const labelColors = theme.group.labelColors ?? ["#1e40af", "#166534", "#5b21b6", "#92400e"];
     const labelColor = labelColors[colorIdx % labelColors.length];
     const headerHeight = 32;
     return el("g", {
@@ -7149,7 +7149,8 @@ var cleanDarkTheme = {
     fills: ["#1a2040", "#142216", "#1e1432", "#2c2410"],
     strokes: ["#3060a0", "#306040", "#6040a0", "#908020"],
     headerFills: ["#1e2850", "#182a1a", "#22183a", "#342c12"],
-    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#7eb3f0", weight: 700 }
+    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#7eb3f0", weight: 700 },
+    labelColors: ["#93c5fd", "#86efac", "#c4b5fd", "#fcd34d"]
   },
   lane: {
     fills: ["#1a1e24", "#241e14", "#162216", "#1e1430", "#24161a"],
@@ -7158,13 +7159,178 @@ var cleanDarkTheme = {
     headerWidth: 120,
     dividerStroke: "#3a3a50",
     dividerDash: "4,3",
-    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#a0b0c0", weight: 700 }
+    labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: "#a0b0c0", weight: 700 },
+    labelColors: ["#cbd5e1", "#fcd34d", "#86efac", "#c4b5fd", "#fda4af"]
+  }
+};
+// src/themes/indigo.ts
+var INK = "#3730a3";
+var FONT = "'Inter', system-ui, sans-serif";
+var shape = { fill: "#ffffff", stroke: INK, textColor: INK };
+var indigoTheme = {
+  name: "indigo",
+  background: "#ffffff",
+  node: {
+    fill: "#ffffff",
+    stroke: INK,
+    strokeWidth: 1.4,
+    borderRadius: 6,
+    shadow: false,
+    font: { family: FONT, size: 13, color: INK, weight: 500 }
+  },
+  edge: {
+    stroke: INK,
+    strokeWidth: 1.5,
+    arrowSize: 10,
+    labelFont: { family: FONT, size: 11, color: INK, weight: 500 },
+    semanticStrokes: { "fs-edge-yes": INK, "fs-edge-no": INK, "fs-edge-retry": INK }
+  },
+  shapes: {
+    start: shape,
+    end: shape,
+    decision: shape,
+    process: shape,
+    subprocess: shape,
+    io: shape,
+    data: shape,
+    circle: shape,
+    note: shape,
+    manual: shape,
+    delay: shape
+  },
+  group: {
+    fills: ["#f7f7ff"],
+    strokes: ["#a5b4fc"],
+    headerFills: ["#e0e7ff"],
+    labelFont: { family: FONT, size: 12, color: INK, weight: 700 },
+    labelColors: [INK]
+  },
+  lane: {
+    fills: ["#ffffff", "#f7f7ff"],
+    strokes: ["#c7d2fe", "#c7d2fe"],
+    headerFills: ["#eef2ff", "#e0e7ff"],
+    headerWidth: 120,
+    dividerStroke: "#c7d2fe",
+    dividerDash: "4,3",
+    labelFont: { family: FONT, size: 12, color: INK, weight: 700 },
+    labelColors: [INK]
+  }
+};
+// src/themes/mono.ts
+var INK2 = "#1f1f1f";
+var FONT2 = "'Inter', system-ui, sans-serif";
+var shape2 = { fill: "#ffffff", stroke: INK2, textColor: INK2 };
+var monoTheme = {
+  name: "mono",
+  background: "#ffffff",
+  node: {
+    fill: "#ffffff",
+    stroke: INK2,
+    strokeWidth: 1.4,
+    borderRadius: 6,
+    shadow: false,
+    font: { family: FONT2, size: 13, color: INK2, weight: 500 }
+  },
+  edge: {
+    stroke: INK2,
+    strokeWidth: 1.5,
+    arrowSize: 10,
+    labelFont: { family: FONT2, size: 11, color: "#4a4a4a", weight: 500 },
+    semanticStrokes: { "fs-edge-yes": INK2, "fs-edge-no": INK2, "fs-edge-retry": INK2 }
+  },
+  shapes: {
+    start: { fill: "#f2f2f2", stroke: INK2, textColor: INK2 },
+    end: { fill: "#f2f2f2", stroke: INK2, textColor: INK2 },
+    decision: shape2,
+    process: shape2,
+    subprocess: shape2,
+    io: shape2,
+    data: shape2,
+    circle: shape2,
+    note: { fill: "#fafafa", stroke: "#6b6b6b", textColor: INK2 },
+    manual: shape2,
+    delay: shape2
+  },
+  group: {
+    fills: ["#fafafa"],
+    strokes: ["#9e9e9e"],
+    headerFills: ["#ececec"],
+    labelFont: { family: FONT2, size: 12, color: INK2, weight: 700 },
+    labelColors: [INK2]
+  },
+  lane: {
+    fills: ["#ffffff", "#f6f6f6"],
+    strokes: ["#bdbdbd", "#bdbdbd"],
+    headerFills: ["#eeeeee", "#e4e4e4"],
+    headerWidth: 120,
+    dividerStroke: "#bdbdbd",
+    dividerDash: "4,3",
+    labelFont: { family: FONT2, size: 12, color: INK2, weight: 700 },
+    labelColors: [INK2]
+  }
+};
+// src/themes/blueprint.ts
+var BG = "#0d2a4a";
+var LINE = "#9cc6f2";
+var TEXT = "#e6f1ff";
+var FONT3 = "'Inter', system-ui, sans-serif";
+var shape3 = { fill: "#11365e", stroke: LINE, textColor: TEXT };
+var blueprintTheme = {
+  name: "blueprint",
+  background: BG,
+  node: {
+    fill: "#11365e",
+    stroke: LINE,
+    strokeWidth: 1.3,
+    borderRadius: 4,
+    shadow: false,
+    font: { family: FONT3, size: 13, color: TEXT, weight: 500 }
+  },
+  edge: {
+    stroke: LINE,
+    strokeWidth: 1.5,
+    arrowSize: 10,
+    labelFont: { family: FONT3, size: 11, color: "#b9d6f5", weight: 500 },
+    semanticStrokes: { "fs-edge-yes": "#86e0ad", "fs-edge-no": "#ff9e9e", "fs-edge-retry": "#c3b5ff" }
+  },
+  shapes: {
+    start: shape3,
+    end: shape3,
+    process: shape3,
+    subprocess: shape3,
+    io: shape3,
+    data: shape3,
+    circle: shape3,
+    manual: shape3,
+    delay: shape3,
+    decision: { fill: "#11365e", stroke: LINE, textColor: "#ffe08a" },
+    note: { fill: "#163f6b", stroke: "#6f9fd1", textColor: TEXT }
+  },
+  group: {
+    fills: ["#103258"],
+    strokes: ["#4f86c0"],
+    headerFills: ["#174172"],
+    labelFont: { family: FONT3, size: 12, color: TEXT, weight: 700 },
+    labelColors: [TEXT]
+  },
+  lane: {
+    fills: ["#0f2f53", "#11365e"],
+    strokes: ["#3d6fa3", "#3d6fa3"],
+    headerFills: ["#143c68", "#174172"],
+    headerWidth: 120,
+    dividerStroke: "#3d6fa3",
+    dividerDash: "4,3",
+    labelFont: { family: FONT3, size: 12, color: TEXT, weight: 700 },
+    labelColors: [TEXT]
   }
 };
 // src/themes/index.ts
 var registry = {
   clean: cleanTheme,
-  "clean-dark": cleanDarkTheme
+  "clean-dark": cleanDarkTheme,
+  indigo: indigoTheme,
+  mono: monoTheme,
+  blueprint: blueprintTheme
 };
 function resolveTheme(name) {
   return registry[name.toLowerCase().trim()] ?? cleanTheme;
@@ -7602,6 +7768,7 @@ function render(source, options = {}) {
 export {
   analyze,
   applyEdits,
+  blueprintTheme,
   cleanDarkTheme,
   cleanTheme,
   completionCandidates,
@@ -7609,10 +7776,12 @@ export {
   definitionOf,
   describeNode,
   diagnose,
+  indigoTheme,
   jsonToFlow,
   layoutDocument as layout,
   linkedRanges,
   listThemes,
+  monoTheme,
   needsQuotes,
   occurrencesOf,
   parse,

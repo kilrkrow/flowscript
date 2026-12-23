@@ -310,20 +310,24 @@ html, body {
   <div class="separator"></div>
   <select id="examples">
     <option value="">Examples...</option>
+    <option value="security" selected>Security Incident</option>
     <option value="registration">User Registration</option>
-    <option value="security" selected>Security Incident (New)</option>
-    <option value="benchmark">SaaS Onboarding (Grid)</option>
-    <option value="benchmark-dagre">SaaS Onboarding (Dagre)</option>
+    <option value="support">Support Ticket (3-way decision)</option>
+    <option value="deploy">CI/CD Pipeline (edge labels)</option>
+    <option value="swimlanes">Incident Response (swimlanes)</option>
+    <option value="groups">Order Fulfillment (groups)</option>
+    <option value="shapes">Every Shape</option>
+    <option value="lr">Pull Request Review (left to right)</option>
+    <option value="benchmark">SaaS Onboarding (retry loops)</option>
     <option value="minimal">Minimal</option>
   </select>
   <div class="separator"></div>
   <select id="diagramTheme" title="Diagram theme">
     <option value="clean">Diagram: Light</option>
     <option value="clean-dark" selected>Diagram: Dark</option>
-  </select>
-  <select id="layoutEngine" title="Layout engine (docs/layout-spec.md)">
-    <option value="v2">Layout: v2</option>
-    <option value="classic">Layout: Classic</option>
+    <option value="indigo">Diagram: Indigo</option>
+    <option value="mono">Diagram: Mono</option>
+    <option value="blueprint">Diagram: Blueprint</option>
   </select>
   <div class="spacer"></div>
   <span class="status" id="status"></span>
@@ -361,6 +365,36 @@ import { installFlowScriptLanguage, attachFlowScriptEditor } from './flowscript-
 // Example diagrams
 // ============================================================
 const EXAMPLES = {
+  security: `---
+title: Security Incident Workflow
+---
+
+@theme clean
+@direction TB
+
+#start Start
+Review CCTV footage.
+
+#decision Is there a security incident?
+  -> Yes: Call Police
+  -> No: Document
+
+Call Police
+Observe until police arrive
+
+#decision Police arrived?
+  -> Yes: Monitor until resolved.
+  ~> No: Observe until police arrive
+
+Monitor until resolved.
+
+#decision Resolved?
+  -> Yes: #end Done
+  ~> No: Monitor until resolved.
+
+Document
+-> Done`,
+
   registration: `---
 title: User Registration Flow
 ---
@@ -389,36 +423,29 @@ title: User Registration Flow
     Send Welcome Email
     #end Registration Complete`,
 
-  security: `---
-title: Security Incident Workflow
+  support: `---
+title: Support Ticket Triage
+subtitle: One decision with three branches
 ---
 
 @theme clean
 @direction TB
-@layout grid
 
-#start Start
-Review CCTV footage. 
+#start Ticket Created
+  Read Ticket
+  #decision Priority?
+    -> 'P1' Page On-Call Engineer
+    -> 'P2' Assign to Team Lead
+    -> 'P3' Add to Backlog
 
-#decision Is there a security incident?
-  -> Yes: Call Police
-  -> No: Document
-
-Call Police
-Observe until police arrive
-
-#decision Police arrived?
-  -> Yes: Monitor until resolved.
-  ~> No: Observe until police arrive
-
-Monitor until resolved.
-
-#decision Resolved?
-  -> Yes: #end Done
-  ~> No: Monitor until resolved.
-
-Document
--> Done`,
+// Each branch gets its own steps, then they meet again
+Page On-Call Engineer -> Fix Immediately
+Assign to Team Lead -> Schedule Fix This Week
+Add to Backlog -> #delay Wait for Sprint
+Fix Immediately -> Close Ticket
+Schedule Fix This Week -> Close Ticket
+Wait for Sprint -> Close Ticket
+Close Ticket -> #end Resolved`,
 
   deploy: `---
 title: CI/CD Deployment Pipeline
@@ -455,47 +482,6 @@ title: CI/CD Deployment Pipeline
 
   Rollback Production -> Notify Developer: "critical"`,
 
-  support: `---
-title: Support Ticket Flow
----
-
-@direction TB
-
-#start Ticket Created
-
-  #decision Priority?
-    -> P1: Page On-Call Engineer
-    -> P2: Assign to Team Lead
-    -> P3: Add to Backlog
-
-  Page On-Call Engineer
-    Investigate Issue
-    #decision Resolved?
-      -> yes: Close Ticket
-      -> no: Escalate to Engineering
-
-  Assign to Team Lead
-    Triage & Assign
-    Investigate Issue
-
-  Add to Backlog
-    #delay Wait for Sprint
-    Triage & Assign
-
-  Escalate to Engineering
-    Create JIRA Ticket
-    #delay Await Fix
-    Deploy Fix
-    Verify Resolution
-
-  #decision Verified?
-    -> yes: Close Ticket
-    -> no: Escalate to Engineering: "reopen"
-
-  Close Ticket
-    Send Resolution Email
-    #end Resolved`,
-
   swimlanes: `---
 title: Incident Response Flow
 ---
@@ -531,12 +517,84 @@ Escalate to Engineering -> Investigate Root Cause
 Deploy Fix -> Run Automated Tests
 Close Ticket -> Resolved`,
 
-  minimal: `#start Hello
-  World
-  #decision Like it?
-    -> yes: #end Ship It
-    -> no: Try Again
-  Try Again -> World`,
+  groups: `---
+title: Order Fulfillment
+subtitle: Groups keep related steps together
+---
+
+@theme clean
+@direction TB
+
+#start Order Received
+
+#group Payment
+  Validate Card
+  #decision Card Approved?
+    -> yes: Charge Card
+    -> no: #end Order Declined
+  Charge Card
+  #io Email Receipt
+
+#group Warehouse
+  Pick Items
+  Pack Order
+  #data Update Inventory
+
+#group Shipping
+  Print Label
+  Hand to Carrier
+  #end Order Shipped
+
+// Arrows between groups are explicit
+Order Received -> Validate Card
+Email Receipt -> Pick Items
+Update Inventory -> Print Label`,
+
+  shapes: `---
+title: Every Shape
+subtitle: One of each FlowScript shape
+---
+
+@theme clean
+@direction TB
+
+#start Start
+  #io Read Input File
+  Validate Records
+  #decision All Valid?
+    -> yes: #subprocess Import Records
+    -> no: #manual Fix Records by Hand
+
+#manual Fix Records by Hand
+  #delay Wait for Corrections
+Wait for Corrections ~> Validate Records: "recheck"
+
+#subprocess Import Records
+  #data Customer Database
+  #circle Join
+  #end Done
+
+#note A note sits beside the flow with no arrows`,
+
+  lr: `---
+title: Pull Request Review
+subtitle: Left to right, with dashed retry loops
+---
+
+@theme clean
+@direction LR
+
+#start Open Pull Request
+  Run CI Checks
+  #decision Checks Pass?
+    -> yes: Request Review
+    ~> no: Run CI Checks: "fix and push"
+  Request Review
+  #decision Approved?
+    -> yes: Merge
+    ~> no: Run CI Checks: "address comments"
+  Merge
+  #end Deployed`,
 
   benchmark: `---
 title: SaaS Onboarding Flow
@@ -544,7 +602,6 @@ title: SaaS Onboarding Flow
 
 @theme clean
 @direction TB
-@layout grid
 
 #start Create Account
 Complete Profile
@@ -589,56 +646,12 @@ Retry Connection
 Explore Solo
 #end Start Free Trial`,
 
-  'benchmark-dagre': `---
-title: SaaS Onboarding Flow (Dagre)
----
-
-@theme clean
-@direction TB
-@layout dagre
-
-#start Create Account
-Complete Profile
-
-#decision Profile complete?
-  -> 'Yes' Connect Integrations
-  -> 'No' Complete Profile
-
-Connect Integrations
-
-#decision Integrations working?
-  -> 'Yes' #circle Setup Complete
-  -> 'No' Review Integration Guide
-
-#circle Setup Complete
-
-#decision Ready to invite team?
-  -> 'Yes' Invite Team Members
-  -> 'No' Explore Solo
-
-Invite Team Members
-Run Team Walkthrough
-
-#decision Team onboarded?
-  -> 'Yes' Go Live
-  ~> 'No' Run Team Walkthrough
-
-Go Live
-#circle Now Live
-#end Onboarding Complete
-
-// Remediation path
-Review Integration Guide
-Check API Credentials
-Retry Connection
-
-#decision Connection successful?
-  -> 'Yes' #circle Setup Complete
-  ~> 'No' Review Integration Guide
-
-// Solo exploration path
-Explore Solo
-#end Start Free Trial`
+  minimal: `#start Hello
+  World
+  #decision Like it?
+    -> yes: #end Ship It
+    -> no: Try Again
+  Try Again -> World`
 };
 
 // ============================================================
@@ -651,11 +664,6 @@ let lastSvg = '';
 // Diagram theme — independent of shell light/dark toggle.
 // Defaults to match the initial shell theme (set by initTheme before Monaco loads).
 let diagramThemeName = localStorage.getItem('fs-diagram-theme') ?? 'clean-dark';
-// Layout engine: ?engine=classic in the URL wins, then the saved choice.
-// v2 is the default (docs/layout-spec.md).
-let layoutEngine = new URLSearchParams(location.search).get('engine')
-  ?? localStorage.getItem('fs-layout-engine') ?? 'v2';
-if (layoutEngine !== 'classic') layoutEngine = 'v2';
 
 // ============================================================
 // Monaco setup
@@ -776,7 +784,7 @@ function doRender() {
 
   const t0 = performance.now();
   try {
-    const svg = render(source, { engine: layoutEngine, theme: resolveTheme(diagramThemeName) });
+    const svg = render(source, { engine: 'v2', theme: resolveTheme(diagramThemeName) });
     const elapsed = (performance.now() - t0).toFixed(1);
     lastSvg = svg;
 
@@ -964,13 +972,6 @@ document.addEventListener('mouseup', () => {
 const themeToggle = document.getElementById('themeToggle');
 
 const diagramThemeSelect = document.getElementById('diagramTheme');
-const layoutEngineSelect = document.getElementById('layoutEngine');
-layoutEngineSelect.value = layoutEngine;
-layoutEngineSelect.addEventListener('change', () => {
-  layoutEngine = layoutEngineSelect.value;
-  localStorage.setItem('fs-layout-engine', layoutEngine);
-  doRender();
-});
 
 function applyDiagramTheme(name) {
   diagramThemeName = name;
