@@ -39,7 +39,7 @@ Taken from `src/layout/*`, `test/*.test.ts` and `test/fixtures/*.flow`.
 | Back-edges (target above source) | any edge closing a cycle | decision-back-edges, incident-response |
 | Self-loops | `A -> A` | self-loop |
 | Duplicate edges between the same pair | | duplicate-edges |
-| Several independent flows in one diagram | | security-sop (Guy's SOP), textografo-benchmark |
+| Several independent flows in one diagram | | security-sop (kilrkrow's SOP), textografo-benchmark |
 | Shared merge targets (End reached from many places) | | security-sop, learning-flow |
 | Groups (cluster box with header) | `#group` | grok-gsoc, user-request, textografo-benchmark |
 | Swimlanes (vertical lane columns) | `#lane` | swimlanes |
@@ -83,7 +83,7 @@ checked from geometry (`test/helpers/v2-aesthetics.ts`).
   `D -yes-> T`), B sits on the **same row as T**, beside it. D's branch to T
   runs straight down; D's other branch leaves its tip, turns down and enters
   the **top center** of B; B leaves the side facing T and enters T's side
-  center with one straight horizontal. (Guy's example: "no" from
+  center with one straight horizontal. (kilrkrow's example: "no" from
   "Pre-registered in Visitor System?" → top of "Employee registers visitor",
   whose right side feeds "Show government ID".)
 - **A8 Branch sides.** `no`/`false` goes West, `yes`/`true` goes straight down.
@@ -178,11 +178,11 @@ the classic post-pass.
 
 ## 6. Testing
 - `test/v2-engine.test.ts`: every fixture routes with zero violations of
-  A1, A2, A4, A12 and the CLAUDE.md invariants; targeted tests for A7 (Guy's
+  A1, A2, A4, A12 and the CLAUDE.md invariants; targeted tests for A7 (kilrkrow's
   SOP) and A9.
 - `scripts/compare-engines.ts`: renders every fixture with both engines into
   `test/output/compare/*.png` side by side.
-- Guy's bar: rebuild `editor/` and `docs/` bundles, open his exact SOP in
+- kilrkrow's bar: rebuild `editor/` and `docs/` bundles, open his exact SOP in
   the branch preview with the v2 engine selected, and review the image.
 
 ## STATUS (resume notes)
@@ -196,13 +196,13 @@ route-invariants validator and label wrapping).
       `render(src, { engine: 'v2' })`. Hooks: `layoutDocument` (dagre-layout.ts)
       calls `layoutV2`, `routeEdges` (router.ts) returns the routes v2 made.
 - [x] Tests: `test/v2-engine.test.ts` (A1, A2, A4, A5, invariants on every
-      fixture; A3/A7/A10 on Guy's SOP). Full suite green.
+      fixture; A3/A7/A10 on kilrkrow's SOP). Full suite green.
 - [x] Side by side: `bun scripts/compare-engines.ts` writes
       `test/output/compare/<fixture>.html` (classic | v2).
 - [x] Editor "Layout" dropdown (docs/editor.html, editor/index.html), also
       `?engine=v2`; both bundles rebuilt.
-- [x] Checked Guy's SOP in the Cloudflare preview (Layout: v2), Dec 17. PR #55 (stacked on #54).
-- [x] Guy approved the v2 look ("Beautiful", Dec 17). v2 is now the default;
+- [x] Checked kilrkrow's SOP in the Cloudflare preview (Layout: v2), Dec 17. PR #55 (stacked on #54).
+- [x] kilrkrow approved the v2 look ("Beautiful", Dec 17). v2 is now the default;
       classic tests pin `@engine classic` via `test/helpers/classic.ts`.
 - [x] A6 merges are T-joins (`RouteResult.noArrow`), fixing End's shared left side.
 
