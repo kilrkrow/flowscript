@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- An `@id` that starts a line now refers to its declared node.
 - Editor: the layout engine choice is gone; the live editors always use layout engine v2. The classic engine stays in the library and `@engine classic` still works through the API and CLI.
 - Editor: more examples. Swimlanes, groups, every shape, left to right, a three-way decision and edge labels, each laid out cleanly by v2. The duplicate "SaaS Onboarding (Dagre)" example is gone.
 - Themes: three new built-in themes, `indigo` (white with indigo lines and text), `mono` (black on white, prints cleanly) and `blueprint` (pale blue on navy), in the editor's theme menu and as `@theme` values.
