@@ -38,6 +38,7 @@ const MARGIN = 10;          // clearance around boxes for edge segments
 const ENTRY_MIN = 28;
 const STUB_HALF = 8;        // contour half-width of a vertical branch drop
 const PARALLEL_MIN = 10;    // closest two parallel edges may run
+const GROUP_GAP = 32;       // extra space above a row where a group starts
 
 // ── public entry ──────────────────────────────────────────────────────
 
@@ -80,6 +81,7 @@ function placeAndRoute(doc: FlowDocument, g: Graph, dir: Direction, horizontal: 
   // Place in TB space; for LR/RL, swap sizes first and rotate afterwards.
   if (horizontal) for (const n of doc.nodes.values()) [n.width, n.height] = [n.height, n.width];
   const rank = assignRanks(g);
+  if (doc.lanes.length === 0) bandGroups(doc, g, rank);
   if (doc.lanes.length > 0) placeLanes(doc, g, rank);
   else placeTree(doc, g, rank);
   placeRows(doc, g, rank);
@@ -211,6 +213,60 @@ function assignRanks(g: Graph): Map<string, number> {
   // A side-stepped node sits on its target's row.
   for (const [b, t] of g.sidestepOf) rank.set(b, rank.get(t)!);
   return rank;
+}
+
+/** First and last row of each group, in group order; groups with no placed child are skipped. */
+function groupRows(doc: FlowDocument, rank: Map<string, number>): { members: Set<string>; min: number; max: number }[] {
+  const out: { members: Set<string>; min: number; max: number }[] = [];
+  for (const grp of doc.groups) {
+    const ids = grp.children.filter(id => rank.has(id));
+    if (!ids.length) continue;
+    const rs = ids.map(id => rank.get(id)!);
+    out.push({ members: new Set(ids), min: Math.min(...rs), max: Math.max(...rs) });
+  }
+  return out;
+}
+
+/**
+ * Give each group its own band of rows (issue #71). A group whose first row
+ * falls inside an earlier group's rows moves down, with everything below it
+ * that isn't in an earlier group, so group boxes never overlap. Forward edges
+ * are then re-relaxed so every target still sits below its source.
+ */
+function bandGroups(doc: FlowDocument, g: Graph, rank: Map<string, number>): void {
+  if (doc.groups.length < 2) return;
+  const span = (members: string[]) => {
+    const rs = members.map(id => rank.get(id)!);
+    return { min: Math.min(...rs), max: Math.max(...rs) };
+  };
+  const groups = doc.groups
+    .map(grp => grp.children.filter(id => rank.has(id)))
+    .filter(m => m.length > 0)
+    .sort((a, b) => span(a).min - span(b).min);
+  const placed = new Set<string>();
+  for (let i = 0; i < groups.length; i++) {
+    const { min } = span(groups[i]);
+    let need = 0;
+    for (let j = 0; j < i; j++) need = Math.max(need, span(groups[j]).max - min + 1);
+    if (need > 0) {
+      for (const id of g.ids) if (!placed.has(id) && rank.get(id)! >= min) rank.set(id, rank.get(id)! + need);
+      relaxRanks(g, rank);
+    }
+    for (const id of groups[i]) placed.add(id);
+  }
+}
+
+/** Push targets down until every forward edge goes at least one row down (side-steps: same row). */
+function relaxRanks(g: Graph, rank: Map<string, number>): void {
+  for (let pass = 0; pass < g.ids.length; pass++) {
+    let changed = false;
+    for (const e of g.edges) {
+      if (e.back) continue;
+      const want = rank.get(e.from)! + (e.sidestep ? 0 : 1);
+      if (rank.get(e.to)! < want) { rank.set(e.to, want); changed = true; }
+    }
+    if (!changed) return;
+  }
 }
 
 // ── columns: tidy tree with per-row contours ─────────────────────────
@@ -405,9 +461,12 @@ function placeRows(doc: FlowDocument, g: Graph, rank: Map<string, number>): void
   const rowH: number[] = new Array(maxRank + 1).fill(0);
   for (const id of g.ids) rowH[rank.get(id)!] = Math.max(rowH[rank.get(id)!], g.node(id).height!);
   const gap = ROW_GAP + (parseInt(getDirective(doc, 'spacing', '60'), 10) - 60);
+  // Extra room above a row where a group starts, for its title strip.
+  const groupStarts = new Set(doc.lanes.length ? [] : groupRows(doc, rank).map(gr => gr.min).filter(r => r > 0));
   let y = 0;
   const rowY: number[] = [];
   for (let r = 0; r <= maxRank; r++) {
+    if (groupStarts.has(r)) y += GROUP_GAP;
     if (rowH[r] === 0) { rowY.push(y); continue; }
     rowY.push(y + rowH[r] / 2);
     y += rowH[r] + gap;
@@ -680,7 +739,7 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
     routes.set(edgeId(ge.i, ge.e), {
       ...(joined.has(ge.i) ? { noArrow: true } : {}),
       pathData: waypointsToRoundedPath(pts, radius),
-      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from))) : pts[0],
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc)) : pts[0],
       waypoints: pts.map(p => ({ x: p.x, y: p.y })),
       yieldOnCross: ge.e.retry === true,
     });
@@ -847,11 +906,24 @@ function evaluate(pts: Pt[], from: FlowNode, to: FlowNode, ge: GEdge, boxes: Map
 
 // ── labels ────────────────────────────────────────────────────────────
 
-function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], nodes: FlowNode[], centerX: number, srcBox?: Box): Pt {
+/** Group boxes with their title strip, so labels stay off borders and titles. */
+function groupFrames(doc: FlowDocument): { box: Box; header: Box }[] {
+  return doc.groups.filter(gr => gr.x !== undefined && gr.width).map(gr => {
+    const box = { x0: gr.x! - gr.width! / 2, x1: gr.x! + gr.width! / 2, y0: gr.y! - gr.height! / 2, y1: gr.y! + gr.height! / 2 };
+    return { box, header: { ...box, y1: box.y0 + 32 } };
+  });
+}
+
+function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], nodes: FlowNode[], centerX: number, srcBox?: Box, frames: { box: Box; header: Box }[] = []): Pt {
   const w = text.length * 7.5 + 12, h = 20;
   const clear = (c: Pt) => {
     const r: Box = { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 };
     if (nodes.some(n => segHitsBox({ x: r.x0, y: r.y0 }, { x: r.x1, y: r.y1 }, boxOf(n, 2)))) return false;
+    for (const f of frames) {
+      const hits = (b: Box) => r.x1 > b.x0 && r.x0 < b.x1 && r.y1 > b.y0 && r.y0 < b.y1;
+      const inside = r.x0 > f.box.x0 + 4 && r.x1 < f.box.x1 - 4 && r.y0 > f.box.y0 + 4 && r.y1 < f.box.y1 - 4;
+      if (hits(f.header) || (hits(f.box) && !inside)) return false;   // on a title strip or a border
+    }
     return !segs.some(s => segHitsBox(s.a, s.b, r));
   };
   const along = (a: Pt, b: Pt, dist: number): Pt[] => {
@@ -873,8 +945,11 @@ function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], 
     const dist = a.x === b.x ? 18 : inset + w / 2 + 6;
     const len0 = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
     // Too short to hold the label beside it: label the next leg instead.
-    if (a.y === b.y && len0 < inset + w + 6 && pts.length > 2) tries.push(...along(b, pts[2], 18));
-    else tries.push(...along(a, b, dist));
+    if (a.y === b.y && len0 < inset + w + 6 && pts.length > 2) {
+      for (const d of [18, 40, 64]) tries.push(...along(b, pts[2], d));
+    } else {
+      for (const d of [dist, dist + 24, dist + 48]) tries.push(...along(a, b, d));
+    }
   } else {
     let li = 0, ll = -1;
     for (let i = 1; i < pts.length; i++) {

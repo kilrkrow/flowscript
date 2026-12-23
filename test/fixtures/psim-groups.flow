@@ -1,0 +1,70 @@
+// Issue #71 repro: a hand-rolled PSIM procedure with four groups (the end node is named here
+// so the rename sweep in test/language.test.ts can rename it).
+@layout grid
+@direction TB
+
+
+#start Substation Perimter Alarm
+
+#io PSIM creates alarm event
+#io   Operator handles alarm
+
+#group Assess
+
+  Use all available resources to assess event
+  #decision Is there a security incident?
+    -> Yes: Does it require an armed response?
+    -> No: Document the reason
+  #decision Does it require an armed response? 
+    -> Yes: Dial security contact for the site
+    -> No: Document the reason
+  Document the reason
+
+
+
+#group Armed Response
+  Dial security contact for the site
+  Update alarm with ETA
+  Monitor until security is on-site
+  #decision Is security on-site?
+    -> No: Monitor until security is on-site
+    -> Yes: Continue to monitor until situation resolved
+
+  Continue to monitor until situation resolved
+  #decision Is situation resolved?
+    -> No: Continue to monitor until situation resolved
+    -> Yes: Does the site require repair?
+
+
+#group Restore Site
+  
+    #decision Does the site require repair?
+    -> Yes: Contact site facilities manager
+    -> No: Reset Alarms
+    Contact site facilities manager
+    Dispatch guard force
+    Monitor until site is able to be secured
+    #decision Are you able to secure site?
+      -> No: Monitor until site is able to be secured
+      -> Yes: Reset Alarms
+    Reset Alarms
+
+
+
+
+
+#group Document
+  Update case notes
+  Close the case
+
+
+
+Operator handles alarm -> Use all available resources to assess event
+Reset Alarms -> Update case notes
+Document the reason -> Update case notes
+Close the case -> Case Closed
+
+
+
+
+#end Case Closed
