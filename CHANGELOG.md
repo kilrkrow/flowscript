@@ -3,6 +3,16 @@
 ## Unreleased
 
 - Layout v2 with groups: each `#group` gets its own rows with room for its title, so group boxes no longer overlap; a group title moves aside (and the box widens if needed) when an arrow crosses its title strip; branch labels stay off group borders and title strips. (#71)
+- Editor: a Title snippet. Typing `---` on the first line, or `tit`/`title` on any line, offers it; it adds the `---` block at the top with `title`, `subtitle` and `author` to tab through (only the missing keys if the block exists). Inside the block, autocomplete suggests those keys. (#72)
+- Site: new homepage in plain language. A "Which way in is right for you?" chooser, the bring-your-own-key demo linked from the top, an "Is my data safe?" section that matches what the code does, and a hosted-version preview.
+- Generator (hosted): opens on a plain "New here? Press Load sample" note, folds the AI key settings away under "Drawing your own document? Add an AI key (optional)", and draws the examples straight away when opened as `/generate/#sample`.
+- Site: new "Try it" page (`/try/`). Visitors say how comfortable they are, and each answer opens its own page: click-by-click walkthroughs of the real generator (`/start/`), the live editor, or the bring-your-own-key generator with the key settings open (`/generate/#key`). The homepage's try buttons go there.
+- Site: `/start/` walks through every click of the generator for two cases, "I have a written document" and "I know the steps", with the click count, a time estimate, and the steps typed out as you watch.
+- Generator: on narrow screens the input now stacks above the result.
+- Site: the "tell me when it opens" sign-up now saves addresses through a small separate Worker (`workers/signup`) with its own D1 table. The BYOK relay stays storage-free.
+- Parser: `A -> Target: "label"` is a labelled edge even when `Target` is a short name that isn't declared yet. Before, the short name was read as a branch condition and the label became a node. (#68)
+- Parser: indented `->` lines under any node now fan out from it, as they already did under `#decision`. Before, they chained head to tail (`Root -> X`, `X -> Y`). (#43)
+- Parser: a line with an inline arrow (`A -> B`, `#data Root -> X`, `@r Root -> X`) no longer adds a reverse edge from the arrow target back to the node, and keeps the edge from the previous line. (#45)
 - The diagram title is drawn on the diagram: `title`, `subtitle` and `author` from the `---` block, top left by default. `@title-position` (top-left, top-center, top-right, bottom-left, bottom-right, none) or the `titlePosition` render option moves or hides it, and the editors have a Title menu. (#30)
 - Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
 - An `@id` that starts a line now refers to its declared node.

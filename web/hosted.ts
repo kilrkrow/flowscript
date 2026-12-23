@@ -23,7 +23,7 @@ import { SAMPLE_TEXT, exampleGraphFor } from './examples.js';
 export { MODELS, SAMPLE_TEXT };
 
 /** Same cap the server applies with FLOW_PUBLIC=1. */
-export const PUBLIC_LIMIT = 3;
+export const PUBLIC_LIMIT = 5;
 const BYOK_BASE = '/byok/v1';
 
 const WATERMARK: WatermarkConfig = {

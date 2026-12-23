@@ -312,6 +312,15 @@
       padding: 12px;
     }
     .model-panel h2 { font-size: 13px; margin: 0; }
+    .model-panel summary { font-size: 13px; font-weight: 600; cursor: pointer; }
+    .model-body { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+    .hosted-intro { font-size: 13px; line-height: 1.5; }
+    /* Phones: stack the steps box above the result instead of side by side. */
+    @media (max-width: 760px) {
+      main { grid-template-columns: 1fr; height: auto; }
+      .panel { overflow-y: visible; }
+      .input-panel { border-right: 0; border-bottom: 1px solid var(--border); }
+    }
     .model-row { display: flex; gap: 8px; }
     .model-row > * { flex: 1; min-width: 0; }
     .model-note { font-size: 11px; color: var(--muted); line-height: 1.5; }
@@ -452,9 +461,17 @@
 
     <div id="serverStatus" class="status" style="display:none"></div>
 
+    <!-- Hosted site only: start with the examples, no key needed. -->
+    <div class="status hosted-intro" id="hostedIntro" style="display:none">
+      New here? Press <strong>Load sample</strong> below to see three example procedures turned
+      into flowcharts. No key and no account needed. To draw your own, paste the steps or upload a document.
+    </div>
+
     <!-- Hosted site only: the visitor's own model key. Never stored. -->
     <div class="model-panel" id="modelPanel" style="display:none">
-      <h2>Your model</h2>
+      <details id="modelDetails">
+      <summary>Drawing your own document? Add an AI key (optional)</summary>
+      <div class="model-body">
       <div class="model-row">
         <div>
           <label for="providerSelect">Provider</label>
@@ -484,6 +501,8 @@
         that has no database and keeps no copy. Your provider bills you for the calls.
         Want the key to stay on your own machines? <a href="/#deploy">Run it with Docker</a>.
       </div>
+      </div>
+      </details>
     </div>
 
     <div class="tabs">
@@ -595,7 +614,8 @@
   let lastName   = 'diagram';
   let serverReady = false;
   let stubMode = false;
-  let sopLimit = 10;
+  let sopLimit = Infinity;
+  const upTo = (what) => Number.isFinite(sopLimit) ? ` · up to ${sopLimit} ${what}` : '';
   let found = null;
   let batch = [];
 
@@ -630,10 +650,10 @@
       const el = document.getElementById('serverStatus');
       const hint = document.getElementById('modelHint');
       stubMode = !!d.stub;
-      sopLimit = d.sopLimit ?? 10;
+      sopLimit = d.sopLimit ?? Infinity;
       hint.textContent = stubMode
-        ? `Local stub · up to ${sopLimit} procedures. Set LLM_API_KEY for a real extraction.`
-        : `Model: ${d.model} · up to ${sopLimit} procedures`;
+        ? `Local stub${upTo('procedures')}. Set LLM_API_KEY for a real extraction.`
+        : `Model: ${d.model}${upTo('procedures')}`;
 
       if (stubMode) {
         el.className = 'status warn';
@@ -662,6 +682,7 @@
     document.querySelector('.tab[data-tab="url"]').style.display = 'none';
     selectTab('text');
     document.getElementById('modelPanel').style.display = '';
+    document.getElementById('hostedIntro').style.display = '';
     const providerSelect = document.getElementById('providerSelect');
     providerSelect.addEventListener('change', fillModels);
     document.getElementById('keyInput').addEventListener('input', updateModelHint);
@@ -671,6 +692,13 @@
     });
     fillModels();
     updateGenerateBtn();
+    // /generate/#key opens the key settings; /generate/#sample draws the examples straight away.
+    if (location.hash === '#key') document.getElementById('modelDetails').open = true;
+    if (location.hash === '#sample') {
+      document.getElementById('sampleBtn').click();
+      await findProcedures();
+      if (found) await generateSelected();
+    }
   }
 
   function fillModels() {
@@ -688,8 +716,8 @@
 
   function updateModelHint() {
     document.getElementById('modelHint').textContent = modelChoice()
-      ? `Your ${document.getElementById('modelSelect').value} key · up to ${sopLimit} procedures`
-      : `No key: Load sample shows example diagrams · up to ${sopLimit} procedures`;
+      ? `Your ${document.getElementById('modelSelect').value} key${upTo('procedures')}`
+      : `No key: Load sample shows example diagrams${upTo('procedures')}`;
   }
 
   /** The visitor's model and key, or null when no key is entered. */
@@ -816,7 +844,7 @@
       const data = await res.json();
       if (!res.ok || data.error) throw new Error(data.error ?? 'Unknown error');
       found = data.segments;
-      sopLimit = data.limit ?? sopLimit;
+      sopLimit = data.limit ?? Infinity;
       showChecklist();
     } catch (err) {
       showError(err.message);
@@ -833,7 +861,7 @@
     wrap.style.display = '';
     const ticked = found.filter(s => s.suggested).length;
     document.getElementById('checklistHead').textContent =
-      `${found.length} section${found.length === 1 ? '' : 's'}. ${ticked} suggested. Edit a title if it is wrong. Up to ${sopLimit} diagrams per request.`;
+      `${found.length} section${found.length === 1 ? '' : 's'}. ${ticked} suggested. Edit a title if it is wrong.${Number.isFinite(sopLimit) ? ` Up to ${sopLimit} diagrams per request.` : ''}`;
     const list = document.getElementById('checklist');
     list.innerHTML = '';
     for (const seg of found) {
