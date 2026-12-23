@@ -1,7 +1,7 @@
 /**
  * Arrowheads need a straight run before they meet a box. With a short final
  * leg the rounded bend runs into the arrowhead, so the line seems to attach
- * at the arrowhead's corner (Guy, Dec 18, on the generate page's samples).
+ * at the arrowhead's corner (kilrkrow, Dec 18, on the generate page's samples).
  * Also: a `#end` node closes the implicit chain, so the next line does not
  * become a phantom step after the end.
  */

@@ -1,0 +1,23 @@
+---
+title: "05 Incident-style No to Monitor"
+---
+
+@theme clean
+@direction TB
+@layout grid
+
+#start Start
+  Assess all intel sources
+  #decision Is there an event requiring police?
+    -> Yes: Call Police
+    -> No: Monitor until resolved
+
+Call Police
+  #decision Have they arrived?
+    -> Yes: Monitor until resolved
+    -> No: Have they arrived?
+
+Monitor until resolved
+  #decision Resolved?
+    -> Yes: #end Done
+    -> No: Monitor until resolved

@@ -45,6 +45,7 @@ export const cleanDarkTheme: Theme = {
     strokes:     ['#3060a0', '#306040', '#6040a0', '#908020'],
     headerFills: ['#1e2850', '#182a1a', '#22183a', '#342c12'],
     labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: '#7eb3f0', weight: 700 },
+    labelColors: ['#93c5fd', '#86efac', '#c4b5fd', '#fcd34d'],
   },
   lane: {
     fills:       ['#1a1e24', '#241e14', '#162216', '#1e1430', '#24161a'],
@@ -54,5 +55,6 @@ export const cleanDarkTheme: Theme = {
     dividerStroke: '#3a3a50',
     dividerDash: '4,3',
     labelFont: { family: "'Inter', system-ui, sans-serif", size: 12, color: '#a0b0c0', weight: 700 },
+    labelColors: ['#cbd5e1', '#fcd34d', '#86efac', '#c4b5fd', '#fda4af'],
   },
 };
