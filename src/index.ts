@@ -18,6 +18,8 @@ export { layoutDocument as layout } from './layout/dagre-layout.js';
 export { routeEdges as route } from './layout/router.js';
 export type { RouteResult } from './layout/router.js';
 export { renderSVG } from './render/svg.js';
+// Store-only zip writer, used by the live editor's Download all.
+export { zipStore, type ZipFile } from './zip.js';
 export type { WatermarkConfig, TitlePosition } from './render/svg.js';
 export { TITLE_POSITIONS } from './render/svg.js';
 export { jsonToFlow } from './compiler/json-to-flow.js';

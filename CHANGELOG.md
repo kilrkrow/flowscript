@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Live editor: save and export. Your diagram is kept in this browser and comes back on the next visit. Open… loads a .flow file. The Export menu has Copy .flow, Download .flow, SVG, PNG (1x or 2x), Copy image and Download all (a zip with the .flow, SVG and 2x PNG). Files are named after the diagram's title. Switching examples or opening a file asks first when your own work would be replaced.
 - The diagram title is drawn on the diagram: `title`, `subtitle` and `author` from the `---` block, top left by default. `@title-position` (top-left, top-center, top-right, bottom-left, bottom-right, none) or the `titlePosition` render option moves or hides it, and the editors have a Title menu. (#30)
 - Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
 - An `@id` that starts a line now refers to its declared node.
