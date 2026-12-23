@@ -8,6 +8,7 @@ import {
   generateProcedures,
   mapPool,
   sopLimit,
+  sopLimitJson,
   stubGraph,
 } from '../server/ingest.js';
 import { parseProcedureRanges } from '../server/llm.js';
@@ -40,12 +41,14 @@ afterEach(() => {
 });
 
 describe('sopLimit', () => {
-  test('10 self-hosted, 3 public, env override wins', () => {
+  test('no limit self-hosted, 5 public, env override wins', () => {
     delete process.env.MAX_SOPS_PER_REQUEST;
     delete process.env.FLOW_PUBLIC;
-    expect(sopLimit()).toBe(10);
+    expect(sopLimit()).toBe(Infinity);
+    expect(sopLimitJson()).toBeNull();
     process.env.FLOW_PUBLIC = '1';
-    expect(sopLimit()).toBe(3);
+    expect(sopLimit()).toBe(5);
+    expect(sopLimitJson()).toBe(5);
     process.env.MAX_SOPS_PER_REQUEST = '4';
     expect(sopLimit()).toBe(4);
   });

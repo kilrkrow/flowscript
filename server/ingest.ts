@@ -40,14 +40,23 @@ export interface GeneratedProcedure {
 
 export type GraphExtractor = (text: string) => Promise<JsonGraph>;
 
-/** Self-hosted default 10. Public site default 3. MAX_SOPS_PER_REQUEST wins. */
+/**
+ * Procedures per request. Self-hosted: no limit (Infinity). Public site: 5.
+ * MAX_SOPS_PER_REQUEST wins.
+ */
 export function sopLimit(): number {
   const raw = process.env.MAX_SOPS_PER_REQUEST;
   if (raw) {
     const n = parseInt(raw, 10);
     if (Number.isFinite(n) && n >= 1) return n;
   }
-  return process.env.FLOW_PUBLIC === '1' ? 3 : 10;
+  return process.env.FLOW_PUBLIC === '1' ? 5 : Infinity;
+}
+
+/** The limit as JSON: a number, or null for no limit. */
+export function sopLimitJson(): number | null {
+  const n = sopLimit();
+  return Number.isFinite(n) ? n : null;
 }
 
 export function detectFromText(text: string): DetectedSegment[] {
