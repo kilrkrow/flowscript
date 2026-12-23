@@ -20,7 +20,7 @@ export const FLOWSCRIPT_MONARCH = {
     root: [
       [/\/\/.*$/, 'comment'],
       [/^---\s*$/, 'keyword'],
-      [/@(theme|direction|spacing|font|routing|corner-radius|connections|layout|line-jumps)\b/, 'keyword'],
+      [/@(theme|direction|spacing|font|routing|corner-radius|connections|layout|line-jumps|engine|title-position)\b/, 'keyword'],
       [/@[\w-]+/, 'variable'],
       [/#(start|end|decision|process|subprocess|io|data|circle|note|group|lane|manual|delay)\b/, 'type'],
       [/~>|->/, 'operator'],
@@ -107,9 +107,9 @@ export function installFlowScriptLanguage(monaco, fs) {
 
   // ---- Autocomplete ----
   const K = monaco.languages.CompletionItemKind;
-  const kindMap = { node: K.Class, keyword: K.Keyword, directive: K.Property, value: K.Value, alias: K.Reference, condition: K.EnumMember };
+  const kindMap = { node: K.Class, keyword: K.Keyword, directive: K.Property, value: K.Value, alias: K.Reference, condition: K.EnumMember, snippet: K.Snippet };
   monaco.languages.registerCompletionItemProvider(LANG, {
-    triggerCharacters: ['@', '#', '>', ' ', "'"],
+    triggerCharacters: ['@', '#', '>', ' ', "'", '-'],
     provideCompletionItems(model, position, context) {
       const src = model.getValue();
       const line = position.lineNumber, col = position.column;
@@ -118,22 +118,29 @@ export function installFlowScriptLanguage(monaco, fs) {
       const typed = model.getLineContent(line).slice(ctx.startCol - 1, col - 1);
       // Plain lines pop up only on Ctrl+Space (or after '#'), so Enter at the
       // end of a new step never accepts some other shape's name.
-      if (ctx.kind === 'line-start' && autoInvoked) return { suggestions: [] };
+      // Typing "tit" or "---" on line 1 offers the Title snippet on its own.
+      const titleOnly = autoInvoked && (ctx.kind === 'title-snippet' || ctx.titleSnippet);
+      if (ctx.kind === 'line-start' && autoInvoked && !titleOnly) return { suggestions: [] };
       if (context.triggerCharacter === ' ' && !(ctx.kind === 'node-name' && typed === '') && ctx.kind !== 'directive-value') {
         return { suggestions: [] };
       }
       let idx = fs.analyze(src);
       if (!idx.doc) idx = stateOf(model).lastGood ?? idx;
       const range = new monaco.Range(line, ctx.startCol, line, col);
-      const items = fs.completionCandidates(src, idx, line, col, ctx).map(c => ({
-        label: c.label,
-        insertText: c.insertText ?? c.label,
-        filterText: c.label,
-        detail: c.detail,
-        kind: kindMap[c.kind] ?? K.Text,
-        sortText: String(c.rank).padStart(6, '0') + c.label,
-        range,
-      }));
+      const items = fs.completionCandidates(src, idx, line, col, ctx)
+        .filter(c => !titleOnly || c.titleBlock)
+        .map(c => ({
+          label: c.label,
+          insertText: c.insertText ?? c.label,
+          // The Title snippet matches whatever was typed ("tit", "---").
+          filterText: c.titleBlock ? typed : c.label,
+          detail: c.detail,
+          kind: kindMap[c.kind] ?? K.Text,
+          sortText: String(c.rank + 1).padStart(6, '0') + c.label,
+          range,
+          // The typed word goes away; the command puts the block at the top.
+          ...(c.titleBlock && titleCommandId ? { command: { id: titleCommandId, title: 'Insert title', arguments: [c.titleBlock] } } : {}),
+        }));
       return { suggestions: items, incomplete: false };
     },
   });
@@ -201,8 +208,17 @@ export function installFlowScriptLanguage(monaco, fs) {
 // Monaco tells the provider nothing about whether Ctrl+Space was pressed or
 // the popup opened by itself while typing; track keys to tell them apart.
 let autoInvoked = true;
+// Command that inserts the Title snippet at the top of the file (issue #72);
+// set by attachFlowScriptEditor for the editor on the page.
+let titleCommandId = null;
 
 export function attachFlowScriptEditor(monaco, editor, fs) {
+  titleCommandId = editor.addCommand(0, (_accessor, plan) => {
+    if (!plan) return;
+    editor.setPosition({ lineNumber: plan.line, column: plan.col });
+    editor.getContribution('snippetController2')?.insert(plan.snippet);
+    editor.focus();
+  }, '');
   let liveOn = localStorage.getItem(LIVE_KEY) !== 'off';
   editor.updateOptions({ acceptSuggestionOnEnter: 'smart', wordBasedSuggestions: 'off' });
 

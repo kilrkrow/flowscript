@@ -202,7 +202,50 @@ describe('autocomplete', () => {
   test('nothing inside comments, frontmatter or style blocks', () => {
     expect(ctxAt('// -> Ca').ctx).toBeNull();
     expect(ctxAt('A { fill: re').ctx).toBeNull();
-    expect(completionContext('---\ntitle: x\n---\n', 2, 3)).toBeNull();
+    expect(completionContext('---\ntitle: x\n---\n', 2, 9)).toBeNull();   // in a value
+  });
+
+  test('title snippet (#72): "---" on line 1 inserts the whole block at the top', () => {
+    const src = '--\n#start A';
+    const ctx = completionContext(src, 1, 3)!;
+    expect(ctx.kind).toBe('title-snippet');
+    const [c] = completionCandidates(src, analyze(src), 1, 3, ctx);
+    expect(c.label).toBe('Title');
+    expect(c.insertText).toBe('');
+    expect(c.titleBlock).toEqual({
+      line: 1, col: 1,
+      snippet: '---\ntitle: ${1:Title}\nsubtitle: ${2:Subtitle}\nauthor: ${3:Author}\n---\n',
+    });
+  });
+
+  test('title snippet (#72): typing "tit" anywhere offers it first, with node names after', () => {
+    const src = '#start A\n  Step\n  tit';
+    const ctx = completionContext(src, 3, 6)!;
+    expect(ctx).toMatchObject({ kind: 'line-start', titleSnippet: true, startCol: 3 });
+    const labels = completionCandidates(src, analyze(src), 3, 6, ctx).map(c => c.label);
+    expect(labels[0]).toBe('Title');
+    expect(labels).toContain('Step');
+    expect(completionContext(src.replace('tit', 'ti'), 3, 5)!.titleSnippet).toBeUndefined();
+    expect(completionContext(src.replace('tit', 'Tidy'), 3, 7)!.titleSnippet).toBeUndefined();
+  });
+
+  test('title snippet (#72): an existing --- block gets only its missing keys', () => {
+    const src = '---\ntitle: Mine\n---\n#start A\ntitl';
+    const ctx = completionContext(src, 5, 5)!;
+    const [c] = completionCandidates(src, analyze(src), 5, 5, ctx);
+    expect(c.titleBlock).toEqual({ line: 2, col: 1, snippet: 'subtitle: ${1:Subtitle}\nauthor: ${2:Author}\n' });
+    const full = '---\ntitle: a\nsubtitle: b\nauthor: c\n---\ntitl';
+    const ctx2 = completionContext(full, 6, 5)!;
+    expect(completionCandidates(full, analyze(full), 6, 5, ctx2).find(x => x.titleBlock)).toBeUndefined();
+  });
+
+  test('title snippet (#72): inside the --- block, only the missing title keys are suggested', () => {
+    const src = '---\ntitle: Mine\nsu\n---\n#start A';
+    const ctx = completionContext(src, 3, 3)!;
+    expect(ctx.kind).toBe('frontmatter-key');
+    const c = completionCandidates(src, analyze(src), 3, 3, ctx);
+    expect(c.map(x => x.label)).toEqual(['subtitle', 'author']);
+    expect(c[0].insertText).toBe('subtitle: ');
   });
 
   test('names that need quotes are inserted quoted', () => {

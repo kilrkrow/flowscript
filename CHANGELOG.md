@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Editor: a Title snippet. Typing `---` on the first line, or `tit`/`title` on any line, offers it; it adds the `---` block at the top with `title`, `subtitle` and `author` to tab through (only the missing keys if the block exists). Inside the block, autocomplete suggests those keys. (#72)
 - The diagram title is drawn on the diagram: `title`, `subtitle` and `author` from the `---` block, top left by default. `@title-position` (top-left, top-center, top-right, bottom-left, bottom-right, none) or the `titlePosition` render option moves or hides it, and the editors have a Title menu. (#30)
 - Treat a comma as label text unless it is inside a style block or it precedes `->` or `~>` (so `#note Omnisearch (installed, off)` is one node).
 - An `@id` that starts a line now refers to its declared node.
