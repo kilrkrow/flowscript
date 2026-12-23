@@ -37,7 +37,24 @@ const MARGIN = 10;          // clearance around boxes for edge segments
 // arrowhead's back, not its corner.
 const ENTRY_MIN = 28;
 const STUB_HALF = 8;        // contour half-width of a vertical branch drop
-const PARALLEL_MIN = 10;    // closest two parallel edges may run
+const PARALLEL_MIN = 10;
+/**
+ * Issue #78 (revised): in a top-to-bottom diagram without swimlanes, side
+ * branches open right only when the master layout puts Start clearly right
+ * of centre. Balanced diagrams keep master's layout.
+ */
+let tbRight = false;
+const RIGHT_BIAS_AT = 2 / 3;
+
+/** Start's centre as a share of the width spanned by all boxes (0 = left edge). */
+function startShare(doc: FlowDocument): number {
+  const nodes = [...doc.nodes.values()];
+  if (!nodes.length) return 0;
+  const start = nodes.find(n => n.shape === 'start') ?? nodes[0];
+  const x0 = Math.min(...nodes.map(n => n.x! - n.width! / 2));
+  const x1 = Math.max(...nodes.map(n => n.x! + n.width! / 2));
+  return x1 > x0 ? (start.x! - x0) / (x1 - x0) : 0;
+}    // closest two parallel edges may run
 const GROUP_GAP = 32;       // extra space above a row where a group starts
 
 // ── public entry ──────────────────────────────────────────────────────
@@ -65,6 +82,13 @@ export function layoutV2(doc: FlowDocument): void {
   }
   const dir = getDirection(doc);
   const horizontal = dir === 'LR' || dir === 'RL';
+  tbRight = false;
+  if (dir === 'TB' && doc.lanes.length === 0) {
+    // Trial: lay out as master did; switch to right-opening branches only if
+    // that layout puts Start's centre past two thirds of the width.
+    placeAndRoute(doc, g, dir, horizontal, new Map());
+    tbRight = startShare(doc) > RIGHT_BIAS_AT;
+  }
   // Place and route; if some edge finds no clean path, widen the column
   // gaps and try again (constraints only grow, so this converges).
   let routes: Map<string, RouteResult> = new Map();
@@ -74,6 +98,7 @@ export function layoutV2(doc: FlowDocument): void {
     if (failed === 0) break;
   }
   colGap = COL_GAP;
+  tbRight = false;
   routesForDoc.set(doc, routes);
 }
 
@@ -83,7 +108,7 @@ function placeAndRoute(doc: FlowDocument, g: Graph, dir: Direction, horizontal: 
   const rank = assignRanks(g);
   if (doc.lanes.length === 0) bandGroups(doc, g, rank);
   if (doc.lanes.length > 0) placeLanes(doc, g, rank);
-  else placeTree(doc, g, rank, dir === 'TB' && doc.lanes.length === 0);
+  else placeTree(doc, g, rank, tbRight);
   placeRows(doc, g, rank);
 
   if (horizontal) for (const n of doc.nodes.values()) {
@@ -595,7 +620,7 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
   let failed = 0;
   const radius = parseInt(getDirective(doc, 'corner-radius', '8'), 10);
   // Issue #78 applies to top-to-bottom diagrams without swimlanes only.
-  const tbRight = dir === 'TB' && doc.lanes.length === 0;
+  // (tbRight is decided once per layout, see layoutV2.)
   const flow = flowVec(dir);
   const upstream = sideFacing({ x: -flow.x, y: -flow.y });   // N in TB
   const downstream = sideFacing(flow);                         // S in TB

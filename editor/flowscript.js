@@ -5239,6 +5239,17 @@ var MARGIN2 = 10;
 var ENTRY_MIN = 28;
 var STUB_HALF = 8;
 var PARALLEL_MIN = 10;
+var tbRight = false;
+var RIGHT_BIAS_AT = 2 / 3;
+function startShare(doc) {
+  const nodes = [...doc.nodes.values()];
+  if (!nodes.length)
+    return 0;
+  const start = nodes.find((n) => n.shape === "start") ?? nodes[0];
+  const x0 = Math.min(...nodes.map((n) => n.x - n.width / 2));
+  const x1 = Math.max(...nodes.map((n) => n.x + n.width / 2));
+  return x1 > x0 ? (start.x - x0) / (x1 - x0) : 0;
+}
 var GROUP_GAP = 32;
 var routesForDoc = new WeakMap;
 function isV2(doc) {
@@ -5259,6 +5270,11 @@ function layoutV2(doc) {
   }
   const dir = getDirection(doc);
   const horizontal = dir === "LR" || dir === "RL";
+  tbRight = false;
+  if (dir === "TB" && doc.lanes.length === 0) {
+    placeAndRoute(doc, g, dir, horizontal, new Map);
+    tbRight = startShare(doc) > RIGHT_BIAS_AT;
+  }
   let routes = new Map;
   for (let attempt = 0;attempt < 4; attempt++) {
     colGap = COL_GAP + attempt * 40;
@@ -5267,6 +5283,7 @@ function layoutV2(doc) {
       break;
   }
   colGap = COL_GAP;
+  tbRight = false;
   routesForDoc.set(doc, routes);
 }
 function placeAndRoute(doc, g, dir, horizontal, routes) {
@@ -5279,7 +5296,7 @@ function placeAndRoute(doc, g, dir, horizontal, routes) {
   if (doc.lanes.length > 0)
     placeLanes(doc, g, rank);
   else
-    placeTree(doc, g, rank, dir === "TB" && doc.lanes.length === 0);
+    placeTree(doc, g, rank, tbRight);
   placeRows(doc, g, rank);
   if (horizontal)
     for (const n of doc.nodes.values()) {
@@ -5784,7 +5801,6 @@ function sideFacing(v) {
 function routeAll(doc, g, rank, dir, routes) {
   let failed = 0;
   const radius = parseInt(getDirective(doc, "corner-radius", "8"), 10);
-  const tbRight = dir === "TB" && doc.lanes.length === 0;
   const flow = flowVec(dir);
   const upstream = sideFacing({ x: -flow.x, y: -flow.y });
   const downstream = sideFacing(flow);
