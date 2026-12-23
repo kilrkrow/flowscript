@@ -6553,13 +6553,26 @@ var TITLE_SIZE = 20;
 var SUBTITLE_SIZE = 13;
 var META_SIZE = 11;
 var TITLE_GAP = 6;
-var TITLE_MARGIN = 16;
+var TITLE_MARGIN = 24;
 function resolveTitlePosition(doc, option) {
   const value = (option ?? getDirective(doc, "title-position", "top-left")).toLowerCase().trim();
   return TITLE_POSITIONS.includes(value) ? value : "top-left";
 }
 function textWidth(text, size, weight) {
-  return text.length * size * (weight >= 600 ? 0.6 : 0.55);
+  let em = 0;
+  for (const ch of text) {
+    if (" ilI.,:;|!'`".includes(ch))
+      em += 0.3;
+    else if ("mwMW@".includes(ch))
+      em += 0.9;
+    else if (ch >= "A" && ch <= "Z")
+      em += 0.7;
+    else if (ch >= "0" && ch <= "9")
+      em += 0.6;
+    else
+      em += 0.56;
+  }
+  return em * size * (weight >= 600 ? 1.05 : 1) * 1.04;
 }
 function renderTitle(doc, theme, bounds, padding, position) {
   const meta = doc.meta ?? {};

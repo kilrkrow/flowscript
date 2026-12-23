@@ -56,6 +56,12 @@ describe('title block', () => {
     expect(viewBox(render(long))[2]).toBeGreaterThan(viewBox(render(SRC))[2]);
   });
 
+  it('gives capitals more room than lowercase, so an all-caps title does not clip', () => {
+    const lower = SRC.replace('Order Fulfillment', 'a very long title that is much wider than this small diagram');
+    const upper = SRC.replace('Order Fulfillment', 'A VERY LONG TITLE THAT IS MUCH WIDER THAN THIS SMALL DIAGRAM');
+    expect(viewBox(render(upper))[2]).toBeGreaterThan(viewBox(render(lower))[2]);
+  });
+
   it('takes its colors from the theme', () => {
     const indigo = resolveTheme('indigo');
     const svg = render(SRC, { theme: indigo });

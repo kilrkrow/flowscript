@@ -86,16 +86,28 @@ const TITLE_SIZE    = 20;
 const SUBTITLE_SIZE = 13;
 const META_SIZE     = 11;
 const TITLE_GAP     = 6;   // between title lines
-const TITLE_MARGIN  = 16;  // between the title block and the diagram
+const TITLE_MARGIN  = 24;  // between the title block and the diagram
 
 function resolveTitlePosition(doc: FlowDocument, option?: TitlePosition): TitlePosition {
   const value = (option ?? getDirective(doc, 'title-position', 'top-left')).toLowerCase().trim();
   return (TITLE_POSITIONS as string[]).includes(value) ? value as TitlePosition : 'top-left';
 }
 
-/** Rough text width; matches the estimate the edge labels use. */
+/**
+ * Text width estimate for a sans-serif face like Inter, per character class
+ * (capitals and W/M wide, i/l/punctuation narrow), with a little slack so a
+ * title never clips. Errs wide rather than narrow.
+ */
 function textWidth(text: string, size: number, weight: number): number {
-  return text.length * size * (weight >= 600 ? 0.6 : 0.55);
+  let em = 0;
+  for (const ch of text) {
+    if (' ilI.,:;|!\'`'.includes(ch)) em += 0.3;
+    else if ('mwMW@'.includes(ch)) em += 0.9;
+    else if (ch >= 'A' && ch <= 'Z') em += 0.7;
+    else if (ch >= '0' && ch <= '9') em += 0.6;
+    else em += 0.56;
+  }
+  return em * size * (weight >= 600 ? 1.05 : 1) * 1.04;
 }
 
 /**
