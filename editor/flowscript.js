@@ -6558,6 +6558,14 @@ function resolveTitlePosition(doc, option) {
   const value = (option ?? getDirective(doc, "title-position", "top-left")).toLowerCase().trim();
   return TITLE_POSITIONS.includes(value) ? value : "top-left";
 }
+function spineX(doc) {
+  const dir = getDirective(doc, "direction", "TB").toUpperCase();
+  if (doc.lanes.length > 0 || dir !== "TB" && dir !== "BT")
+    return;
+  const nodes = [...doc.nodes.values()];
+  const start = nodes.find((n) => n.shape === "start") ?? nodes[0];
+  return start?.x;
+}
 function textWidth(text, size, weight) {
   let em = 0;
   for (const ch of text) {
@@ -6598,10 +6606,6 @@ function renderTitle(doc, theme, bounds, padding, position) {
     bounds.maxX += extra;
   else if (horiz === "right")
     bounds.minX -= extra;
-  else {
-    bounds.minX -= extra / 2;
-    bounds.maxX += extra / 2;
-  }
   let y;
   if (vert === "top") {
     bounds.minY -= blockHeight + TITLE_MARGIN;
@@ -6610,7 +6614,11 @@ function renderTitle(doc, theme, bounds, padding, position) {
     y = bounds.maxY - padding + TITLE_MARGIN;
     bounds.maxY += blockHeight + TITLE_MARGIN;
   }
-  const x = horiz === "left" ? bounds.minX + padding : horiz === "right" ? bounds.maxX - padding : (bounds.minX + bounds.maxX) / 2;
+  let x = horiz === "left" ? bounds.minX + padding : horiz === "right" ? bounds.maxX - padding : spineX(doc) ?? (bounds.minX + bounds.maxX) / 2;
+  if (horiz === "center") {
+    bounds.minX = Math.min(bounds.minX, x - blockWidth / 2 - padding);
+    bounds.maxX = Math.max(bounds.maxX, x + blockWidth / 2 + padding);
+  }
   const anchor = horiz === "left" ? "start" : horiz === "right" ? "end" : "middle";
   const texts = [];
   for (const l of lines) {

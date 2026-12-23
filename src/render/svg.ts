@@ -93,6 +93,15 @@ function resolveTitlePosition(doc: FlowDocument, option?: TitlePosition): TitleP
   return (TITLE_POSITIONS as string[]).includes(value) ? value as TitlePosition : 'top-left';
 }
 
+/** x of the main vertical line: the start shape in a TB/BT flow without lanes. */
+function spineX(doc: FlowDocument): number | undefined {
+  const dir = getDirective(doc, 'direction', 'TB').toUpperCase();
+  if (doc.lanes.length > 0 || (dir !== 'TB' && dir !== 'BT')) return undefined;
+  const nodes = [...doc.nodes.values()];
+  const start = nodes.find(n => n.shape === 'start') ?? nodes[0];
+  return start?.x;
+}
+
 /**
  * Text width estimate for a sans-serif face like Inter, per character class
  * (capitals and W/M wide, i/l/punctuation narrow), with a little slack so a
@@ -142,7 +151,6 @@ function renderTitle(
   const extra = Math.max(0, blockWidth - inner);
   if (horiz === 'left') bounds.maxX += extra;
   else if (horiz === 'right') bounds.minX -= extra;
-  else { bounds.minX -= extra / 2; bounds.maxX += extra / 2; }
   let y: number;
   if (vert === 'top') {
     bounds.minY -= blockHeight + TITLE_MARGIN;
@@ -152,9 +160,17 @@ function renderTitle(
     bounds.maxY += blockHeight + TITLE_MARGIN;
   }
 
-  const x = horiz === 'left' ? bounds.minX + padding
+  // Left and right align to the page edge. Center lines up with the
+  // diagram's main line (the start shape's column in a top-down flow without
+  // lanes), so it looks centered even when a branch sticks out to one side,
+  // and the canvas grows on whichever side the title needs.
+  let x = horiz === 'left' ? bounds.minX + padding
     : horiz === 'right' ? bounds.maxX - padding
-    : (bounds.minX + bounds.maxX) / 2;
+    : spineX(doc) ?? (bounds.minX + bounds.maxX) / 2;
+  if (horiz === 'center') {
+    bounds.minX = Math.min(bounds.minX, x - blockWidth / 2 - padding);
+    bounds.maxX = Math.max(bounds.maxX, x + blockWidth / 2 + padding);
+  }
   const anchor = horiz === 'left' ? 'start' : horiz === 'right' ? 'end' : 'middle';
 
   const texts: SvgElement[] = [];

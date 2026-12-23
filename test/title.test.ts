@@ -62,6 +62,16 @@ describe('title block', () => {
     expect(viewBox(render(upper))[2]).toBeGreaterThan(viewBox(render(lower))[2]);
   });
 
+  it('centers a top-center title on the main line, not the canvas, when a branch sticks out', () => {
+    const src = `---\ntitle: Off Center\n---\n#start Begin\n  #decision Ok?\n    -> yes: Done\n    -> no: A Long Side Branch Step\n  Done`;
+    const svg = render(src, { engine: 'v2', titlePosition: 'top-center' });
+    const titleX = Number(textOf(svg, 'fs-title')![1].match(/x="([-\d.]+)"/)![1]);
+    const startX = Number(svg.match(/data-shape="start"[\s\S]*?<text x="([-\d.]+)"/)![1]);
+    expect(titleX).toBeCloseTo(startX, 0);
+    const [minX, , w] = viewBox(svg);
+    expect(titleX).not.toBeCloseTo(minX + w / 2, 0);
+  });
+
   it('takes its colors from the theme', () => {
     const indigo = resolveTheme('indigo');
     const svg = render(SRC, { theme: indigo });
