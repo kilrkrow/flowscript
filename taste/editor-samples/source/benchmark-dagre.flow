@@ -1,0 +1,50 @@
+---
+title: SaaS Onboarding Flow (Dagre)
+---
+
+@theme clean
+@direction TB
+@layout dagre
+
+#start Create Account
+Complete Profile
+
+#decision Profile complete?
+  -> 'Yes' Connect Integrations
+  -> 'No' Complete Profile
+
+Connect Integrations
+
+#decision Integrations working?
+  -> 'Yes' #circle Setup Complete
+  -> 'No' Review Integration Guide
+
+#circle Setup Complete
+
+#decision Ready to invite team?
+  -> 'Yes' Invite Team Members
+  -> 'No' Explore Solo
+
+Invite Team Members
+Run Team Walkthrough
+
+#decision Team onboarded?
+  -> 'Yes' Go Live
+  ~> 'No' Run Team Walkthrough
+
+Go Live
+#circle Now Live
+#end Onboarding Complete
+
+// Remediation path
+Review Integration Guide
+Check API Credentials
+Retry Connection
+
+#decision Connection successful?
+  -> 'Yes' #circle Setup Complete
+  ~> 'No' Review Integration Guide
+
+// Solo exploration path
+Explore Solo
+#end Start Free Trial
