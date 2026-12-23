@@ -59,6 +59,7 @@ function tokenize(source) {
 `);
   let inFrontmatter = false;
   let frontmatterSeen = false;
+  const state = { braceDepth: 0 };
   for (let lineNum = 0;lineNum < lines.length; lineNum++) {
     const rawLine = lines[lineNum];
     const line = lineNum + 1;
@@ -96,14 +97,22 @@ function tokenize(source) {
 `, line, col: rawLine.length + 1 });
       continue;
     }
-    tokenizeLine(trimmed, line, rawLine.indexOf(trimmed) + 1, tokens);
+    tokenizeLine(trimmed, line, rawLine.indexOf(trimmed) + 1, tokens, state);
     tokens.push({ type: "NEWLINE", value: `
 `, line, col: rawLine.length + 1 });
   }
   tokens.push({ type: "EOF", value: "", line: lines.length + 1, col: 1 });
   return tokens;
 }
-function tokenizeLine(line, lineNum, baseCol, tokens) {
+function isGrammaticalComma(line, pos, braceDepth) {
+  if (braceDepth > 0)
+    return true;
+  let i = pos + 1;
+  while (i < line.length && (line[i] === " " || line[i] === "\t"))
+    i++;
+  return line[i] === "-" && line[i + 1] === ">" || line[i] === "~" && line[i + 1] === ">";
+}
+function tokenizeLine(line, lineNum, baseCol, tokens, state) {
   let pos = 0;
   function col() {
     return baseCol + pos;
@@ -152,7 +161,7 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
         tokens.push({ type: "SHAPE_KEYWORD", value: word, line: lineNum, col: c });
       } else {
         pos = wordStart - 1;
-        const text = readTextSegment(line, pos, lineNum);
+        const text = readTextSegment(line, pos, lineNum, state.braceDepth);
         tokens.push({ type: "TEXT", value: text.value, line: lineNum, col: c });
         pos = text.endPos;
       }
@@ -174,17 +183,22 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
       continue;
     }
     if (peek() === ",") {
-      tokens.push({ type: "COMMA", value: ",", line: lineNum, col: c });
-      pos++;
-      continue;
+      if (isGrammaticalComma(line, pos, state.braceDepth)) {
+        tokens.push({ type: "COMMA", value: ",", line: lineNum, col: c });
+        pos++;
+        continue;
+      }
     }
     if (peek() === "{") {
       tokens.push({ type: "LBRACE", value: "{", line: lineNum, col: c });
+      state.braceDepth++;
       pos++;
       continue;
     }
     if (peek() === "}") {
       tokens.push({ type: "RBRACE", value: "}", line: lineNum, col: c });
+      if (state.braceDepth > 0)
+        state.braceDepth--;
       pos++;
       continue;
     }
@@ -221,7 +235,7 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
       pos = line.length;
       continue;
     }
-    const text = readTextSegment(line, pos, lineNum);
+    const text = readTextSegment(line, pos, lineNum, state.braceDepth);
     if (text.value) {
       tokens.push({ type: "TEXT", value: text.value, line: lineNum, col: c });
     }
@@ -231,12 +245,19 @@ function tokenizeLine(line, lineNum, baseCol, tokens) {
     }
   }
 }
-function readTextSegment(line, startPos, _lineNum) {
+function readTextSegment(line, startPos, _lineNum, braceDepth) {
   let pos = startPos;
   let text = "";
   while (pos < line.length) {
     const loopStart = pos;
-    if (line[pos] === "," || line[pos] === "{" || line[pos] === "}" || line[pos] === '"')
+    if (line[pos] === ",") {
+      if (isGrammaticalComma(line, pos, braceDepth))
+        break;
+      text += ",";
+      pos++;
+      continue;
+    }
+    if (line[pos] === "{" || line[pos] === "}" || line[pos] === '"')
       break;
     if (line[pos] === ":") {
       if (line[pos + 1] === "/" && line[pos + 2] === "/") {
@@ -607,8 +628,10 @@ class Parser {
     const idToken = this.advance();
     const atId = idToken.value;
     let shape = "process";
+    let hasShape = false;
     if (this.peek().type === "SHAPE_KEYWORD") {
       shape = this.advance().value;
+      hasShape = true;
     }
     let label = "";
     let labelTok = null;
@@ -616,13 +639,19 @@ class Parser {
       labelTok = this.advance();
       label = labelTok.value;
     }
-    if (!label)
-      label = atId;
-    const nodeId = this.ensureNode(label, shape, idToken.line);
-    this.idMap.set(atId, nodeId);
-    this.noteAlias(idToken, nodeId, "definition");
-    if (labelTok)
-      this.noteLabel(nodeId, labelTok, labelTok, "definition");
+    let nodeId;
+    if (!hasShape && !label && this.idMap.has(atId)) {
+      nodeId = this.idMap.get(atId);
+      this.noteAlias(idToken, nodeId, "reference");
+    } else {
+      if (!label)
+        label = atId;
+      nodeId = this.ensureNode(label, shape, idToken.line);
+      this.idMap.set(atId, nodeId);
+      this.noteAlias(idToken, nodeId, "definition");
+      if (labelTok)
+        this.noteLabel(nodeId, labelTok, labelTok, "definition");
+    }
     const style = this.tryParseStyle();
     if (style) {
       const node = this.doc.nodes.get(nodeId);
