@@ -4428,7 +4428,7 @@ function routeGridSkip(edge, from, to, cornerRadius, meta, channels, _doc, edgeI
       newEntryDir = "N";
     if (newEntryDir !== finalEntryDir) {
       finalEntryDir = newEntryDir;
-      entry = portForReserved(to, finalEntryDir, null, "entry", finalEntryDir);
+      entry = portForReserved(to, finalEntryDir, undefined, "entry", finalEntryDir);
     } else {
       finalEntryDir = newEntryDir;
     }
@@ -4440,10 +4440,10 @@ function routeGridSkip(edge, from, to, cornerRadius, meta, channels, _doc, edgeI
     const channelRightOfNode = channelX > nodeRight;
     if (finalEntryDir === "E" && channelLeftOfNode) {
       finalEntryDir = goingDown ? "N" : "S";
-      entry = portForReserved(to, finalEntryDir, null, "entry", finalEntryDir);
+      entry = portForReserved(to, finalEntryDir, undefined, "entry", finalEntryDir);
     } else if (finalEntryDir === "W" && channelRightOfNode) {
       finalEntryDir = goingDown ? "N" : "S";
-      entry = portForReserved(to, finalEntryDir, null, "entry", finalEntryDir);
+      entry = portForReserved(to, finalEntryDir, undefined, "entry", finalEntryDir);
     }
   }
   const wouldPierceHorizontal = (exitFinalDir === "E" || exitFinalDir === "W") && anyNodeBetweenSourceAndChannel(meta, edge.from, fromRow, exitFinalDir, channelX);
@@ -8149,6 +8149,43 @@ function describeNode(index, nodeId) {
 
 ${inn} in · ${outn} out · named ${spelled}×`;
 }
+// src/language/directives.ts
+var isDirective = (t, key) => t.type === "DIRECTIVE" && t.value.split(" ")[0] === key;
+function directiveValue(source, key) {
+  const t = tokenize(source).find((t) => isDirective(t, key));
+  return t ? t.value.slice(key.length).trim() || null : null;
+}
+function hasLanes(source) {
+  return tokenize(source).some((t) => t.type === "SHAPE_KEYWORD" && t.value === "lane");
+}
+function setDirective(source, key, value) {
+  const eol = source.includes(`\r
+`) ? `\r
+` : `
+`;
+  const lines = source.split(/\r?\n/);
+  const tokens = tokenize(source);
+  const found = tokens.filter((t) => isDirective(t, key));
+  if (value === null) {
+    const drop = new Set(found.map((t) => t.line - 1));
+    return lines.filter((_, i) => !drop.has(i)).join(eol);
+  }
+  if (found.length) {
+    const { line, col } = found[0];
+    lines[line - 1] = lines[line - 1].slice(0, col - 1) + `@${key} ${value}`;
+    return lines.join(eol);
+  }
+  const header = new Set(["DIRECTIVE", "FRONTMATTER_DELIM", "FRONTMATTER_LINE", "NEWLINE", "INDENT", "COMMENT"]);
+  let after = 0;
+  for (const t of tokens) {
+    if (!header.has(t.type))
+      break;
+    if (t.type === "DIRECTIVE" || t.type === "FRONTMATTER_DELIM")
+      after = t.line;
+  }
+  lines.splice(after, 0, `@${key} ${value}`);
+  return lines.join(eol);
+}
 // src/index.ts
 function render(source, options = {}) {
   const doc = parse(source);
@@ -8178,6 +8215,8 @@ export {
   definitionOf,
   describeNode,
   diagnose,
+  directiveValue,
+  hasLanes,
   indigoTheme,
   jsonToFlow,
   layoutDocument as layout,
@@ -8187,11 +8226,13 @@ export {
   needsQuotes,
   occurrencesOf,
   parse,
+  parseDetailed,
   renameAt,
   render,
   renderSVG,
   resolveTheme,
   routeEdges as route,
+  setDirective,
   symbolAt,
   textAt,
   zipStore

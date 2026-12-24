@@ -12,6 +12,7 @@ import { layoutDocument } from '../src/layout/dagre-layout.js';
 import { routeEdges } from '../src/layout/router.js';
 import { render } from '../src/index.js';
 import { listThemes, resolveTheme } from '../src/themes/index.js';
+import { hasLanes, setDirective } from '../src/language/directives.js';
 import { TITLE_POSITIONS } from '../src/render/svg.js';
 import { routeViolations } from './helpers/route-invariants.js';
 
@@ -50,6 +51,12 @@ describe('live editor pages', () => {
       expect(optionValues(html, 'diagramTheme').sort()).toEqual(listThemes().sort());
     });
 
+    it(`${path}: direction dropdown offers every direction, and the menus drive the source`, () => {
+      expect(optionValues(html, 'diagramDirection')).toEqual(['TB', 'LR', 'BT', 'RL']);
+      expect(html).toContain('attachDiagramMenus(editor, fs, diagramMenus)');
+      expect(html).toContain('syncDiagramMenus(fs, source, diagramMenus)');
+    });
+
     it(`${path}: title dropdown offers every title position`, () => {
       expect(optionValues(html, 'titlePosition')).toEqual(TITLE_POSITIONS);
     });
@@ -73,6 +80,21 @@ describe('editor examples', () => {
       layoutDocument(doc);
       expect(routeViolations(doc, routeEdges(doc))).toEqual([]);
     });
+  }
+});
+
+describe('direction menu', () => {
+  // The menu turns off LR and RL for swimlanes; everything it offers must draw cleanly.
+  for (const [name, src] of Object.entries(examples)) {
+    for (const dir of hasLanes(src) ? ['TB', 'BT'] : ['TB', 'LR', 'BT', 'RL']) {
+      it(`${name} lays out cleanly ${dir}`, () => {
+        const doc = parse(setDirective(src, 'direction', dir));
+        doc.directives = doc.directives.filter(d => d.key !== 'engine');
+        doc.directives.push({ key: 'engine', value: 'v2' });
+        layoutDocument(doc);
+        expect(routeViolations(doc, routeEdges(doc))).toEqual([]);
+      });
+    }
   }
 });
 
