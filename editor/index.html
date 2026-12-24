@@ -88,6 +88,8 @@ html, body {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%238a8a8e'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 8px center;
+  min-width: 72px; /* shrink on narrow windows so Export stays in view */
+  text-overflow: ellipsis;
 }
 .toolbar select:hover { border-color: var(--border-light); }
 
@@ -322,12 +324,19 @@ html, body {
     <option value="minimal">Minimal</option>
   </select>
   <div class="separator"></div>
-  <select id="diagramTheme" title="Diagram theme">
+  <select id="diagramTheme" title="Diagram theme (@theme). Auto follows the page's light or dark mode.">
+    <option value="" selected>Diagram: Auto</option>
     <option value="clean">Diagram: Light</option>
-    <option value="clean-dark" selected>Diagram: Dark</option>
+    <option value="clean-dark">Diagram: Dark</option>
     <option value="indigo">Diagram: Indigo</option>
     <option value="mono">Diagram: Mono</option>
     <option value="blueprint">Diagram: Blueprint</option>
+  </select>
+  <select id="diagramDirection" title="Which way the diagram flows (@direction)">
+    <option value="TB" selected>Flow: Top to bottom</option>
+    <option value="LR">Flow: Left to right</option>
+    <option value="BT">Flow: Bottom to top</option>
+    <option value="RL">Flow: Right to left</option>
   </select>
   <select id="titlePosition" title="Where the diagram title goes (from the --- block)">
     <option value="">Title: From file</option>
@@ -368,7 +377,9 @@ html, body {
 <script type="module">
 import { render, resolveTheme } from './flowscript.js';
 import * as fs from './flowscript.js';
-import { installFlowScriptLanguage, attachFlowScriptEditor } from './flowscript-language.js';
+import {
+  installFlowScriptLanguage, attachFlowScriptEditor, attachDiagramMenus, syncDiagramMenus,
+} from './flowscript-language.js';
 
 // ============================================================
 // Example diagrams
@@ -378,7 +389,6 @@ const EXAMPLES = {
 title: Security Incident Workflow
 ---
 
-@theme clean
 @direction TB
 
 #start Start
@@ -408,7 +418,6 @@ Document
 title: User Registration Flow
 ---
 
-@theme clean
 @direction TB
 
 #start User Visits Signup Page
@@ -437,7 +446,6 @@ title: Support Ticket Triage
 subtitle: One decision with three branches
 ---
 
-@theme clean
 @direction TB
 
 #start Ticket Created
@@ -495,7 +503,6 @@ title: CI/CD Deployment Pipeline
 title: Incident Response Flow
 ---
 
-@theme clean
 @direction TB
 
 #lane Customer
@@ -531,7 +538,6 @@ title: Order Fulfillment
 subtitle: Groups keep related steps together
 ---
 
-@theme clean
 @direction TB
 
 #start Order Received
@@ -564,7 +570,6 @@ title: Every Shape
 subtitle: One of each FlowScript shape
 ---
 
-@theme clean
 @direction TB
 
 #start Start
@@ -590,7 +595,6 @@ title: Pull Request Review
 subtitle: Left to right, with dashed retry loops
 ---
 
-@theme clean
 @direction LR
 
 #start Open Pull Request
@@ -609,7 +613,6 @@ subtitle: Left to right, with dashed retry loops
 title: SaaS Onboarding Flow
 ---
 
-@theme clean
 @direction TB
 
 #start Create Account
@@ -670,9 +673,6 @@ let editor = null;
 let currentZoom = 1;
 let renderTimer = null;
 let lastSvg = '';
-// Diagram theme — independent of shell light/dark toggle.
-// Defaults to match the initial shell theme (set by initTheme before Monaco loads).
-let diagramThemeName = localStorage.getItem('fs-diagram-theme') ?? 'clean-dark';
 let titlePositionName = localStorage.getItem('fs-title-position') ?? '';
 
 // ============================================================
@@ -760,6 +760,7 @@ window.require(['vs/editor/editor.main'], function (monaco) {
     bracketPairColorization: { enabled: false },
   });
   attachFlowScriptEditor(monaco, editor, fs);
+  attachDiagramMenus(editor, fs, diagramMenus);
 
   // Highlight node on cursor move
   editor.onDidChangeCursorPosition((e) => {
@@ -784,6 +785,7 @@ function doRender() {
   const preview = document.getElementById('preview');
   const errorBar = document.getElementById('errorBar');
   const status = document.getElementById('status');
+  syncDiagramMenus(fs, source, diagramMenus);
 
   if (!source.trim()) {
     preview.innerHTML = '<p style="color:#999;font-size:14px;font-family:Inter,sans-serif;">Type FlowScript on the left...</p>';
@@ -794,7 +796,7 @@ function doRender() {
 
   const t0 = performance.now();
   try {
-    const svg = render(source, { engine: 'v2', theme: resolveTheme(diagramThemeName), titlePosition: titlePositionName || undefined });
+    const svg = render(source, { engine: 'v2', theme: diagramTheme(source), titlePosition: titlePositionName || undefined });
     const elapsed = (performance.now() - t0).toFixed(1);
     lastSvg = svg;
 
@@ -981,13 +983,16 @@ document.addEventListener('mouseup', () => {
 // ============================================================
 const themeToggle = document.getElementById('themeToggle');
 
-const diagramThemeSelect = document.getElementById('diagramTheme');
+const diagramMenus = {
+  theme: document.getElementById('diagramTheme'),
+  direction: document.getElementById('diagramDirection'),
+  preview: document.getElementById('previewPane'),
+};
 
-function applyDiagramTheme(name) {
-  diagramThemeName = name;
-  diagramThemeSelect.value = name;
-  localStorage.setItem('fs-diagram-theme', name);
-  doRender();
+// The file's @theme, or one that matches the page when it has none (Auto).
+function diagramTheme(source) {
+  const shell = document.documentElement.dataset.theme === 'light' ? 'clean' : 'clean-dark';
+  return resolveTheme(fs.directiveValue(source, 'theme') ?? shell);
 }
 
 function applyTheme(theme, monacoInstance) {
@@ -1000,10 +1005,7 @@ function applyTheme(theme, monacoInstance) {
     );
   }
   localStorage.setItem('fs-theme', theme);
-  // Sync diagram theme with shell theme (unless user has manually overridden it)
-  if (!localStorage.getItem('fs-diagram-theme-manual')) {
-    applyDiagramTheme(theme === 'light' ? 'clean' : 'clean-dark');
-  }
+  doRender(); // Auto diagrams follow the page
 }
 
 // Initialise from localStorage or system preference, but defer until Monaco ready.
@@ -1017,24 +1019,14 @@ function initTheme() {
   document.documentElement.dataset.theme = initial;
   themeToggle.textContent = initial === 'light' ? '🌙' : '☀︎';
   themeToggle.title = initial === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
-  // Sync diagram theme dropdown to saved or shell-derived value
-  diagramThemeSelect.value = diagramThemeName;
 }
 initTheme();
 
 themeToggle.addEventListener('click', () => {
   const next = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light';
-  // Clear manual override so the toggle re-links shell and diagram themes
-  localStorage.removeItem('fs-diagram-theme-manual');
   applyTheme(next, window._monaco);
 });
 
-// Diagram theme dropdown — user can decouple from shell theme
-diagramThemeSelect.addEventListener('change', (e) => {
-  // Mark as manually overridden so the shell toggle stops auto-syncing
-  localStorage.setItem('fs-diagram-theme-manual', '1');
-  applyDiagramTheme(e.target.value);
-});
 // Title position dropdown: '' follows @title-position in the file (default top left).
 const titlePositionSelect = document.getElementById('titlePosition');
 titlePositionSelect.value = titlePositionName;

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Editor: a direction menu (top to bottom, left to right, bottom to top, right to left), and the theme menu now works on the file. Both show the diagram's `@direction` / `@theme` line, and picking an option writes that line, so typing and the menu always agree, Ctrl+Z undoes a pick, and the choice travels with the .flow file. "Diagram: Auto" removes `@theme` and follows the page's light or dark mode. Before, the editor ignored `@theme` and kept the theme choice in the browser. Left to right and right to left are off for swimlane diagrams, which v2 only draws as columns.
+
 ## 0.2.0
 
 - Layout engine v2 is now the default for orthogonal routing, so existing diagrams will look different after upgrading. `@engine classic` or `render(src, { engine: 'classic' })` keeps the old layout. (#55)
