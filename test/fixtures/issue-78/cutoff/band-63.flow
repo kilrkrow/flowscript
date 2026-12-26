@@ -1,0 +1,14 @@
+@direction TB
+#start Start
+#decision Signed in?
+  -> no: Ask for login
+  -> yes: #decision Plan?
+Ask for login -> Finish
+#decision Plan?
+  -> free: Free features
+  -> pro: Pro features
+  -> team: Team features
+Free features -> Finish
+Pro features -> Finish
+Team features -> Finish
+#end Finish

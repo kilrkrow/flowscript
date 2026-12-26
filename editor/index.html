@@ -214,6 +214,19 @@ html, body {
 }
 .error-bar.visible { display: block; }
 
+/* Version label (bottom right, under the zoom controls) */
+.app-version {
+  position: absolute;
+  bottom: 2px;
+  right: 16px;
+  font-size: 10px;
+  line-height: 12px;
+  color: var(--text-muted);
+  opacity: 0.8;
+  pointer-events: none;
+  z-index: 5;
+}
+
 /* Zoom controls */
 .zoom-controls {
   position: absolute;
@@ -1036,6 +1049,8 @@ titlePositionSelect.addEventListener('change', (e) => {
   doRender();
 });
 </script>
+
+<div class="app-version" aria-label="Version">v0.2.0</div>
 
 </body>
 </html>

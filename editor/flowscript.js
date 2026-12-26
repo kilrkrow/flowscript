@@ -5239,6 +5239,17 @@ var MARGIN2 = 10;
 var ENTRY_MIN = 28;
 var STUB_HALF = 8;
 var PARALLEL_MIN = 10;
+var tbRight = false;
+var RIGHT_BIAS_AT = 2 / 3;
+function startShare(doc) {
+  const nodes = [...doc.nodes.values()];
+  if (!nodes.length)
+    return 0;
+  const start = nodes.find((n) => n.shape === "start") ?? nodes[0];
+  const x0 = Math.min(...nodes.map((n) => n.x - n.width / 2));
+  const x1 = Math.max(...nodes.map((n) => n.x + n.width / 2));
+  return x1 > x0 ? (start.x - x0) / (x1 - x0) : 0;
+}
 var GROUP_GAP = 32;
 var routesForDoc = new WeakMap;
 function isV2(doc) {
@@ -5259,6 +5270,11 @@ function layoutV2(doc) {
   }
   const dir = getDirection(doc);
   const horizontal = dir === "LR" || dir === "RL";
+  tbRight = false;
+  if (dir === "TB" && doc.lanes.length === 0) {
+    placeAndRoute(doc, g, dir, horizontal, new Map);
+    tbRight = startShare(doc) > RIGHT_BIAS_AT;
+  }
   let routes = new Map;
   for (let attempt = 0;attempt < 4; attempt++) {
     colGap = COL_GAP + attempt * 40;
@@ -5267,6 +5283,7 @@ function layoutV2(doc) {
       break;
   }
   colGap = COL_GAP;
+  tbRight = false;
   routesForDoc.set(doc, routes);
 }
 function placeAndRoute(doc, g, dir, horizontal, routes) {
@@ -5279,7 +5296,7 @@ function placeAndRoute(doc, g, dir, horizontal, routes) {
   if (doc.lanes.length > 0)
     placeLanes(doc, g, rank);
   else
-    placeTree(doc, g, rank);
+    placeTree(doc, g, rank, tbRight);
   placeRows(doc, g, rank);
   if (horizontal)
     for (const n of doc.nodes.values()) {
@@ -5508,7 +5525,8 @@ function treeParents(g, rank) {
   }
   return parent;
 }
-function childSlots(g, id, kids) {
+function childSlots(g, id, kids, right) {
+  const side = right ? "E" : "W";
   const slots = new Map;
   if (kids.length === 0)
     return slots;
@@ -5521,7 +5539,7 @@ function childSlots(g, id, kids) {
     const t = g.sidestepOf.get(k.to);
     if (t && kids.some((x) => x.to === t)) {
       slots.set(t, "down");
-      slots.set(k.to, isYes(k.e) ? "E" : "W");
+      slots.set(k.to, right ? "E" : isYes(k.e) ? "E" : "W");
     }
   }
   const rest = kids.filter((k) => !slots.has(k.to));
@@ -5535,7 +5553,7 @@ function childSlots(g, id, kids) {
     slots.set(yes.to, "down");
   for (const k of rest)
     if (!slots.has(k.to) && isNo(k.e))
-      slots.set(k.to, "W");
+      slots.set(k.to, side);
   for (const k of rest) {
     if (slots.has(k.to))
       continue;
@@ -5544,11 +5562,11 @@ function childSlots(g, id, kids) {
       continue;
     }
     const used = [...slots.values()];
-    slots.set(k.to, !used.includes("W") ? "W" : "E");
+    slots.set(k.to, right ? "E" : !used.includes("W") ? "W" : "E");
   }
   return slots;
 }
-function placeTree(doc, g, rank) {
+function placeTree(doc, g, rank, right) {
   const parent = treeParents(g, rank);
   const children = new Map(g.ids.map((id) => [id, []]));
   for (const ge of g.edges)
@@ -5562,7 +5580,7 @@ function placeTree(doc, g, rank) {
     addSpan(c.full, r, -n.width / 2, n.width / 2);
     addSpan(c.box, r, -n.width / 2, n.width / 2);
     const kids = children.get(id);
-    const slots = childSlots(g, id, kids);
+    const slots = childSlots(g, id, kids, right);
     const order = ["down", "W", "E"];
     for (const slot of order) {
       for (const k of kids) {
@@ -5849,13 +5867,14 @@ function routeAll(doc, g, rank, dir, routes) {
       let sideCost = 0;
       if (su.in > 0)
         sideCost += 5000;
-      if (su.out > 0)
+      const sharedEast = tbRight && from.shape === "decision" && s === "E" && g.out.get(from.id).filter((x) => !x.back).length >= 3 && segs.some((q) => q.from === from.id && q.fromSide === "E" && !g.edges[q.edge].back);
+      if (su.out > 0 && !sharedEast)
         sideCost += 4000;
       if (s === upstream && forward)
         sideCost += 2500;
       if (from.shape === "decision" && isNo(ge.e) && s === downstream && !ge.sidestep)
         sideCost += 300;
-      if (from.shape === "decision" && isNo(ge.e) && s === "E" && to.x <= from.x + 1)
+      if (from.shape === "decision" && isNo(ge.e) && (tbRight ? s === "W" && to.x >= from.x - 1 : s === "E" && to.x <= from.x + 1))
         sideCost += 150;
       for (const t of SIDES) {
         const tu = use.get(to.id)[t];
@@ -5947,7 +5966,7 @@ function routeAll(doc, g, rank, dir, routes) {
     routes.set(edgeId(ge.i, ge.e), {
       ...joined.has(ge.i) ? { noArrow: true } : {},
       pathData: waypointsToRoundedPath(pts, radius),
-      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc)) : pts[0],
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc), tbRight && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x && g.edges.some((o) => o !== ge && o.from === ge.from && results.has(o.i) && Math.abs(results.get(o.i)[0].x - pts[0].x) < 0.5 && Math.abs(results.get(o.i)[0].y - pts[0].y) < 0.5 && (onPath(pts[1], results.get(o.i)) || onPath(results.get(o.i)[1], pts)))) : pts[0],
       waypoints: pts.map((p) => ({ x: p.x, y: p.y })),
       yieldOnCross: ge.e.retry === true
     });
@@ -6134,7 +6153,7 @@ function groupFrames(doc) {
     return { box, header: { ...box, y1: box.y0 + 32 } };
   });
 }
-function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames = []) {
+function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames = [], onDrop = false) {
   const w = text.length * 7.5 + 12, h = 20;
   const clear = (c) => {
     const r = { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 };
@@ -6160,7 +6179,10 @@ function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames
     return [{ x: p.x, y: p.y - h / 2 - 3 }, { x: p.x, y: p.y + h / 2 + 3 }];
   };
   const tries = [];
-  if (isCondition) {
+  if (onDrop) {
+    for (const d of [18, 40, 64])
+      tries.push(...along(pts[1], pts[2], d));
+  } else if (isCondition) {
     const a = pts[0], b = pts[1];
     const inset = srcBox ? a.x === b.x ? 0 : Math.max(0, b.x > a.x ? srcBox.x1 - a.x : a.x - srcBox.x0) : 0;
     const dist = a.x === b.x ? 18 : inset + w / 2 + 6;
