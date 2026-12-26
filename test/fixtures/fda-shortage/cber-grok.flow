@@ -1,0 +1,40 @@
+---
+title: Management of Shortages of CBER-Regulated Products
+---
+
+#start Receive Shortage Notification
+#decision Is it an emergency?
+  -> 'yes' Contact PSC by phone immediately
+  -> 'no' Forward to PSC (CBERshortage@fda.hhs.gov or phone)
+PSC evaluates notification & verifies details
+Forward to Product Office RPM
+Forward to appropriate review personnel
+Forward to Product Office RPM -> Forward to appropriate review personnel
+Issue noncompliance letter (if applicable)
+#io Post shortage info on CBER website (Current Shortages)
+Issue noncompliance letter (if applicable) -> Post shortage info on CBER website (Current Shortages)
+Evaluate shortage (inventory, demand, alternatives)
+#decision Is medical necessity determination needed?
+  -> 'yes' Product Office completes med necessity assessment (within 5 days)
+  -> 'no' Is product medically necessary?
+#decision Is shortage compliance/manufacturing related?
+  -> 'no' Implement mitigation strategies (expedite review/inspection, lot release, etc.)
+  -> 'yes' Consider enforcement discretion or special actions
+Monitor shortage until resolved
+#decision Supply meets/exceeds demand & backorders filled?
+  -> 'yes' Post to Resolved Shortages section
+Document all activities in record system
+#end End shortage management
+
+Contact PSC by phone immediately -> PSC evaluates notification & verifies details
+Forward to PSC (CBERshortage@fda.hhs.gov or phone) -> PSC evaluates notification & verifies details
+Forward to appropriate review personnel -> Evaluate shortage (inventory, demand, alternatives)
+Product Office completes med necessity assessment (within 5 days) -> Is product medically necessary?
+Is product medically necessary? -> 'yes' Is shortage compliance/manufacturing related?
+Is product medically necessary? -> 'no' Post shortage info on CBER website (Current Shortages)
+Implement mitigation strategies (expedite review/inspection, lot release, etc.) -> Post shortage info on CBER website (Current Shortages)
+Consider enforcement discretion or special actions -> Post shortage info on CBER website (Current Shortages)
+Post shortage info on CBER website (Current Shortages) -> Monitor shortage until resolved
+Post to Resolved Shortages section -> Document all activities in record system
+PSC evaluates notification & verifies details -> 'noncompliance' Issue noncompliance letter (if applicable)
+Supply meets/exceeds demand & backorders filled? ~> 'no' Monitor shortage until resolved
