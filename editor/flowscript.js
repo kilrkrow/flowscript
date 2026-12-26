@@ -3187,6 +3187,160 @@ function computeBounds(doc) {
   return { minX, minY, maxX, maxY };
 }
 
+// src/render/shapes/geometry.ts
+var IO_SKEW = 15;
+var MANUAL_INSET = 12;
+function ioVertices(cx, cy, w, h) {
+  const hw = w / 2;
+  const hh = h / 2;
+  const skew = IO_SKEW;
+  return [
+    { x: cx - hw + skew, y: cy - hh },
+    { x: cx + hw + skew, y: cy - hh },
+    { x: cx + hw - skew, y: cy + hh },
+    { x: cx - hw - skew, y: cy + hh }
+  ];
+}
+function manualVertices(cx, cy, w, h) {
+  const hw = w / 2;
+  const hh = h / 2;
+  const inset = MANUAL_INSET;
+  return [
+    { x: cx - hw, y: cy - hh },
+    { x: cx + hw, y: cy - hh },
+    { x: cx + hw - inset, y: cy + hh },
+    { x: cx - hw + inset, y: cy + hh }
+  ];
+}
+function polygonPointsAttr(vertices) {
+  return vertices.map((p) => `${p.x},${p.y}`).join(" ");
+}
+function cardinalPortOnPolygon(vertices, dir, axisValue) {
+  const hits = [];
+  for (let i = 0;i < vertices.length; i++) {
+    const a = vertices[i];
+    const b = vertices[(i + 1) % vertices.length];
+    const hit = dir === "N" || dir === "S" ? intersectVertical(axisValue, a, b) : intersectHorizontal(axisValue, a, b);
+    if (hit)
+      hits.push(hit);
+  }
+  if (hits.length > 0) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const v of vertices) {
+      if (v.x < minX)
+        minX = v.x;
+      if (v.x > maxX)
+        maxX = v.x;
+      if (v.y < minY)
+        minY = v.y;
+      if (v.y > maxY)
+        maxY = v.y;
+    }
+    const eps = 0.000001;
+    switch (dir) {
+      case "N": {
+        const best = hits.reduce((b, p) => p.y < b.y ? p : b);
+        if (Math.abs(best.y - minY) <= eps)
+          return best;
+        break;
+      }
+      case "S": {
+        const best = hits.reduce((b, p) => p.y > b.y ? p : b);
+        if (Math.abs(best.y - maxY) <= eps)
+          return best;
+        break;
+      }
+      case "E":
+        return hits.reduce((best, p) => p.x > best.x ? p : best);
+      case "W":
+        return hits.reduce((best, p) => p.x < best.x ? p : best);
+    }
+  }
+  return clampToSide(vertices, dir, axisValue);
+}
+function almostEqual(a, b) {
+  return Math.abs(a - b) < 0.000000001;
+}
+function intersectVertical(x, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (almostEqual(dx, 0)) {
+    if (!almostEqual(a.x, x))
+      return null;
+    return { x, y: (a.y + b.y) / 2 };
+  }
+  const t = (x - a.x) / dx;
+  if (t < -0.000000001 || t > 1 + 0.000000001)
+    return null;
+  const tt = Math.max(0, Math.min(1, t));
+  return { x, y: a.y + tt * dy };
+}
+function intersectHorizontal(y, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (almostEqual(dy, 0)) {
+    if (!almostEqual(a.y, y))
+      return null;
+    return { x: (a.x + b.x) / 2, y };
+  }
+  const t = (y - a.y) / dy;
+  if (t < -0.000000001 || t > 1 + 0.000000001)
+    return null;
+  const tt = Math.max(0, Math.min(1, t));
+  return { x: a.x + tt * dx, y };
+}
+function clampToSide(vertices, dir, axisValue) {
+  let bestA = null;
+  let bestB = null;
+  let bestScore = -Infinity;
+  for (let i = 0;i < vertices.length; i++) {
+    const a = vertices[i];
+    const b = vertices[(i + 1) % vertices.length];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const score = dir === "N" ? -my : dir === "S" ? my : dir === "E" ? mx : -mx;
+    if (score > bestScore) {
+      bestScore = score;
+      bestA = a;
+      bestB = b;
+    }
+  }
+  if (!bestA || !bestB)
+    return { x: axisValue, y: axisValue };
+  const q = queryPoint(vertices, dir, axisValue);
+  return closestPointOnSegment(q, bestA, bestB);
+}
+function queryPoint(vertices, dir, axisValue) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const v of vertices) {
+    if (v.x < minX)
+      minX = v.x;
+    if (v.x > maxX)
+      maxX = v.x;
+    if (v.y < minY)
+      minY = v.y;
+    if (v.y > maxY)
+      maxY = v.y;
+  }
+  switch (dir) {
+    case "N":
+      return { x: axisValue, y: minY };
+    case "S":
+      return { x: axisValue, y: maxY };
+    case "E":
+      return { x: maxX, y: axisValue };
+    case "W":
+      return { x: minX, y: axisValue };
+  }
+}
+function closestPointOnSegment(point, a, b) {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const len2 = abx * abx + aby * aby;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * abx + (point.y - a.y) * aby) / len2));
+  return { x: a.x + t * abx, y: a.y + t * aby };
+}
+
 // src/layout/shape-ports.ts
 function getPortForNodeShape(node, dir, offset = 0) {
   const cx = node.x ?? 0;
@@ -3200,6 +3354,10 @@ function getPortForNodeShape(node, dir, offset = 0) {
       return circlePort(cx, cy, w, h, dir, offset);
     case "decision":
       return decisionPort(cx, cy, hw, hh, dir);
+    case "io":
+      return ioPort(cx, cy, w, h, dir, offset);
+    case "manual":
+      return manualPort(cx, cy, w, h, dir, offset);
     default:
       return rectPort(cx, cy, hw, hh, dir, offset);
   }
@@ -3246,9 +3404,19 @@ function circlePort(cx, cy, w, h, dir, offset) {
       return { x: cx - r * Math.cos(a), y: cy + r * Math.sin(a) };
   }
 }
+function ioPort(cx, cy, w, h, dir, offset) {
+  const axis = dir === "N" || dir === "S" ? cx + offset : cy + offset;
+  return cardinalPortOnPolygon(ioVertices(cx, cy, w, h), dir, axis);
+}
+function manualPort(cx, cy, w, h, dir, offset) {
+  const axis = dir === "N" || dir === "S" ? cx + offset : cy + offset;
+  return cardinalPortOnPolygon(manualVertices(cx, cy, w, h), dir, axis);
+}
 var NON_RECT_SHAPES = new Set([
   "circle",
-  "decision"
+  "decision",
+  "io",
+  "manual"
 ]);
 
 // src/layout/port-reservation.ts
@@ -6507,16 +6675,13 @@ function renderShapeBackground(shape, cx, cy, w, h, fill, stroke, theme) {
         stroke,
         "stroke-width": sw
       });
-    case "io": {
-      const skew = 15;
-      const points = [
-        `${cx - w / 2 + skew},${cy - h / 2}`,
-        `${cx + w / 2 + skew},${cy - h / 2}`,
-        `${cx + w / 2 - skew},${cy + h / 2}`,
-        `${cx - w / 2 - skew},${cy + h / 2}`
-      ].join(" ");
-      return el("polygon", { points, fill, stroke, "stroke-width": sw });
-    }
+    case "io":
+      return el("polygon", {
+        points: polygonPointsAttr(ioVertices(cx, cy, w, h)),
+        fill,
+        stroke,
+        "stroke-width": sw
+      });
     case "data":
       return el("rect", {
         x: cx - w / 2,
@@ -6564,16 +6729,13 @@ function renderShapeBackground(shape, cx, cy, w, h, fill, stroke, theme) {
         stroke,
         "stroke-width": 0.8
       }));
-    case "manual": {
-      const inset = 12;
-      const points = [
-        `${cx - w / 2},${cy - h / 2}`,
-        `${cx + w / 2},${cy - h / 2}`,
-        `${cx + w / 2 - inset},${cy + h / 2}`,
-        `${cx - w / 2 + inset},${cy + h / 2}`
-      ].join(" ");
-      return el("polygon", { points, fill, stroke, "stroke-width": sw });
-    }
+    case "manual":
+      return el("polygon", {
+        points: polygonPointsAttr(manualVertices(cx, cy, w, h)),
+        fill,
+        stroke,
+        "stroke-width": sw
+      });
     case "delay": {
       const x = cx - w / 2;
       const y = cy - h / 2;

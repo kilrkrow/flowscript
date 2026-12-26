@@ -317,7 +317,7 @@ describe('golden ports — plus-sign routes land on the silhouette', () => {
 });
 
 describe('golden fixture — shape-ports-golden.flow', () => {
-  const source = readFileSync(join(FIXTURES, 'shape-ports-golden.flow'), 'utf8');
+  const source = readFileSync(join(FIXTURES, 'shape-ports', 'shape-ports-golden.flow'), 'utf8');
 
   it('contains every supported shape', () => {
     const { doc } = pipeline(source);
@@ -341,7 +341,10 @@ describe('golden fixture — shape-ports-golden.flow', () => {
         expect(outlineDistance(from, start)).toBeLessThan(TOLERANCE);
         checked++;
       }
-      if (to && NAMED_SHAPES.has(to.shape)) {
+      // Layout v2 joins several edges that land on one side into a T-join:
+      // the joined edges stop on the trunk line (noArrow) instead of on the
+      // shape, so only edges that actually arrive at the shape are contacts.
+      if (to && NAMED_SHAPES.has(to.shape) && !r.noArrow) {
         expect(outlineDistance(to, end)).toBeLessThan(TOLERANCE);
         checked++;
       }
@@ -455,14 +458,15 @@ function segmentPiercesRect(
 }
 
 describe('existing fixtures without #io/#manual keep stable routes (self-check)', () => {
-  it('shape-ports-golden.flow is the only fixture that uses the named shapes', () => {
+  it('only the known fixtures use the named shapes', () => {
     const files = readdirSync(FIXTURES).filter((f) => f.endsWith('.flow'));
     const named: string[] = [];
     for (const f of files) {
       const src = readFileSync(join(FIXTURES, f), 'utf8');
       if (/(^|\s)#io\b|(^|\s)#manual\b/.test(src)) named.push(f);
     }
-    expect(named).toEqual(['shape-ports-golden.flow']);
+    // psim-groups and security-sop (added on master after this branch) use #io.
+    expect(named.sort()).toEqual(['psim-groups.flow', 'security-sop.flow']);
   });
 });
 
