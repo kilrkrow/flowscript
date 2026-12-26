@@ -378,7 +378,7 @@ html, body {
 import { render, resolveTheme } from './flowscript.js';
 import * as fs from './flowscript.js';
 import {
-  installFlowScriptLanguage, attachFlowScriptEditor, attachDiagramMenus, syncDiagramMenus,
+  installFlowScriptLanguage, attachFlowScriptEditor, attachDiagramMenus, syncDiagramMenus, withPickedTheme,
 } from './flowscript-language.js';
 
 // ============================================================
@@ -741,7 +741,7 @@ window.require(['vs/editor/editor.main'], function (monaco) {
   const initialMonacoTheme = (document.documentElement.dataset.theme === 'light')
     ? 'flowscript-light' : 'flowscript-dark';
   editor = monaco.editor.create(document.getElementById('editor'), {
-    value: EXAMPLES.security,
+    value: withPickedTheme(fs, EXAMPLES.security),
     language: 'flowscript',
     theme: initialMonacoTheme,
     fontSize: 14,
@@ -900,7 +900,7 @@ function highlightNodeAtLine(lineNumber, windowBefore = 1, windowAfter = 1) {
 document.getElementById('examples').addEventListener('change', (e) => {
   const key = e.target.value;
   if (key && EXAMPLES[key] && editor) {
-    editor.setValue(EXAMPLES[key]);
+    editor.setValue(withPickedTheme(fs, EXAMPLES[key]));
     currentZoom = 1;
   }
 });

@@ -451,7 +451,35 @@ function writeDirective(editor, fs, key, value) {
   editor.focus(); // so Ctrl+Z undoes the choice
 }
 
+// The viewer's theme, kept for examples that don't set their own. Menu picks,
+// typed changes and undo all count; loading a diagram (a flush) doesn't.
+const PICKED_THEME_KEY = 'fs-picked-theme';
+
+function rememberTheme(name) {
+  try {
+    if (name === null) localStorage.removeItem(PICKED_THEME_KEY);
+    else localStorage.setItem(PICKED_THEME_KEY, name);
+  } catch { /* storage blocked */ }
+}
+
+/** An example as the viewer should get it: with their theme, unless it has its own. */
+export function withPickedTheme(fs, source) {
+  let picked = null;
+  try { picked = localStorage.getItem(PICKED_THEME_KEY); } catch { /* storage blocked */ }
+  if (!picked || fs.directiveValue(source, 'theme') !== null) return source;
+  return fs.setDirective(source, 'theme', picked);
+}
+
 export function attachDiagramMenus(editor, fs, { theme, direction }) {
+  const current = () => fs.directiveValue(editor.getValue(), 'theme')?.toLowerCase() ?? null;
+  let last = current();
+  editor.onDidChangeModel(() => { last = current(); });
+  editor.onDidChangeModelContent(e => {
+    const now = current();
+    // Half-typed names are not a choice yet.
+    if (!e.isFlush && now !== last && (now === null || fs.listThemes().includes(now))) rememberTheme(now);
+    last = now;
+  });
   theme.addEventListener('change', () => writeDirective(editor, fs, 'theme', theme.value || null));
   direction.addEventListener('change', () => writeDirective(editor, fs, 'direction', direction.value));
 }

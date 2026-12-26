@@ -55,6 +55,7 @@ describe('live editor pages', () => {
       expect(optionValues(html, 'diagramDirection')).toEqual(['TB', 'LR', 'BT', 'RL']);
       expect(html).toContain('attachDiagramMenus(editor, fs, diagramMenus)');
       expect(html).toContain('syncDiagramMenus(fs, source, diagramMenus)');
+      expect(html).toContain('editor.setValue(withPickedTheme(fs, EXAMPLES[key]))');
     });
 
     it(`${path}: title dropdown offers every title position`, () => {

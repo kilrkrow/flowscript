@@ -469,7 +469,7 @@ html, body {
 import { render, resolveTheme } from '../flowscript.js';
 import * as fs from '../flowscript.js';
 import {
-  installFlowScriptLanguage, attachFlowScriptEditor, attachDiagramMenus, syncDiagramMenus,
+  installFlowScriptLanguage, attachFlowScriptEditor, attachDiagramMenus, syncDiagramMenus, withPickedTheme,
 } from '../flowscript-language.js';
 
 // ============================================================
@@ -802,7 +802,7 @@ function loadInitialProcedures() {
       if (saved?.procedures?.length) return saved.procedures;
     } catch { /* first visit */ }
   }
-  return [{ id: 'p1', title: titleOf(EXAMPLES.security), flow: EXAMPLES.security }];
+  return [{ id: 'p1', title: titleOf(EXAMPLES.security), flow: withPickedTheme(fs, EXAMPLES.security) }];
 }
 
 let flowTabs = [];
@@ -1188,7 +1188,7 @@ function highlightNodeAtLine(lineNumber) {
 document.getElementById('examples').addEventListener('change', (e) => {
   const key = e.target.value;
   if (key && EXAMPLES[key] && editor) {
-    editor.setValue(EXAMPLES[key]);
+    editor.setValue(withPickedTheme(fs, EXAMPLES[key]));
     currentZoom = 1;
     e.target.value = ''; // reset dropdown
   }
