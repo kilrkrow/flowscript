@@ -19,7 +19,7 @@ zone_name = "foxanddoveconsulting.com"
 [[d1_databases]]
 binding       = "DB"
 database_name = "flowscript-signups"
-database_id   = "REPLACE_WITH_D1_DATABASE_ID"
+database_id   = "1755ceb1-0f62-4a4d-9ae8-f53cc795829d"
 
 # Keep request logs off: request bodies hold email addresses.
 [observability]
