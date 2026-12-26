@@ -1,0 +1,28 @@
+---
+title: Through the Bible tracker
+---
+
+#start Weekdays around 10 AM
+Fetch the channel's video feed
+#decision New chapter episode?
+  -> 'yes' Verify the link and add it to the master list
+  -> 'no' PC online?
+
+Verify the link and add it to the master list -> PC online?
+
+#decision PC online?
+  -> 'yes' Read the vault copy and keep the user's ticks
+  -> 'no' Leave the vault for the next run
+
+Read the vault copy and keep the user's ticks -> Add new lines and refresh Next up
+Add new lines and refresh Next up -> Copy ticks back to the master list
+Copy ticks back to the master list -> Anything added?
+Leave the vault for the next run -> Anything added?
+
+#decision Anything added?
+  -> 'yes' Message the user with the link
+  -> 'no' Stay quiet
+
+Message the user with the link -> Done
+Stay quiet -> Done
+#end Done

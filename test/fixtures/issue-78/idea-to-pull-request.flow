@@ -1,0 +1,47 @@
+---
+title: Gauntlet Bot - idea to pull request
+---
+
+#start User starts an idea
+Interview the user one question at a time
+Recommend and lock the OS
+Recommend the language and packaging
+#decision Enough for a confident brief?
+  -> 'no' Interview the user one question at a time
+  -> 'yes' Size the job by risk
+
+Size the job by risk -> Which tier?
+#decision Which tier?
+  -> 'small change' One builder + one critic + one live check
+  -> 'new feature or data risk' Spike first then up to 3 pieces with paired critics
+  -> 'security' Security flow (second diagram)
+
+One builder + one critic + one live check -> Write the brief with a pass or fail bar
+Spike first then up to 3 pieces with paired critics -> Write the brief with a pass or fail bar
+Write the brief with a pass or fail bar -> Show the user the draft
+Show the user the draft -> User named the receiving bot?
+
+#decision User named the receiving bot?
+  -> 'no' Hold the brief
+  -> 'yes' Send it (Prototyper by default)
+
+Send it (Prototyper by default) -> Build it and check it against the bar
+Build it and check it against the bar -> Critic passes?
+
+#decision Critic passes?
+  -> 'yes' Open a pull request linked to the brief
+  -> 'no' Fix round left?
+
+#decision Fix round left?
+  -> 'yes' Build it and check it against the bar
+  -> 'no' Stop and ask the user to fix or document or ship
+
+Open a pull request linked to the brief -> PR Judge sends the user a recommendation card
+PR Judge sends the user a recommendation card -> What does the user pick?
+
+#decision What does the user pick?
+  -> 'merge or close' Delete the scratch folder
+  -> 'fix' Fix round left?
+
+Delete the scratch folder -> Done
+#end Done
