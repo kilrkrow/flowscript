@@ -55,6 +55,8 @@ bun test --watch       # watch mode
 
 A comma is a separator only inside a `{ ... }` style block, or when it is followed by `->` or `~>` (a list of further targets, as in `A -> X, -> Y, -> Z`). Anywhere else, including inside a label, it is ordinary text, so `#note Omnisearch (installed, off)` is one note. A bare `A -> X, Y, Z` is not a fan-out; it is one target labelled `X, Y, Z`.
 
+`@` starts an `@id` only at the beginning of a name or after whitespace, so an email address such as `bob@example.com` is ordinary label text.
+
 ## Comments
 
 `//` starts a comment only at the beginning of a line or after whitespace. The rest of that line is a comment and is dropped.

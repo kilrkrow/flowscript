@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Editor: a direction menu (top to bottom, left to right, bottom to top, right to left), and the theme menu now works on the file. Both show the diagram's `@direction` / `@theme` line, and picking an option writes that line, so typing and the menu always agree, Ctrl+Z undoes a pick, and the choice travels with the .flow file. "Diagram: Auto" removes `@theme` and follows the page's light or dark mode. A picked theme carries over to the next example, unless that example sets its own. Before, the editor ignored `@theme`. Left to right and right to left are off for swimlane diagrams, which v2 only draws as columns.
+- Parser: an email address in an unquoted label (`Mail bob@example.com or phone`) stays part of the label instead of splitting the box in two. `@` starts an `@id` only at the beginning of a name or after a space. The editor's rename, autocomplete and highlighting follow the same rule.
 
 ## 0.2.0
 

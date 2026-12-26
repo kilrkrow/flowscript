@@ -301,6 +301,7 @@ function tokenizeLine(line: string, lineNum: number, baseCol: number, tokens: To
 /**
  * Read a text segment until we hit a special character or end of line.
  * Special characters that terminate text: -> ~> : { } " @ #
+ * (@ only after whitespace, so an email address stays in the label)
  * and a grammatical comma (inside a style block, or followed by
  * -> or ~>). A non-grammatical comma is part of the label.
  *
@@ -339,7 +340,8 @@ function readTextSegment(line: string, startPos: number, _lineNum: number, brace
       break;
     } else if (line[pos] === '~' && line[pos + 1] === '>') {
       break;
-    } else if (line[pos] === '@' && pos > startPos) {
+    } else if (line[pos] === '@' && pos > startPos && /\s/.test(line[pos - 1])) {
+      // @ starts an id only after whitespace; bob@example.com is label text
       break;
     } else if (line[pos] === '#' && pos > startPos) {
       break;
