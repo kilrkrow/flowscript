@@ -38,6 +38,7 @@ export {
   renameAt, applyEdits, needsQuotes,
   completionContext, completionCandidates,
   diagnose, describeNode,
+  directiveValue, setDirective, hasLanes,
 } from './language/index.js';
 export type { FlowIndex, FlowSymbol, SourceRange, TextEdit, RenameResult, CompletionContext, CompletionCandidate, FlowDiagnostic } from './language/index.js';
 

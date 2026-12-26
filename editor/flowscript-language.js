@@ -11,6 +11,7 @@
 //   import { installFlowScriptLanguage, attachFlowScriptEditor } from './flowscript-language.js';
 //   installFlowScriptLanguage(monaco, fs);       // before monaco.editor.create
 //   attachFlowScriptEditor(monaco, editor, fs);  // after
+//   attachDiagramMenus(editor, fs, { theme, direction, preview });  // toolbar selects + preview pane
 
 const LANG = 'flowscript';
 const LIVE_KEY = 'flowscript.liveRename';
@@ -400,4 +401,92 @@ export function attachFlowScriptEditor(monaco, editor, fs) {
   if (editor.getModel()) settle(fs, editor.getModel());
   updateDiagnostics();
   refreshChip();
+}
+
+// ---- Theme and direction menus ----
+// Both menus are a second way to write `@theme` / `@direction`: they show what
+// the source says, and picking an option edits the source as one undo step.
+
+/** Show the source's `@theme` and `@direction` in the menus and the preview pane. */
+export function syncDiagramMenus(fs, source, { theme, direction, preview }) {
+  // No @theme: "Auto". An unknown name draws as clean, like the renderer.
+  const name = fs.directiveValue(source, 'theme');
+  const picked = name === null ? null : fs.resolveTheme(name);
+  theme.value = picked?.name ?? '';
+  // White themes export without a background, so the pane supplies it.
+  preview.style.background = picked?.background ?? '';
+
+  const dir = (fs.directiveValue(source, 'direction') ?? 'TB').toUpperCase();
+  const known = [...direction.options].some(o => o.value === dir);
+  direction.value = known ? dir : 'TB';
+  // Swimlanes are drawn as columns, so sideways flows leave their lanes.
+  const lanes = fs.hasLanes(source);
+  for (const o of direction.options) o.disabled = lanes && (o.value === 'LR' || o.value === 'RL');
+  direction.title = lanes
+    ? 'Which way the diagram flows (@direction). Sideways is not available with swimlanes yet.'
+    : 'Which way the diagram flows (@direction)';
+}
+
+/** Write a directive into the editor; null removes it. */
+function writeDirective(editor, fs, key, value) {
+  const model = editor.getModel();
+  const before = model.getValue();
+  const after = fs.setDirective(before, key, value);
+  if (after !== before) {
+    // Replace only what changed, so the cursor and scroll position stay put.
+    let start = 0;
+    while (start < before.length && before[start] === after[start]) start++;
+    let end = 0;
+    while (end < Math.min(before.length, after.length) - start
+      && before[before.length - 1 - end] === after[after.length - 1 - end]) end++;
+    const a = model.getPositionAt(start), b = model.getPositionAt(before.length - end);
+    editor.pushUndoStop();
+    editor.executeEdits('flowscript.menu', [{
+      range: { startLineNumber: a.lineNumber, startColumn: a.column, endLineNumber: b.lineNumber, endColumn: b.column },
+      text: after.slice(start, after.length - end),
+      forceMoveMarkers: true,
+    }]);
+    editor.pushUndoStop();
+  }
+  editor.focus(); // so Ctrl+Z undoes the choice
+}
+
+// The viewer's theme, kept for examples that don't set their own. Menu picks,
+// typed changes and undo all count; loading a diagram (a flush) doesn't.
+const PICKED_THEME_KEY = 'fs-picked-theme';
+
+function rememberTheme(name) {
+  try {
+    if (name === null) localStorage.removeItem(PICKED_THEME_KEY);
+    else localStorage.setItem(PICKED_THEME_KEY, name);
+  } catch { /* storage blocked */ }
+}
+
+/** An example as the viewer should get it: with their theme, unless it has its own. */
+export function withPickedTheme(fs, source) {
+  let picked = null;
+  try { picked = localStorage.getItem(PICKED_THEME_KEY); } catch { /* storage blocked */ }
+  if (!picked || fs.directiveValue(source, 'theme') !== null) return source;
+  return fs.setDirective(source, 'theme', picked);
+}
+
+export function attachDiagramMenus(editor, fs, { theme, direction }) {
+  const current = () => fs.directiveValue(editor.getValue(), 'theme')?.toLowerCase() ?? null;
+  let last = current();
+  editor.onDidChangeModel(() => { last = current(); });
+  editor.onDidChangeModelContent(e => {
+    const now = current();
+    // Half-typed names are not a choice yet.
+    if (!e.isFlush && now !== last && (now === null || fs.listThemes().includes(now))) rememberTheme(now);
+    last = now;
+  });
+  theme.addEventListener('change', () => writeDirective(editor, fs, 'theme', theme.value || null));
+  direction.addEventListener('change', () => writeDirective(editor, fs, 'direction', direction.value));
+}
+
+/** Is this one of the examples, apart from its theme and direction? */
+export function isExampleSource(fs, source, examples) {
+  const bare = s => fs.setDirective(fs.setDirective(s, 'theme', null), 'direction', null);
+  const text = bare(source);
+  return Object.values(examples).some(e => bare(e) === text);
 }
