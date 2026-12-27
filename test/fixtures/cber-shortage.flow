@@ -1,0 +1,44 @@
+---
+title: Management of Shortages of CBER-Regulated Products
+---
+
+#start Receive Shortage Notification
+#decision Emergency requiring immediate attention?
+  -> 'yes' Contact PSC by phone (240) 402-8380
+  -> 'no' Forward to PSC (CBERshortage@fda.hhs.gov or phone)
+PSC evaluates notification & verifies details
+Forward to appropriate Product Office RPM
+Forward to review personnel
+Forward to appropriate Product Office RPM -> Forward to review personnel
+#decision Permanent discontinuance likely to disrupt supply?
+  -> 'yes' Submit to OCOD for Discontinuations web page
+  -> 'no' Submit info to OCOD for Current Shortages web page
+Evaluate shortage (data, inventory, backorders, reports)
+#decision Is product medically necessary?
+  -> 'yes' Medical Necessity Determination (within 5 days)
+  -> 'no' Is shortage related to manufacturing/quality issues?
+#decision Compliance-related enforcement decision
+  -> 'yes' Consider enforcement discretion or modified action
+  -> 'no' Determine & implement mitigation strategies
+Monitor shortage until resolved
+#decision Shortage resolved (supply meets demand, backorders filled)?
+  -> 'yes' Submit resolved info to OCOD for Resolved Shortages page
+Document all meetings/telecons in records
+#end End shortage management
+
+Contact PSC by phone (240) 402-8380 -> PSC evaluates notification & verifies details
+Forward to PSC (CBERshortage@fda.hhs.gov or phone) -> PSC evaluates notification & verifies details
+Forward to review personnel -> Evaluate shortage (data, inventory, backorders, reports)
+Medical Necessity Determination (within 5 days) -> Is shortage related to manufacturing/quality issues?
+Is shortage related to manufacturing/quality issues? -> 'no' Determine & implement mitigation strategies
+Is shortage related to manufacturing/quality issues? -> 'yes' Compliance-related enforcement decision
+Consider enforcement discretion or modified action -> Determine & implement mitigation strategies
+Determine & implement mitigation strategies -> Submit info to OCOD for Current Shortages web page
+Submit info to OCOD for Current Shortages web page -> Monitor shortage until resolved
+Submit resolved info to OCOD for Resolved Shortages page -> End shortage management
+PSC evaluates notification & verifies details -> 'discontinuance' Permanent discontinuance likely to disrupt supply?
+Submit to OCOD for Discontinuations web page -> End shortage management
+Evaluate shortage (data, inventory, backorders, reports) -> Document all meetings/telecons in records
+Determine & implement mitigation strategies -> Document all meetings/telecons in records
+Monitor shortage until resolved -> Document all meetings/telecons in records
+Shortage resolved (supply meets demand, backorders filled)? ~> 'no' Monitor shortage until resolved

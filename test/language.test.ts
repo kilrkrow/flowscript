@@ -146,6 +146,12 @@ describe('rename', () => {
       const first = idx.occurrences.find(o => o.nodeId === node.id);
       if (!first) continue;
       const r = renameAt(src, idx, first.line, first.startCol, node.label + ' X2');
+      // A name that needs quotes cannot be renamed where it starts a plain
+      // line: the rename refuses and says why (the cber-* samples have commas).
+      if (!r.ok && needsQuotes(node.label)) {
+        expect(r.error).toContain('where quotes are not allowed');
+        continue;
+      }
       expect(r.ok).toBe(true);
     }
   });

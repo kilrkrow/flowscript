@@ -1,0 +1,39 @@
+---
+title: SOPP 8506 — Management of Shortages of CBER-Regulated Products
+---
+
+@layout grid
+
+#start Shortage notification received
+#decision Emergency requiring immediate attention?
+  -> 'yes' Contact PSC by phone (240) 402-8380
+  -> 'no' Email PSC shortage account
+PSC evaluates notification & verifies shortage exists
+PSC forwards to product office RPM
+RPM forwards to review personnel
+Evaluate shortage — distribution data / inventory / 30-day backorders / field reports
+#decision Product medically necessary?
+  -> 'yes' Product office completes medical necessity determination (5 working days)
+  -> 'no' Submit to OCOD for Current Shortages page
+#decision Shortage related to manufacturing or quality issues?
+  -> 'yes' OCBQ considers enforcement discretion or modified action
+  -> 'no' Take special actions — expedite review / inspection / lot release / dating extension
+Submit to OCOD for Current Shortages page
+Monitor shortage until resolved
+#decision Backorders filled & supply meets or exceeds demand?
+  -> 'yes' Submit to OCOD for Resolved Shortages section
+Document all meetings & telecons in OCBQ record system
+#end End shortage management
+
+Contact PSC by phone (240) 402-8380 -> PSC evaluates notification & verifies shortage exists
+Email PSC shortage account -> PSC evaluates notification & verifies shortage exists
+RPM forwards to review personnel -> Evaluate shortage — distribution data / inventory / 30-day backorders / field reports
+Product office completes medical necessity determination (5 working days) -> Shortage related to manufacturing or quality issues?
+OCBQ considers enforcement discretion or modified action -> Submit to OCOD for Current Shortages page
+Take special actions — expedite review / inspection / lot release / dating extension -> Submit to OCOD for Current Shortages page
+Submit to OCOD for Current Shortages page -> Monitor shortage until resolved
+Backorders filled & supply meets or exceeds demand? ~> 'no' Monitor shortage until resolved
+Submit to OCOD for Resolved Shortages section -> Document all meetings & telecons in OCBQ record system
+PSC evaluates notification & verifies shortage exists -> 'permanent discontinuance' Submit to OCOD for Discontinuations section
+Submit to OCOD for Discontinuations section -> Document all meetings & telecons in OCBQ record system
+Document all meetings & telecons in OCBQ record system -> End shortage management
