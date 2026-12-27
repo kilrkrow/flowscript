@@ -271,7 +271,7 @@ function readTextSegment(line, startPos, _lineNum, braceDepth) {
       break;
     } else if (line[pos] === "~" && line[pos + 1] === ">") {
       break;
-    } else if (line[pos] === "@" && pos > startPos) {
+    } else if (line[pos] === "@" && pos > startPos && /\s/.test(line[pos - 1])) {
       break;
     } else if (line[pos] === "#" && pos > startPos) {
       break;
@@ -7768,7 +7768,7 @@ function linkedRanges(source, index, line, col) {
 }
 // src/language/rename.ts
 function needsQuotes(name) {
-  return /[,:{}"@#']|->|~>|(^|\s)\/\//.test(name);
+  return /[,:{}"#']|->|~>|(^|\s)(@|\/\/)/.test(name);
 }
 function applyEdits(source, edits) {
   const lines = source.split(`
@@ -7983,7 +7983,7 @@ function completionContext(source, line, col) {
   if (m = prefix.match(/(?:->|~>)\s*(?:'[^']*'\s*|[^\s:,'"]{1,10}\s*:\s*)?@([\w-]*)$/)) {
     return { kind: "alias", startCol: col - m[1].length - 1 };
   }
-  if (/->|~>/.test(prefix) && (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)([^,:{}"@#]*)$/))) {
+  if (/->|~>/.test(prefix) && (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)((?:[^,:{}"@#]|[^\s,:{}"@#]@)*)$/))) {
     const typed = m[4].replace(/^\s+/, "");
     return {
       kind: "node-name",
@@ -7992,7 +7992,7 @@ function completionContext(source, line, col) {
       quoted: m[3] === '"'
     };
   }
-  if (m = prefix.match(/^(\s*)([^,:{}"@#\-~'/][^,:{}"@#]*)?$/)) {
+  if (m = prefix.match(/^(\s*)(?![\-~'/])((?:[^,:{}"@#]|[^\s,:{}"@#]@)+)?$/)) {
     return { kind: "line-start", startCol: m[1].length + 1 };
   }
   return null;
@@ -8065,8 +8065,7 @@ function nodeCandidates(index, line, col, ctx) {
     if (occs.length > 0 && elsewhere.length === 0)
       continue;
     const nearest = elsewhere.filter((o) => o.line !== line).reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
-    const needsQuote = /[,:{}"@#']|->|~>|(^|\s)\/\//.test(node.label);
-    const insertText = needsQuote && !ctx.quoted && ctx.kind === "node-name" ? `"${node.label}"` : undefined;
+    const insertText = needsQuotes(node.label) && !ctx.quoted && ctx.kind === "node-name" ? `"${node.label}"` : undefined;
     out.push({
       label: node.label,
       insertText,

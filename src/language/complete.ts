@@ -7,6 +7,7 @@ import { SHAPE_KEYWORDS, DIRECTIVE_KEYS } from '../parser/lexer.js';
 import { listThemes } from '../themes/index.js';
 import { TITLE_POSITIONS } from '../render/svg.js';
 import type { FlowIndex } from './analyze.js';
+import { needsQuotes } from './rename.js';
 
 export type CompletionKind =
   | 'directive' | 'directive-value' | 'shape-keyword'
@@ -141,7 +142,7 @@ export function completionContext(source: string, line: number, col: number): Co
   }
   // Arrow target, optionally after a condition and/or a #shape keyword.
   if (/->|~>/.test(prefix) &&
-      (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)([^,:{}"@#]*)$/))) {
+      (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)((?:[^,:{}"@#]|[^\s,:{}"@#]@)*)$/))) {
     const typed = m[4].replace(/^\s+/, '');
     return {
       kind: 'node-name',
@@ -151,7 +152,7 @@ export function completionContext(source: string, line: number, col: number): Co
     };
   }
   // Start of a line: a shape name or a #keyword.
-  if ((m = prefix.match(/^(\s*)([^,:{}"@#\-~'/][^,:{}"@#]*)?$/))) {
+  if ((m = prefix.match(/^(\s*)(?![\-~'/])((?:[^,:{}"@#]|[^\s,:{}"@#]@)+)?$/))) {
     return { kind: 'line-start', startCol: m[1].length + 1 };
   }
   return null;
@@ -228,8 +229,7 @@ function nodeCandidates(index: FlowIndex, line: number, col: number, ctx: Comple
     // the arrow's own source) ranks last.
     const nearest = elsewhere.filter(o => o.line !== line)
       .reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
-    const needsQuote = /[,:{}"@#']|->|~>|(^|\s)\/\//.test(node.label);
-    const insertText = needsQuote && !ctx.quoted && ctx.kind === 'node-name' ? `"${node.label}"` : undefined;
+    const insertText = needsQuotes(node.label) && !ctx.quoted && ctx.kind === 'node-name' ? `"${node.label}"` : undefined;
     out.push({
       label: node.label,
       insertText,

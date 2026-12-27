@@ -21,6 +21,7 @@ export const FLOWSCRIPT_MONARCH = {
     root: [
       [/\/\/.*$/, 'comment'],
       [/^---\s*$/, 'keyword'],
+      [/[^\s,:{}"'>@#]@[\w.-]*/, ''], // bob@example.com is label text, not an @id
       [/@(theme|direction|spacing|font|routing|corner-radius|connections|layout|line-jumps|engine|title-position)\b/, 'keyword'],
       [/@[\w-]+/, 'variable'],
       [/#(start|end|decision|process|subprocess|io|data|circle|note|group|lane|manual|delay)\b/, 'type'],
@@ -74,7 +75,7 @@ export function installFlowScriptLanguage(monaco, fs) {
   monaco.languages.setLanguageConfiguration(LANG, {
     comments: { lineComment: '//' },
     // A "word" for double-click and Ctrl+D: a whole label up to a delimiter.
-    wordPattern: /[^\s,:{}"'@#\->~][^,:{}"'@#\n]*[^\s,:{}"'@#\->~]|[^\s,:{}"'@#\->~]/,
+    wordPattern: /[^\s,:{}"'@#\->~](?:[^,:{}"'@#\n]|[^\s,:{}"'@#]@)*[^\s,:{}"'@#\->~]|[^\s,:{}"'@#\->~]/,
   });
 
   // ---- F2 rename ----
@@ -295,7 +296,7 @@ export function attachFlowScriptEditor(monaco, editor, fs) {
     }
     const text = model.getValueInRange(primary);
     // A delimiter would split the label; stop mirroring instead.
-    if (/[,:{}"@#\n]|->|~>/.test(text)) { endSession(); return; }
+    if (/[,:{}"#\n]|->|~>|(^|\s)@/.test(text)) { endSession(); return; }
     const edits = [];
     for (let i = 1; i < session.coll.length; i++) {
       const r = session.coll.getRange(i);
