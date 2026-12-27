@@ -6,6 +6,7 @@
 - Parser: an email address in an unquoted label (`Mail bob@example.com or phone`) stays part of the label instead of splitting the box in two. `@` starts an `@id` only at the beginning of a name or after a space. The editor's rename, autocomplete and highlighting follow the same rule.
 - Layout v2, top-to-bottom diagrams without swimlanes: Start no longer sits clearly right of centre. The diagram is first laid out as before; when that puts Start's centre past two thirds of the diagram's width, it is laid out again with side branches (`no`/`false`, extra custom branches and side-steps) opening to the right, so Start ends up left of centre. Balanced diagrams, and diagrams already left, are drawn exactly as before. In the re-laid-out case a decision with three or more branches sends the first down and the rest out of its right tip on one shared line, each dropping to its own box with its label beside its own drop. Left-to-right, right-to-left and bottom-to-top diagrams, and swimlanes, are unchanged. (#78)
 - Editor: a small version label at the bottom right.
+- Connection ports for `#io` (parallelogram) and `#manual` (trapezoid) now meet the visible silhouette. Rectangular, circle and decision ports are unchanged. `#data`, `#note` and `#subprocess` still use bounding-box ports. Refs #1.
 
 ## 0.2.0
 
