@@ -2001,8 +2001,12 @@ function getPathMidpoint(points: Port[]): Port {
 
 /** Radius of the small bump rendered at a line-jump crossing. */
 const JUMP_RADIUS = 4;
+/** Length of the arrowhead at the end of a path (see the markers in svg.ts). */
+const ARROW_LENGTH = 15;
 
 interface Segment {
+  /** Index of the waypoint this segment starts at. */
+  from: number;
   x1: number; y1: number;
   x2: number; y2: number;
   axis: 'H' | 'V';
@@ -2024,65 +2028,149 @@ interface Segment {
  * non-yielding edges. When two edges have the same yield-flag, the
  * later edge in the document yields. This keeps the visual deterministic
  * without requiring a full ranking pass.
+ *
+ * Every crossing gets exactly one bump. When the yielding line has no room
+ * for it (a rounded corner, an arrowhead or another bump is in the way), the
+ * other line takes it; when neither has room, the roomier one gets a smaller
+ * bump and a tighter corner.
  */
 export function applyLineJumps(
   doc: FlowDocument,
   routes: Map<string, RouteResult>,
   cornerRadius: number,
 ): void {
-  // Build (edgeKey, segments) list in document order.
-  const ordered: Array<{ key: string; route: RouteResult; segs: Segment[] }> = [];
+  // Build (route, segments) list in document order.
+  const lines: JumpLine[] = [];
   for (let i = 0; i < doc.edges.length; i++) {
-    const edge = doc.edges[i];
-    const key = edgeId(i, edge);
-    const route = routes.get(key);
+    const route = routes.get(edgeId(i, doc.edges[i]));
     if (!route?.waypoints || route.waypoints.length < 2) continue;
-    ordered.push({ key, route, segs: waypointsToSegments(route.waypoints) });
+    lines.push({
+      route, points: route.waypoints, segs: waypointsToSegments(route.waypoints),
+      jumps: [], cornerCaps: new Map(),
+    });
   }
 
-  // For each pair, compute crossings of (a × b). The yielding side
-  // gets the bump.
-  // edgeKey -> sorted list of crossings (point on its segment)
-  const jumpsForEdge = new Map<string, Array<{ segIdx: number; t: number; x: number; y: number }>>();
+  for (const c of collectCrossings(lines)) {
+    const rank = (strands: Strand[]) =>
+      Math.min(...strands.map(s => (lines[s.line].route.yieldOnCross ? lines.length : 0) + s.line));
+    const [yielder, other] = rank(c.h) > rank(c.v) ? [c.h, c.v] : [c.v, c.h];
 
-  for (let i = 0; i < ordered.length; i++) {
-    for (let j = i + 1; j < ordered.length; j++) {
-      const a = ordered[i];
-      const b = ordered[j];
-      // Determine which edge yields (gets the hop drawn on it).
-      const aYields = !!a.route.yieldOnCross;
-      const bYields = !!b.route.yieldOnCross;
-      let yielder = b; // default: later edge yields
-      if (aYields && !bYields) yielder = a;
-      else if (!aYields && bYields) yielder = b;
-
-      const crossings = findOrthogonalCrossings(a.segs, b.segs);
-      if (crossings.length === 0) continue;
-
-      const list = jumpsForEdge.get(yielder.key) ?? [];
-      for (const c of crossings) {
-        // Map crossing point onto the yielding edge's segments
-        const segIdx = yielder === a ? c.aSegIdx : c.bSegIdx;
-        const seg = yielder.segs[segIdx];
-        const t = paramOnSegment(seg, c.x, c.y);
-        // Skip jumps too close to segment endpoints — those would be
-        // shared-port joins, not true crossings.
-        if (t < 0.05 || t > 0.95) continue;
-        list.push({ segIdx, t, x: c.x, y: c.y });
+    // Largest bump that fits next to full-size corners, then next to tight ones.
+    const room = (strands: Strand[], tight: boolean) =>
+      Math.min(...strands.map(s => jumpRoom(lines[s.line], s.seg, c, cornerRadius, tight)));
+    let bumped = yielder;
+    let r = JUMP_RADIUS;
+    if (room(yielder, false) < r) {
+      if (room(other, false) >= r) bumped = other;
+      else {
+        if (room(other, true) > room(yielder, true)) bumped = other;
+        r = Math.min(r, room(bumped, true));
       }
-      if (list.length > 0) jumpsForEdge.set(yielder.key, list);
+    }
+    if (r < 1) continue; // corners practically on top of the crossing
+
+    // Lines that share a trunk bump together, all to the same side.
+    const heading = (s: Strand) => Math.sign(s.seg.x2 - s.seg.x1 + s.seg.y2 - s.seg.y1);
+    for (const s of bumped) {
+      lines[s.line].jumps.push({
+        segIdx: s.seg.from, t: distanceFromStart(s.seg, c), r,
+        x: s.seg.axis === 'V' ? s.seg.x1 : c.x, y: s.seg.axis === 'H' ? s.seg.y1 : c.y,
+        sweep: heading(s) === heading(bumped[0]) ? 1 : 0,
+      });
+    }
+    // Corners next to the crossing must end before the bump (or, on the
+    // other line, before the crossing point itself).
+    for (const s of [...c.h, ...c.v]) {
+      const { cornerCaps } = lines[s.line];
+      const taken = bumped.includes(s) ? r : 0;
+      const d = distanceFromStart(s.seg, c);
+      for (const [corner, dist] of [[s.seg.from, d], [s.seg.from + 1, segmentLength(s.seg) - d]]) {
+        cornerCaps.set(corner, Math.min(cornerCaps.get(corner) ?? Infinity, dist - taken));
+      }
     }
   }
 
-  // Re-emit pathData for any edge that has jumps.
-  for (const [key, jumps] of jumpsForEdge) {
-    const route = routes.get(key);
-    if (!route?.waypoints) continue;
-    const newPath = waypointsToRoundedPathWithJumps(
-      route.waypoints, cornerRadius, jumps,
-    );
-    route.pathData = newPath;
+  // Re-emit pathData for any edge that has a jump or a tightened corner.
+  for (const { route, points, jumps, cornerCaps } of lines) {
+    if (jumps.length === 0 && ![...cornerCaps.values()].some(cap => cap < cornerRadius)) continue;
+    route.pathData = waypointsToRoundedPathWithJumps(points, cornerRadius, jumps, cornerCaps);
   }
+}
+
+interface Jump { segIdx: number; t: number; x: number; y: number; r: number; sweep: 0 | 1 }
+
+interface JumpLine {
+  route: RouteResult;
+  points: Array<{ x: number; y: number }>;
+  segs: Segment[];
+  jumps: Jump[];
+  /** Waypoint index -> largest corner radius that stays clear of crossings. */
+  cornerCaps: Map<number, number>;
+}
+
+/** One line's segment running through a crossing. */
+interface Strand { line: number; seg: Segment }
+
+/** A point where horizontal and vertical lines cross; several may share a trunk. */
+interface Crossing { x: number; y: number; h: Strand[]; v: Strand[] }
+
+function collectCrossings(lines: JumpLine[]): Crossing[] {
+  const out: Crossing[] = [];
+  const add = (strands: Strand[], s: Strand) => {
+    if (!strands.some(o => o.line === s.line && o.seg === s.seg)) strands.push(s);
+  };
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      for (const { x, y, aSegIdx, bSegIdx } of findOrthogonalCrossings(lines[i].segs, lines[j].segs)) {
+        let c = out.find(o => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
+        if (!c) out.push(c = { x, y, h: [], v: [] });
+        const a = { line: i, seg: lines[i].segs[aSegIdx] };
+        const b = { line: j, seg: lines[j].segs[bSegIdx] };
+        add(a.seg.axis === 'H' ? c.h : c.v, a);
+        add(b.seg.axis === 'H' ? c.h : c.v, b);
+      }
+    }
+  }
+  return out;
+}
+
+function segmentLength(seg: Segment): number {
+  return Math.abs(seg.x2 - seg.x1) + Math.abs(seg.y2 - seg.y1);
+}
+
+function distanceFromStart(seg: Segment, p: { x: number; y: number }): number {
+  return seg.axis === 'H' ? Math.abs(p.x - seg.x1) : Math.abs(p.y - seg.y1);
+}
+
+/**
+ * Largest bump radius that fits on `seg` around the crossing `c`. Corners keep
+ * their full radius, or with `tight` share the space evenly with the bump.
+ */
+function jumpRoom(
+  line: JumpLine, seg: Segment, c: { x: number; y: number }, cornerRadius: number, tight: boolean,
+): number {
+  const { points, route, jumps } = line;
+  const at = distanceFromStart(seg, c);
+  const last = points.length - 1;
+  const atCorner = (corner: number, dist: number) => {
+    if (corner === 0) return dist;
+    if (corner === last) return dist - (route.noArrow ? 0 : ARROW_LENGTH);
+    return tight ? dist / 2 : dist - cornerRadiusAt(points, corner, cornerRadius);
+  };
+  let room = Math.min(
+    atCorner(seg.from, at),
+    atCorner(seg.from + 1, segmentLength(seg) - at),
+  );
+  for (const j of jumps) {
+    if (j.segIdx === seg.from) room = Math.min(room, Math.abs(j.t - at) - j.r);
+  }
+  return room;
+}
+
+/** Radius of the rounded corner at waypoint `i`: at most half of either leg. */
+function cornerRadiusAt(points: Array<{ x: number; y: number }>, i: number, radius: number): number {
+  const leg = (j: number) => Math.hypot(points[j].x - points[i].x, points[j].y - points[i].y);
+  return Math.min(radius, leg(i - 1) / 2, leg(i + 1) / 2);
 }
 
 function waypointsToSegments(points: Array<{ x: number; y: number }>): Segment[] {
@@ -2095,6 +2183,7 @@ function waypointsToSegments(points: Array<{ x: number; y: number }>): Segment[]
     if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue; // zero-length
     const axis: 'H' | 'V' = Math.abs(dx) > Math.abs(dy) ? 'H' : 'V';
     segs.push({
+      from: i,
       x1: a.x, y1: a.y, x2: b.x, y2: b.y, axis,
       endpoints: [{ x: a.x, y: a.y }, { x: b.x, y: b.y }],
     });
@@ -2153,95 +2242,41 @@ function sharesEndpoint(a: Segment, b: Segment, x: number, y: number): boolean {
   return false;
 }
 
-function paramOnSegment(seg: Segment, x: number, y: number): number {
-  if (seg.axis === 'H') {
-    const len = seg.x2 - seg.x1;
-    if (Math.abs(len) < 0.5) return 0;
-    return (x - seg.x1) / len;
-  }
-  const len = seg.y2 - seg.y1;
-  if (Math.abs(len) < 0.5) return 0;
-  return (y - seg.y1) / len;
-}
-
 /**
  * Same as waypointsToRoundedPath but inserts a small arc "bump" where
- * the path crosses another edge. Bumps render as a 180° arc above/right
- * of the crossing depending on segment orientation.
+ * the path crosses another edge, and keeps corners within `cornerCaps`.
  */
 function waypointsToRoundedPathWithJumps(
   points: Array<{ x: number; y: number }>,
   radius: number,
-  jumps: Array<{ segIdx: number; t: number; x: number; y: number }>,
+  jumps: Jump[],
+  cornerCaps: Map<number, number>,
 ): string {
-  if (points.length < 2) return '';
-
-  // Group jumps by segment index, sorted by parameter t along the segment.
-  const jumpsBySeg = new Map<number, Array<{ t: number; x: number; y: number }>>();
-  for (const j of jumps) {
-    const list = jumpsBySeg.get(j.segIdx) ?? [];
-    list.push({ t: j.t, x: j.x, y: j.y });
-    jumpsBySeg.set(j.segIdx, list);
-  }
-  for (const [, list] of jumpsBySeg) {
-    list.sort((p, q) => p.t - q.t);
-  }
-
   let d = `M${points[0].x},${points[0].y}`;
 
-  // Walk segments. When we have a jump on segment i, draw a partial line
-  // up to the bump-start, then an arc, then continue.
+  // Walk segments: a straight run up to each bump, the bump's half circle,
+  // then the corner at the segment's end.
   for (let i = 0; i < points.length - 1; i++) {
     const a = points[i];
     const b = points[i + 1];
-    const segJumps = jumpsBySeg.get(i) ?? [];
-    const dxs = b.x - a.x;
-    const dys = b.y - a.y;
-    const len = Math.hypot(dxs, dys);
-    const ux = len > 0 ? dxs / len : 0;
-    const uy = len > 0 ? dys / len : 0;
-    let cursor = { x: a.x, y: a.y };
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = len > 0 ? (b.x - a.x) / len : 0;
+    const uy = len > 0 ? (b.y - a.y) / len : 0;
 
-    for (const jump of segJumps) {
-      const r = JUMP_RADIUS;
-      // Entry/exit points on the segment, r away from the crossing.
-      const enter = { x: jump.x - ux * r, y: jump.y - uy * r };
-      const exit = { x: jump.x + ux * r, y: jump.y + uy * r };
-      // Draw line to the entry of the bump.
-      d += ` L${enter.x},${enter.y}`;
-      // Arc convention: sweep so the bump rises "above" (negative-y for
-      // horizontal segs) or "right" (positive-x for vertical segs). The
-      // sweep flag (1) renders a clockwise half-circle in SVG coords for
-      // a horizontal segment moving in +x; flipping for −x stays visually
-      // consistent because the arc encompasses the same crossing point.
-      const sweep = 1;
-      d += ` A${r},${r} 0 0 ${sweep} ${exit.x},${exit.y}`;
-      cursor = exit;
+    for (const { x, y, r, sweep } of jumps.filter(j => j.segIdx === i).sort((p, q) => p.t - q.t)) {
+      d += ` L${x - ux * r},${y - uy * r}`;
+      d += ` A${r},${r} 0 0 ${sweep} ${x + ux * r},${y + uy * r}`;
     }
 
-    // After bumps (if any), check if the next waypoint is a corner that
-    // needs rounding.
-    if (i < points.length - 2) {
-      // Round the corner at b: emit the standard rounded-corner pattern.
-      const next = points[i + 2];
-      const toPrev = { x: cursor.x - b.x, y: cursor.y - b.y };
-      const toNext = { x: next.x - b.x, y: next.y - b.y };
-      const lenPrev = Math.hypot(toPrev.x, toPrev.y);
-      const lenNext = Math.hypot(toNext.x, toNext.y);
-      const r2 = Math.min(radius, lenPrev / 2, lenNext / 2);
-      if (r2 < 1) {
-        d += ` L${b.x},${b.y}`;
-      } else {
-        const sx = b.x + (toPrev.x / lenPrev) * r2;
-        const sy = b.y + (toPrev.y / lenPrev) * r2;
-        const ex = b.x + (toNext.x / lenNext) * r2;
-        const ey = b.y + (toNext.y / lenNext) * r2;
-        d += ` L${sx},${sy}`;
-        d += ` Q${b.x},${b.y} ${ex},${ey}`;
-      }
-    } else {
+    const next = points[i + 2];
+    const r = next ? Math.min(cornerRadiusAt(points, i + 1, radius), cornerCaps.get(i + 1) ?? Infinity) : 0;
+    if (r < 1) {
       d += ` L${b.x},${b.y}`;
+      continue;
     }
+    const lenNext = Math.hypot(next.x - b.x, next.y - b.y);
+    d += ` L${b.x - ux * r},${b.y - uy * r}`;
+    d += ` Q${b.x},${b.y} ${b.x + ((next.x - b.x) / lenNext) * r},${b.y + ((next.y - b.y) / lenNext) * r}`;
   }
 
   return d;
