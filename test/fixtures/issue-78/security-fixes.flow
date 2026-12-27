@@ -1,0 +1,36 @@
+---
+title: Gauntlet Bot - security fixes
+---
+
+#start A security finding lands
+#decision Build the user already asked for?
+  -> 'yes' Keep it running as briefed
+  -> 'no' What kind of finding?
+
+#decision What kind of finding?
+  -> 'high or critical' Write one brief and one PR per repo
+  -> 'medium or low or nit' Add it to the private backlog
+  -> 'old commit history' Apply the user's standing policy
+
+Write one brief and one PR per repo -> Check the machine and tools and approvals
+Check the machine and tools and approvals -> Checks pass?
+
+#decision Checks pass?
+  -> 'no' Stop and tell the user
+  -> 'yes' Commit an exploit test that fails
+
+Commit an exploit test that fails -> Fix it until every variant passes
+Fix it until every variant passes -> Critic then Security Sweep then PR Judge
+Critic then Security Sweep then PR Judge -> Every gate passes?
+
+#decision Every gate passes?
+  -> 'yes' Release once the user OKs the tag
+  -> 'no' Fix round left?
+
+#decision Fix round left?
+  -> 'yes' Fix it until every variant passes
+  -> 'no' Stop and tell the user
+
+Release once the user OKs the tag -> Verify the delivered version
+Verify the delivered version -> Closed in the ledger
+#end Closed in the ledger

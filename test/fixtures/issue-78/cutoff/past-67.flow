@@ -1,0 +1,8 @@
+@direction TB
+#start Start
+#decision Ready?
+  -> no: Wait here
+  -> yes: Run task
+Wait here -> Finish
+Run task -> Finish
+#end Finish

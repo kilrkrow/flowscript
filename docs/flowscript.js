@@ -271,7 +271,7 @@ function readTextSegment(line, startPos, _lineNum, braceDepth) {
       break;
     } else if (line[pos] === "~" && line[pos + 1] === ">") {
       break;
-    } else if (line[pos] === "@" && pos > startPos) {
+    } else if (line[pos] === "@" && pos > startPos && /\s/.test(line[pos - 1])) {
       break;
     } else if (line[pos] === "#" && pos > startPos) {
       break;
@@ -3187,6 +3187,160 @@ function computeBounds(doc) {
   return { minX, minY, maxX, maxY };
 }
 
+// src/render/shapes/geometry.ts
+var IO_SKEW = 15;
+var MANUAL_INSET = 12;
+function ioVertices(cx, cy, w, h) {
+  const hw = w / 2;
+  const hh = h / 2;
+  const skew = IO_SKEW;
+  return [
+    { x: cx - hw + skew, y: cy - hh },
+    { x: cx + hw + skew, y: cy - hh },
+    { x: cx + hw - skew, y: cy + hh },
+    { x: cx - hw - skew, y: cy + hh }
+  ];
+}
+function manualVertices(cx, cy, w, h) {
+  const hw = w / 2;
+  const hh = h / 2;
+  const inset = MANUAL_INSET;
+  return [
+    { x: cx - hw, y: cy - hh },
+    { x: cx + hw, y: cy - hh },
+    { x: cx + hw - inset, y: cy + hh },
+    { x: cx - hw + inset, y: cy + hh }
+  ];
+}
+function polygonPointsAttr(vertices) {
+  return vertices.map((p) => `${p.x},${p.y}`).join(" ");
+}
+function cardinalPortOnPolygon(vertices, dir, axisValue) {
+  const hits = [];
+  for (let i = 0;i < vertices.length; i++) {
+    const a = vertices[i];
+    const b = vertices[(i + 1) % vertices.length];
+    const hit = dir === "N" || dir === "S" ? intersectVertical(axisValue, a, b) : intersectHorizontal(axisValue, a, b);
+    if (hit)
+      hits.push(hit);
+  }
+  if (hits.length > 0) {
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    for (const v of vertices) {
+      if (v.x < minX)
+        minX = v.x;
+      if (v.x > maxX)
+        maxX = v.x;
+      if (v.y < minY)
+        minY = v.y;
+      if (v.y > maxY)
+        maxY = v.y;
+    }
+    const eps = 0.000001;
+    switch (dir) {
+      case "N": {
+        const best = hits.reduce((b, p) => p.y < b.y ? p : b);
+        if (Math.abs(best.y - minY) <= eps)
+          return best;
+        break;
+      }
+      case "S": {
+        const best = hits.reduce((b, p) => p.y > b.y ? p : b);
+        if (Math.abs(best.y - maxY) <= eps)
+          return best;
+        break;
+      }
+      case "E":
+        return hits.reduce((best, p) => p.x > best.x ? p : best);
+      case "W":
+        return hits.reduce((best, p) => p.x < best.x ? p : best);
+    }
+  }
+  return clampToSide(vertices, dir, axisValue);
+}
+function almostEqual(a, b) {
+  return Math.abs(a - b) < 0.000000001;
+}
+function intersectVertical(x, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (almostEqual(dx, 0)) {
+    if (!almostEqual(a.x, x))
+      return null;
+    return { x, y: (a.y + b.y) / 2 };
+  }
+  const t = (x - a.x) / dx;
+  if (t < -0.000000001 || t > 1 + 0.000000001)
+    return null;
+  const tt = Math.max(0, Math.min(1, t));
+  return { x, y: a.y + tt * dy };
+}
+function intersectHorizontal(y, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  if (almostEqual(dy, 0)) {
+    if (!almostEqual(a.y, y))
+      return null;
+    return { x: (a.x + b.x) / 2, y };
+  }
+  const t = (y - a.y) / dy;
+  if (t < -0.000000001 || t > 1 + 0.000000001)
+    return null;
+  const tt = Math.max(0, Math.min(1, t));
+  return { x: a.x + tt * dx, y };
+}
+function clampToSide(vertices, dir, axisValue) {
+  let bestA = null;
+  let bestB = null;
+  let bestScore = -Infinity;
+  for (let i = 0;i < vertices.length; i++) {
+    const a = vertices[i];
+    const b = vertices[(i + 1) % vertices.length];
+    const mx = (a.x + b.x) / 2;
+    const my = (a.y + b.y) / 2;
+    const score = dir === "N" ? -my : dir === "S" ? my : dir === "E" ? mx : -mx;
+    if (score > bestScore) {
+      bestScore = score;
+      bestA = a;
+      bestB = b;
+    }
+  }
+  if (!bestA || !bestB)
+    return { x: axisValue, y: axisValue };
+  const q = queryPoint(vertices, dir, axisValue);
+  return closestPointOnSegment(q, bestA, bestB);
+}
+function queryPoint(vertices, dir, axisValue) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const v of vertices) {
+    if (v.x < minX)
+      minX = v.x;
+    if (v.x > maxX)
+      maxX = v.x;
+    if (v.y < minY)
+      minY = v.y;
+    if (v.y > maxY)
+      maxY = v.y;
+  }
+  switch (dir) {
+    case "N":
+      return { x: axisValue, y: minY };
+    case "S":
+      return { x: axisValue, y: maxY };
+    case "E":
+      return { x: maxX, y: axisValue };
+    case "W":
+      return { x: minX, y: axisValue };
+  }
+}
+function closestPointOnSegment(point, a, b) {
+  const abx = b.x - a.x;
+  const aby = b.y - a.y;
+  const len2 = abx * abx + aby * aby;
+  const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((point.x - a.x) * abx + (point.y - a.y) * aby) / len2));
+  return { x: a.x + t * abx, y: a.y + t * aby };
+}
+
 // src/layout/shape-ports.ts
 function getPortForNodeShape(node, dir, offset = 0) {
   const cx = node.x ?? 0;
@@ -3200,6 +3354,10 @@ function getPortForNodeShape(node, dir, offset = 0) {
       return circlePort(cx, cy, w, h, dir, offset);
     case "decision":
       return decisionPort(cx, cy, hw, hh, dir);
+    case "io":
+      return ioPort(cx, cy, w, h, dir, offset);
+    case "manual":
+      return manualPort(cx, cy, w, h, dir, offset);
     default:
       return rectPort(cx, cy, hw, hh, dir, offset);
   }
@@ -3246,9 +3404,19 @@ function circlePort(cx, cy, w, h, dir, offset) {
       return { x: cx - r * Math.cos(a), y: cy + r * Math.sin(a) };
   }
 }
+function ioPort(cx, cy, w, h, dir, offset) {
+  const axis = dir === "N" || dir === "S" ? cx + offset : cy + offset;
+  return cardinalPortOnPolygon(ioVertices(cx, cy, w, h), dir, axis);
+}
+function manualPort(cx, cy, w, h, dir, offset) {
+  const axis = dir === "N" || dir === "S" ? cx + offset : cy + offset;
+  return cardinalPortOnPolygon(manualVertices(cx, cy, w, h), dir, axis);
+}
 var NON_RECT_SHAPES = new Set([
   "circle",
-  "decision"
+  "decision",
+  "io",
+  "manual"
 ]);
 
 // src/layout/port-reservation.ts
@@ -5239,6 +5407,17 @@ var MARGIN2 = 10;
 var ENTRY_MIN = 28;
 var STUB_HALF = 8;
 var PARALLEL_MIN = 10;
+var tbRight = false;
+var RIGHT_BIAS_AT = 2 / 3;
+function startShare(doc) {
+  const nodes = [...doc.nodes.values()];
+  if (!nodes.length)
+    return 0;
+  const start = nodes.find((n) => n.shape === "start") ?? nodes[0];
+  const x0 = Math.min(...nodes.map((n) => n.x - n.width / 2));
+  const x1 = Math.max(...nodes.map((n) => n.x + n.width / 2));
+  return x1 > x0 ? (start.x - x0) / (x1 - x0) : 0;
+}
 var GROUP_GAP = 32;
 var routesForDoc = new WeakMap;
 function isV2(doc) {
@@ -5259,6 +5438,11 @@ function layoutV2(doc) {
   }
   const dir = getDirection(doc);
   const horizontal = dir === "LR" || dir === "RL";
+  tbRight = false;
+  if (dir === "TB" && doc.lanes.length === 0) {
+    placeAndRoute(doc, g, dir, horizontal, new Map);
+    tbRight = startShare(doc) > RIGHT_BIAS_AT;
+  }
   let routes = new Map;
   for (let attempt = 0;attempt < 4; attempt++) {
     colGap = COL_GAP + attempt * 40;
@@ -5267,6 +5451,7 @@ function layoutV2(doc) {
       break;
   }
   colGap = COL_GAP;
+  tbRight = false;
   routesForDoc.set(doc, routes);
 }
 function placeAndRoute(doc, g, dir, horizontal, routes) {
@@ -5279,7 +5464,7 @@ function placeAndRoute(doc, g, dir, horizontal, routes) {
   if (doc.lanes.length > 0)
     placeLanes(doc, g, rank);
   else
-    placeTree(doc, g, rank);
+    placeTree(doc, g, rank, tbRight);
   placeRows(doc, g, rank);
   if (horizontal)
     for (const n of doc.nodes.values()) {
@@ -5508,7 +5693,8 @@ function treeParents(g, rank) {
   }
   return parent;
 }
-function childSlots(g, id, kids) {
+function childSlots(g, id, kids, right) {
+  const side = right ? "E" : "W";
   const slots = new Map;
   if (kids.length === 0)
     return slots;
@@ -5521,7 +5707,7 @@ function childSlots(g, id, kids) {
     const t = g.sidestepOf.get(k.to);
     if (t && kids.some((x) => x.to === t)) {
       slots.set(t, "down");
-      slots.set(k.to, isYes(k.e) ? "E" : "W");
+      slots.set(k.to, right ? "E" : isYes(k.e) ? "E" : "W");
     }
   }
   const rest = kids.filter((k) => !slots.has(k.to));
@@ -5535,7 +5721,7 @@ function childSlots(g, id, kids) {
     slots.set(yes.to, "down");
   for (const k of rest)
     if (!slots.has(k.to) && isNo(k.e))
-      slots.set(k.to, "W");
+      slots.set(k.to, side);
   for (const k of rest) {
     if (slots.has(k.to))
       continue;
@@ -5544,11 +5730,11 @@ function childSlots(g, id, kids) {
       continue;
     }
     const used = [...slots.values()];
-    slots.set(k.to, !used.includes("W") ? "W" : "E");
+    slots.set(k.to, right ? "E" : !used.includes("W") ? "W" : "E");
   }
   return slots;
 }
-function placeTree(doc, g, rank) {
+function placeTree(doc, g, rank, right) {
   const parent = treeParents(g, rank);
   const children = new Map(g.ids.map((id) => [id, []]));
   for (const ge of g.edges)
@@ -5562,7 +5748,7 @@ function placeTree(doc, g, rank) {
     addSpan(c.full, r, -n.width / 2, n.width / 2);
     addSpan(c.box, r, -n.width / 2, n.width / 2);
     const kids = children.get(id);
-    const slots = childSlots(g, id, kids);
+    const slots = childSlots(g, id, kids, right);
     const order = ["down", "W", "E"];
     for (const slot of order) {
       for (const k of kids) {
@@ -5849,13 +6035,14 @@ function routeAll(doc, g, rank, dir, routes) {
       let sideCost = 0;
       if (su.in > 0)
         sideCost += 5000;
-      if (su.out > 0)
+      const sharedEast = tbRight && from.shape === "decision" && s === "E" && g.out.get(from.id).filter((x) => !x.back).length >= 3 && segs.some((q) => q.from === from.id && q.fromSide === "E" && !g.edges[q.edge].back);
+      if (su.out > 0 && !sharedEast)
         sideCost += 4000;
       if (s === upstream && forward)
         sideCost += 2500;
       if (from.shape === "decision" && isNo(ge.e) && s === downstream && !ge.sidestep)
         sideCost += 300;
-      if (from.shape === "decision" && isNo(ge.e) && s === "E" && to.x <= from.x + 1)
+      if (from.shape === "decision" && isNo(ge.e) && (tbRight ? s === "W" && to.x >= from.x - 1 : s === "E" && to.x <= from.x + 1))
         sideCost += 150;
       for (const t of SIDES) {
         const tu = use.get(to.id)[t];
@@ -5947,7 +6134,7 @@ function routeAll(doc, g, rank, dir, routes) {
     routes.set(edgeId(ge.i, ge.e), {
       ...joined.has(ge.i) ? { noArrow: true } : {},
       pathData: waypointsToRoundedPath(pts, radius),
-      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc)) : pts[0],
+      labelPosition: text ? placeLabel(pts, text, !!ge.e.condition, segs, nodes, (minX + maxX) / 2, boxOf(g.node(ge.from)), groupFrames(doc), tbRight && pts.length >= 3 && pts[0].y === pts[1].y && pts[1].x === pts[2].x && g.edges.some((o) => o !== ge && o.from === ge.from && results.has(o.i) && Math.abs(results.get(o.i)[0].x - pts[0].x) < 0.5 && Math.abs(results.get(o.i)[0].y - pts[0].y) < 0.5 && (onPath(pts[1], results.get(o.i)) || onPath(results.get(o.i)[1], pts)))) : pts[0],
       waypoints: pts.map((p) => ({ x: p.x, y: p.y })),
       yieldOnCross: ge.e.retry === true
     });
@@ -6134,7 +6321,7 @@ function groupFrames(doc) {
     return { box, header: { ...box, y1: box.y0 + 32 } };
   });
 }
-function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames = []) {
+function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames = [], onDrop = false) {
   const w = text.length * 7.5 + 12, h = 20;
   const clear = (c) => {
     const r = { x0: c.x - w / 2, x1: c.x + w / 2, y0: c.y - h / 2, y1: c.y + h / 2 };
@@ -6160,7 +6347,10 @@ function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames
     return [{ x: p.x, y: p.y - h / 2 - 3 }, { x: p.x, y: p.y + h / 2 + 3 }];
   };
   const tries = [];
-  if (isCondition) {
+  if (onDrop) {
+    for (const d of [18, 40, 64])
+      tries.push(...along(pts[1], pts[2], d));
+  } else if (isCondition) {
     const a = pts[0], b = pts[1];
     const inset = srcBox ? a.x === b.x ? 0 : Math.max(0, b.x > a.x ? srcBox.x1 - a.x : a.x - srcBox.x0) : 0;
     const dist = a.x === b.x ? 18 : inset + w / 2 + 6;
@@ -6485,16 +6675,13 @@ function renderShapeBackground(shape, cx, cy, w, h, fill, stroke, theme) {
         stroke,
         "stroke-width": sw
       });
-    case "io": {
-      const skew = 15;
-      const points = [
-        `${cx - w / 2 + skew},${cy - h / 2}`,
-        `${cx + w / 2 + skew},${cy - h / 2}`,
-        `${cx + w / 2 - skew},${cy + h / 2}`,
-        `${cx - w / 2 - skew},${cy + h / 2}`
-      ].join(" ");
-      return el("polygon", { points, fill, stroke, "stroke-width": sw });
-    }
+    case "io":
+      return el("polygon", {
+        points: polygonPointsAttr(ioVertices(cx, cy, w, h)),
+        fill,
+        stroke,
+        "stroke-width": sw
+      });
     case "data":
       return el("rect", {
         x: cx - w / 2,
@@ -6542,16 +6729,13 @@ function renderShapeBackground(shape, cx, cy, w, h, fill, stroke, theme) {
         stroke,
         "stroke-width": 0.8
       }));
-    case "manual": {
-      const inset = 12;
-      const points = [
-        `${cx - w / 2},${cy - h / 2}`,
-        `${cx + w / 2},${cy - h / 2}`,
-        `${cx + w / 2 - inset},${cy + h / 2}`,
-        `${cx - w / 2 + inset},${cy + h / 2}`
-      ].join(" ");
-      return el("polygon", { points, fill, stroke, "stroke-width": sw });
-    }
+    case "manual":
+      return el("polygon", {
+        points: polygonPointsAttr(manualVertices(cx, cy, w, h)),
+        fill,
+        stroke,
+        "stroke-width": sw
+      });
     case "delay": {
       const x = cx - w / 2;
       const y = cy - h / 2;
@@ -7746,7 +7930,7 @@ function linkedRanges(source, index, line, col) {
 }
 // src/language/rename.ts
 function needsQuotes(name) {
-  return /[,:{}"@#']|->|~>|(^|\s)\/\//.test(name);
+  return /[,:{}"#']|->|~>|(^|\s)(@|\/\/)/.test(name);
 }
 function applyEdits(source, edits) {
   const lines = source.split(`
@@ -7961,7 +8145,7 @@ function completionContext(source, line, col) {
   if (m = prefix.match(/(?:->|~>)\s*(?:'[^']*'\s*|[^\s:,'"]{1,10}\s*:\s*)?@([\w-]*)$/)) {
     return { kind: "alias", startCol: col - m[1].length - 1 };
   }
-  if (/->|~>/.test(prefix) && (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)([^,:{}"@#]*)$/))) {
+  if (/->|~>/.test(prefix) && (m = prefix.match(/(?:->|~>|,)\s*((?:'[^']*'\s*|[^\s:,'"#@]{1,10}\s*:\s*)?)(#[a-zA-Z]+\s+)?("?)((?:[^,:{}"@#]|[^\s,:{}"@#]@)*)$/))) {
     const typed = m[4].replace(/^\s+/, "");
     return {
       kind: "node-name",
@@ -7970,7 +8154,7 @@ function completionContext(source, line, col) {
       quoted: m[3] === '"'
     };
   }
-  if (m = prefix.match(/^(\s*)([^,:{}"@#\-~'/][^,:{}"@#]*)?$/)) {
+  if (m = prefix.match(/^(\s*)(?![\-~'/])((?:[^,:{}"@#]|[^\s,:{}"@#]@)+)?$/)) {
     return { kind: "line-start", startCol: m[1].length + 1 };
   }
   return null;
@@ -8043,8 +8227,7 @@ function nodeCandidates(index, line, col, ctx) {
     if (occs.length > 0 && elsewhere.length === 0)
       continue;
     const nearest = elsewhere.filter((o) => o.line !== line).reduce((d, o) => Math.min(d, Math.abs(o.line - line)), Infinity);
-    const needsQuote = /[,:{}"@#']|->|~>|(^|\s)\/\//.test(node.label);
-    const insertText = needsQuote && !ctx.quoted && ctx.kind === "node-name" ? `"${node.label}"` : undefined;
+    const insertText = needsQuotes(node.label) && !ctx.quoted && ctx.kind === "node-name" ? `"${node.label}"` : undefined;
     out.push({
       label: node.label,
       insertText,

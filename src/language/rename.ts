@@ -25,7 +25,7 @@ export type RenameResult =
 
 /** Characters or sequences that end an unquoted label in the lexer. */
 export function needsQuotes(name: string): boolean {
-  return /[,:{}"@#']|->|~>|(^|\s)\/\//.test(name);
+  return /[,:{}"#']|->|~>|(^|\s)(@|\/\/)/.test(name);
 }
 
 /** Apply non-overlapping edits to a source string. */
