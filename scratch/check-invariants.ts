@@ -3,7 +3,7 @@ import { parse } from '../src/parser/parser.js';
 import { layoutDocument } from '../src/layout/dagre-layout.js';
 import { routeEdges } from '../src/layout/router.js';
 
-const fixture = process.argv[2] ?? 'cber-shortage-clean';
+const fixture = process.argv[2] ?? 'cber-shortage';
 const doc = parse(readFileSync(`./test/fixtures/${fixture}.flow`, 'utf8'));
 layoutDocument(doc);
 const routes = routeEdges(doc);

@@ -466,7 +466,8 @@ describe('existing fixtures without #io/#manual keep stable routes (self-check)'
       if (/(^|\s)#io\b|(^|\s)#manual\b/.test(src)) named.push(f);
     }
     // psim-groups and security-sop (added on master after this branch) use #io.
-    expect(named.sort()).toEqual(['psim-groups.flow', 'security-sop.flow']);
+    // cber-grok (an FDA procedure) does too.
+    expect(named.sort()).toEqual(['cber-grok.flow', 'psim-groups.flow', 'security-sop.flow']);
   });
 });
 

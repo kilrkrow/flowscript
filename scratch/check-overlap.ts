@@ -11,7 +11,7 @@ import { parse } from '../src/parser/parser.js';
 import { layoutDocument } from '../src/layout/dagre-layout.js';
 import { routeEdges } from '../src/layout/router.js';
 
-const DIR = process.argv[2] ?? './test/fixtures';
+const DIR = './test/fixtures';
 const EPS = 3;          // centrelines this close read as one line
 const MIN_EXTENT = 12;  // shared run length that is actually visible
 

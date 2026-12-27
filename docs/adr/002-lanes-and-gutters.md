@@ -1,10 +1,10 @@
 # ADR 002 — Lanes and Gutters
 
 **Date:** 2026-08-21
-**Status:** Proposed for the classic engine. Not built.
-**Update 2026-12-26:** Layout engine v2, now the default, was re-measured with
-`bun scratch/check-overlap.ts test/fixtures/fda-shortage`. The three `cber-*` fixtures went from 19 overlaps to 1 (32px,
-two arrows leaving the same box). The numbers below describe the classic engine.
+**Status:** Outdated. Kept as a record; not built and not planned.
+**Update 2026-12-26:** This proposal is for the classic engine. Layout engine v2, now the default, solves the problem
+it describes in a different way: `bun scratch/check-overlap.ts` shows the three `cber-*` fixtures went from 19
+overlaps to 1 (32px, two arrows leaving the same box). The numbers below describe the classic engine.
 **Supersedes:** ADR 001 items 1 and 4 (folds them into one mechanism)
 **Context:** Real-world FDA SOPP documents rendered badly. Investigation found the
 cause was not the router's decision logic but the absence of any allocation model
