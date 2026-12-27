@@ -5220,51 +5220,112 @@ function getPathMidpoint(points) {
   return points[mid];
 }
 var JUMP_RADIUS = 4;
+var ARROW_LENGTH = 15;
 function applyLineJumps(doc, routes, cornerRadius) {
-  const ordered = [];
+  const lines = [];
   for (let i = 0;i < doc.edges.length; i++) {
-    const edge = doc.edges[i];
-    const key = edgeId(i, edge);
-    const route = routes.get(key);
+    const route = routes.get(edgeId(i, doc.edges[i]));
     if (!route?.waypoints || route.waypoints.length < 2)
       continue;
-    ordered.push({ key, route, segs: waypointsToSegments(route.waypoints) });
+    lines.push({
+      route,
+      points: route.waypoints,
+      segs: waypointsToSegments(route.waypoints),
+      jumps: [],
+      cornerCaps: new Map
+    });
   }
-  const jumpsForEdge = new Map;
-  for (let i = 0;i < ordered.length; i++) {
-    for (let j = i + 1;j < ordered.length; j++) {
-      const a = ordered[i];
-      const b = ordered[j];
-      const aYields = !!a.route.yieldOnCross;
-      const bYields = !!b.route.yieldOnCross;
-      let yielder = b;
-      if (aYields && !bYields)
-        yielder = a;
-      else if (!aYields && bYields)
-        yielder = b;
-      const crossings = findOrthogonalCrossings(a.segs, b.segs);
-      if (crossings.length === 0)
-        continue;
-      const list = jumpsForEdge.get(yielder.key) ?? [];
-      for (const c of crossings) {
-        const segIdx = yielder === a ? c.aSegIdx : c.bSegIdx;
-        const seg = yielder.segs[segIdx];
-        const t = paramOnSegment(seg, c.x, c.y);
-        if (t < 0.05 || t > 0.95)
-          continue;
-        list.push({ segIdx, t, x: c.x, y: c.y });
+  for (const c of collectCrossings(lines)) {
+    const rank = (strands) => Math.min(...strands.map((s) => (lines[s.line].route.yieldOnCross ? lines.length : 0) + s.line));
+    const [yielder, other] = rank(c.h) > rank(c.v) ? [c.h, c.v] : [c.v, c.h];
+    const room = (strands, tight) => Math.min(...strands.map((s) => jumpRoom(lines[s.line], s.seg, c, cornerRadius, tight)));
+    let bumped = yielder;
+    let r = JUMP_RADIUS;
+    if (room(yielder, false) < r) {
+      if (room(other, false) >= r)
+        bumped = other;
+      else {
+        if (room(other, true) > room(yielder, true))
+          bumped = other;
+        r = Math.min(r, room(bumped, true));
       }
-      if (list.length > 0)
-        jumpsForEdge.set(yielder.key, list);
+    }
+    if (r < 1)
+      continue;
+    const heading = (s) => Math.sign(s.seg.x2 - s.seg.x1 + s.seg.y2 - s.seg.y1);
+    for (const s of bumped) {
+      lines[s.line].jumps.push({
+        segIdx: s.seg.from,
+        t: distanceFromStart(s.seg, c),
+        r,
+        x: s.seg.axis === "V" ? s.seg.x1 : c.x,
+        y: s.seg.axis === "H" ? s.seg.y1 : c.y,
+        sweep: heading(s) === heading(bumped[0]) ? 1 : 0
+      });
+    }
+    for (const s of [...c.h, ...c.v]) {
+      const { cornerCaps } = lines[s.line];
+      const taken = bumped.includes(s) ? r : 0;
+      const d = distanceFromStart(s.seg, c);
+      for (const [corner, dist] of [[s.seg.from, d], [s.seg.from + 1, segmentLength(s.seg) - d]]) {
+        cornerCaps.set(corner, Math.min(cornerCaps.get(corner) ?? Infinity, dist - taken));
+      }
     }
   }
-  for (const [key, jumps] of jumpsForEdge) {
-    const route = routes.get(key);
-    if (!route?.waypoints)
+  for (const { route, points, jumps, cornerCaps } of lines) {
+    if (jumps.length === 0 && ![...cornerCaps.values()].some((cap) => cap < cornerRadius))
       continue;
-    const newPath = waypointsToRoundedPathWithJumps(route.waypoints, cornerRadius, jumps);
-    route.pathData = newPath;
+    route.pathData = waypointsToRoundedPathWithJumps(points, cornerRadius, jumps, cornerCaps);
   }
+}
+function collectCrossings(lines) {
+  const out = [];
+  const add = (strands, s) => {
+    if (!strands.some((o) => o.line === s.line && o.seg === s.seg))
+      strands.push(s);
+  };
+  for (let i = 0;i < lines.length; i++) {
+    for (let j = i + 1;j < lines.length; j++) {
+      for (const { x, y, aSegIdx, bSegIdx } of findOrthogonalCrossings(lines[i].segs, lines[j].segs)) {
+        let c = out.find((o) => Math.abs(o.x - x) <= 1 && Math.abs(o.y - y) <= 1);
+        if (!c)
+          out.push(c = { x, y, h: [], v: [] });
+        const a = { line: i, seg: lines[i].segs[aSegIdx] };
+        const b = { line: j, seg: lines[j].segs[bSegIdx] };
+        add(a.seg.axis === "H" ? c.h : c.v, a);
+        add(b.seg.axis === "H" ? c.h : c.v, b);
+      }
+    }
+  }
+  return out;
+}
+function segmentLength(seg) {
+  return Math.abs(seg.x2 - seg.x1) + Math.abs(seg.y2 - seg.y1);
+}
+function distanceFromStart(seg, p) {
+  return seg.axis === "H" ? Math.abs(p.x - seg.x1) : Math.abs(p.y - seg.y1);
+}
+function jumpRoom(line, seg, c, cornerRadius, tight) {
+  const { points, route, jumps } = line;
+  const at = distanceFromStart(seg, c);
+  const last = points.length - 1;
+  const atCorner = (corner, dist) => {
+    if (corner === 0)
+      return dist;
+    if (corner === last)
+      return dist - (route.noArrow ? 0 : ARROW_LENGTH);
+    return tight ? dist / 2 : dist - cornerRadiusAt(points, corner, cornerRadius);
+  };
+  let room = Math.min(atCorner(seg.from, at), atCorner(seg.from + 1, segmentLength(seg) - at));
+  for (const j of jumps) {
+    if (j.segIdx === seg.from)
+      room = Math.min(room, Math.abs(j.t - at) - j.r);
+  }
+  return room;
+}
+function cornerRadiusAt(points, i, radius) {
+  const leg = (j) => Math.hypot(points[j].x - points[i].x, points[j].y - points[i].y);
+  return Math.min(radius, leg(i - 1) / 2, leg(i + 1) / 2);
 }
 function waypointsToSegments(points) {
   const segs = [];
@@ -5277,6 +5338,7 @@ function waypointsToSegments(points) {
       continue;
     const axis = Math.abs(dx) > Math.abs(dy) ? "H" : "V";
     segs.push({
+      from: i,
       x1: a.x,
       y1: a.y,
       x2: b.x,
@@ -5327,70 +5389,27 @@ function sharesEndpoint(a, b, x, y) {
   }
   return false;
 }
-function paramOnSegment(seg, x, y) {
-  if (seg.axis === "H") {
-    const len = seg.x2 - seg.x1;
-    if (Math.abs(len) < 0.5)
-      return 0;
-    return (x - seg.x1) / len;
-  }
-  const len = seg.y2 - seg.y1;
-  if (Math.abs(len) < 0.5)
-    return 0;
-  return (y - seg.y1) / len;
-}
-function waypointsToRoundedPathWithJumps(points, radius, jumps) {
-  if (points.length < 2)
-    return "";
-  const jumpsBySeg = new Map;
-  for (const j of jumps) {
-    const list = jumpsBySeg.get(j.segIdx) ?? [];
-    list.push({ t: j.t, x: j.x, y: j.y });
-    jumpsBySeg.set(j.segIdx, list);
-  }
-  for (const [, list] of jumpsBySeg) {
-    list.sort((p, q) => p.t - q.t);
-  }
+function waypointsToRoundedPathWithJumps(points, radius, jumps, cornerCaps) {
   let d = `M${points[0].x},${points[0].y}`;
   for (let i = 0;i < points.length - 1; i++) {
     const a = points[i];
     const b = points[i + 1];
-    const segJumps = jumpsBySeg.get(i) ?? [];
-    const dxs = b.x - a.x;
-    const dys = b.y - a.y;
-    const len = Math.hypot(dxs, dys);
-    const ux = len > 0 ? dxs / len : 0;
-    const uy = len > 0 ? dys / len : 0;
-    let cursor = { x: a.x, y: a.y };
-    for (const jump of segJumps) {
-      const r = JUMP_RADIUS;
-      const enter = { x: jump.x - ux * r, y: jump.y - uy * r };
-      const exit = { x: jump.x + ux * r, y: jump.y + uy * r };
-      d += ` L${enter.x},${enter.y}`;
-      const sweep = 1;
-      d += ` A${r},${r} 0 0 ${sweep} ${exit.x},${exit.y}`;
-      cursor = exit;
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    const ux = len > 0 ? (b.x - a.x) / len : 0;
+    const uy = len > 0 ? (b.y - a.y) / len : 0;
+    for (const { x, y, r, sweep } of jumps.filter((j) => j.segIdx === i).sort((p, q) => p.t - q.t)) {
+      d += ` L${x - ux * r},${y - uy * r}`;
+      d += ` A${r},${r} 0 0 ${sweep} ${x + ux * r},${y + uy * r}`;
     }
-    if (i < points.length - 2) {
-      const next = points[i + 2];
-      const toPrev = { x: cursor.x - b.x, y: cursor.y - b.y };
-      const toNext = { x: next.x - b.x, y: next.y - b.y };
-      const lenPrev = Math.hypot(toPrev.x, toPrev.y);
-      const lenNext = Math.hypot(toNext.x, toNext.y);
-      const r2 = Math.min(radius, lenPrev / 2, lenNext / 2);
-      if (r2 < 1) {
-        d += ` L${b.x},${b.y}`;
-      } else {
-        const sx = b.x + toPrev.x / lenPrev * r2;
-        const sy = b.y + toPrev.y / lenPrev * r2;
-        const ex = b.x + toNext.x / lenNext * r2;
-        const ey = b.y + toNext.y / lenNext * r2;
-        d += ` L${sx},${sy}`;
-        d += ` Q${b.x},${b.y} ${ex},${ey}`;
-      }
-    } else {
+    const next = points[i + 2];
+    const r = next ? Math.min(cornerRadiusAt(points, i + 1, radius), cornerCaps.get(i + 1) ?? Infinity) : 0;
+    if (r < 1) {
       d += ` L${b.x},${b.y}`;
+      continue;
     }
+    const lenNext = Math.hypot(next.x - b.x, next.y - b.y);
+    d += ` L${b.x - ux * r},${b.y - uy * r}`;
+    d += ` Q${b.x},${b.y} ${b.x + (next.x - b.x) / lenNext * r},${b.y + (next.y - b.y) / lenNext * r}`;
   }
   return d;
 }
