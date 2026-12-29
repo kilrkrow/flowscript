@@ -303,6 +303,19 @@ class Parser {
       label = this.advance().value;
     }
 
+    // Opt-out of implicit chaining: `#lane Name nochain` or `#lane "Name" nochain`
+    let noChain = false;
+    if (this.peek().type === 'TEXT' && this.peek().value.trim() === 'nochain') {
+      this.advance();
+      noChain = true;
+    } else {
+      const m = label.match(/^(.*\S)\s+nochain$/);
+      if (m) {
+        label = m[1];
+        noChain = true;
+      }
+    }
+
     const laneId = `lane_${label.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
     const style = this.tryParseStyle();
 
@@ -323,9 +336,10 @@ class Parser {
     // Implicit chain is NOT reset — cross-lane edges are explicit only,
     // but within a lane we allow implicit chaining from wherever the caller left off.
     // Actually, per our design: implicit within lane, explicit across lanes.
+    // `#lane Name nochain` disables implicit chaining between lines (#58).
     this.implicitPrev = null;
 
-    this.parseLaneBlock(lane);
+    this.parseLaneBlock(lane, noChain);
 
     this.currentLane = prevLane;
     this.implicitPrev = prevImplicit;
@@ -335,7 +349,7 @@ class Parser {
    * Parse indented lines as children of a lane.
    * Identical structure to parseIndentedBlock but adds nodes to a FlowLane.
    */
-  private parseLaneBlock(lane: FlowLane): void {
+  private parseLaneBlock(lane: FlowLane, noChain = false): void {
     while (!this.isAtEnd()) {
       if (this.peek().type === 'NEWLINE') {
         this.advance();
@@ -348,6 +362,7 @@ class Parser {
 
       if (this.peek().type !== 'INDENT') break;
       this.advance(); // consume INDENT
+      if (noChain) this.implicitPrev = null;
 
       const token = this.peek();
 
