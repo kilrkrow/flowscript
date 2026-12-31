@@ -29,6 +29,8 @@ const ROW_GAP = 64;
 const COL_GAP = 64;
 /** Column gap in use (raised when an edge finds no clean path). */
 let colGap = COL_GAP;
+/** Extra column gap where a group's border falls between two boxes (raised when a line has no room beside a group). */
+let groupGap = 0;
 const LANE_HEADER = 120;
 const TRACK = 14;           // spacing between parallel edges in one gap
 const MARGIN = 10;          // clearance around boxes for edge segments
@@ -56,6 +58,10 @@ function startShare(doc: FlowDocument): number {
   return x1 > x0 ? (start.x! - x0) / (x1 - x0) : 0;
 }
 const GROUP_GAP = 32;       // extra space above a row where a group starts
+const GROUP_PAD = 24;       // a group's border sits this far left and right of its members
+const GROUP_CLEAR = 16;     // space between a group's border and a line running beside it
+const NEAR_GROUP = 250;     // cost of a line running closer than that (less than a crossing or a bend)
+const NEAR_BOX = 100;       // cost of a line beside a group running closer than TRACK to a box across from it
 
 // ── public entry ──────────────────────────────────────────────────────
 
@@ -96,6 +102,18 @@ export function layoutV2(doc: FlowDocument): void {
     colGap = COL_GAP + attempt * 40;
     const failed = placeAndRoute(doc, g, dir, horizontal, routes = new Map());
     if (failed === 0) break;
+  }
+  // Lines still tight against a group: give that group's neighbors more room,
+  // and keep the wider layout only if it helps.
+  const crowded = doc.lanes.length ? 0 : crowdedLines(routes);
+  if (crowded > 0) {
+    groupGap = GROUP_PAD;
+    const failed = placeAndRoute(doc, g, dir, horizontal, routes = new Map());
+    if (failed > 0 || crowdedLines(routes) >= crowded) {
+      groupGap = 0;
+      placeAndRoute(doc, g, dir, horizontal, routes = new Map());
+    }
+    groupGap = 0;
   }
   colGap = COL_GAP;
   tbRight = false;
@@ -296,34 +314,44 @@ function relaxRanks(g: Graph, rank: Map<string, number>): void {
 
 // ── columns: tidy tree with per-row contours ─────────────────────────
 
-type Spans = Map<number, [number, number]>;
+/**
+ * Left and right extent of a row, and the group of the box at each end
+ * ('' = not in a group, undefined = an edge drop, not a box).
+ */
+type Span = [number, number, string?, string?];
+type Spans = Map<number, Span>;
 /** Per-row extents of a subtree: everything (boxes + edge drops), and boxes only. */
 interface Contour { full: Spans; box: Spans }
 
-function addSpan(c: Spans, r: number, l: number, rr: number): void {
+function addSpan(c: Spans, r: number, l: number, rr: number, gl?: string, gr?: string): void {
   const cur = c.get(r);
-  c.set(r, cur ? [Math.min(cur[0], l), Math.max(cur[1], rr)] : [l, rr]);
+  c.set(r, cur
+    ? [Math.min(cur[0], l), Math.max(cur[1], rr), l < cur[0] ? gl : cur[2], rr > cur[1] ? gr : cur[3]]
+    : [l, rr, gl, gr]);
 }
 
 function mergeContour(into: Contour, c: Contour, dx: number): void {
-  for (const [r, [l, rr]] of c.full) addSpan(into.full, r, l + dx, rr + dx);
-  for (const [r, [l, rr]] of c.box) addSpan(into.box, r, l + dx, rr + dx);
+  for (const [r, [l, rr, gl, gr]] of c.full) addSpan(into.full, r, l + dx, rr + dx, gl, gr);
+  for (const [r, [l, rr, gl, gr]] of c.box) addSpan(into.box, r, l + dx, rr + dx, gl, gr);
 }
 
 /**
  * Offset that puts `child` just West (dir -1) or East (+1) of `base`.
  * Same row: everything keeps COL_GAP apart. Adjacent rows: boxes keep
  * COL_GAP apart too, so each column has a clear corridor beside it for
- * edges that drop past the next row.
+ * edges that drop past the next row. Where a group's border falls between two
+ * boxes, `groupGap` is added, so lines fit beside the group.
  */
 function packOffset(base: Contour, child: Contour, dir: -1 | 1): number {
   let off = dir < 0 ? Infinity : -Infinity;
-  const fit = (b: [number, number] | undefined, cl: number, cr: number) => {
+  const fit = (b: Span | undefined, c: Span) => {
     if (!b) return;
-    off = dir < 0 ? Math.min(off, b[0] - colGap - cr) : Math.max(off, b[1] + colGap - cl);
+    const [gb, gc] = dir < 0 ? [b[2], c[3]] : [b[3], c[2]];
+    const gap = colGap + (gb !== undefined && gc !== undefined && gb !== gc ? groupGap : 0);
+    off = dir < 0 ? Math.min(off, b[0] - gap - c[1]) : Math.max(off, b[1] + gap - c[0]);
   };
-  for (const [r, [cl, cr]] of child.full) fit(base.full.get(r), cl, cr);
-  for (const [r, [cl, cr]] of child.box) { fit(base.box.get(r - 1), cl, cr); fit(base.box.get(r + 1), cl, cr); }
+  for (const [r, c] of child.full) fit(base.full.get(r), c);
+  for (const [r, c] of child.box) { fit(base.box.get(r - 1), c); fit(base.box.get(r + 1), c); }
   if (!Number.isFinite(off)) {
     let edge = dir < 0 ? Infinity : -Infinity;
     for (const [, [l, r]] of base.full) edge = dir < 0 ? Math.min(edge, l) : Math.max(edge, r);
@@ -399,13 +427,15 @@ function placeTree(doc: FlowDocument, g: Graph, rank: Map<string, number>, right
   const children = new Map<string, GEdge[]>(g.ids.map(id => [id, []]));
   for (const ge of g.edges) if (parent.get(ge.to) === ge) children.get(ge.from)!.push(ge);
   const rel = new Map<string, number>(); // x relative to tree parent
+  const groupOf = new Map(doc.groups.flatMap(gr => gr.children.map(id => [id, gr.id] as const)));
 
   const build = (id: string): Contour => {
     const n = g.node(id);
     const r = rank.get(id)!;
     const c: Contour = { full: new Map(), box: new Map() };
-    addSpan(c.full, r, -n.width! / 2, n.width! / 2);
-    addSpan(c.box, r, -n.width! / 2, n.width! / 2);
+    const grp = groupOf.get(id) ?? '';
+    addSpan(c.full, r, -n.width! / 2, n.width! / 2, grp, grp);
+    addSpan(c.box, r, -n.width! / 2, n.width! / 2, grp, grp);
     const kids = children.get(id)!;
     const slots = childSlots(g, id, kids, right);
     const order: Slot[] = ['down', 'W', 'E'];
@@ -536,8 +566,8 @@ function layoutGroups(doc: FlowDocument): void {
   for (const grp of doc.groups) {
     const kids = grp.children.map(id => doc.nodes.get(id)).filter(Boolean) as FlowNode[];
     if (!kids.length) continue;
-    const x0 = Math.min(...kids.map(n => n.x! - n.width! / 2)) - 24;
-    const x1 = Math.max(...kids.map(n => n.x! + n.width! / 2)) + 24;
+    const x0 = Math.min(...kids.map(n => n.x! - n.width! / 2)) - GROUP_PAD;
+    const x1 = Math.max(...kids.map(n => n.x! + n.width! / 2)) + GROUP_PAD;
     const y0 = Math.min(...kids.map(n => n.y! - n.height! / 2)) - 40;
     const y1 = Math.max(...kids.map(n => n.y! + n.height! / 2)) + 20;
     grp.x = (x0 + x1) / 2; grp.y = (y0 + y1) / 2; grp.width = x1 - x0; grp.height = y1 - y0;
@@ -635,6 +665,16 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
   const all = nodes.map(n => boxOf(n));
   const minX = Math.min(...all.map(b => b.x0)), maxX = Math.max(...all.map(b => b.x1));
   const minY = Math.min(...all.map(b => b.y0)), maxY = Math.max(...all.map(b => b.y1));
+  // Tracks beside each group, on all four sides, rounded away from its border.
+  // First in the list, so they win ties.
+  FRAMES = groupFrames(doc).map(f => f.box);
+  for (const f of FRAMES) {
+    for (let k = 0; k < 3; k++) {
+      const d = GROUP_CLEAR + k * TRACK;
+      xs.add(Math.floor(f.x0 - d)); xs.add(Math.ceil(f.x1 + d));
+      ys.add(Math.floor(f.y0 - d)); ys.add(Math.ceil(f.y1 + d));
+    }
+  }
   for (const b of all) {
     for (let k = 0; k < 3; k++) {
       xs.add(b.x0 - colGap / 2 + k * TRACK); xs.add(b.x0 - colGap / 2 - k * TRACK);
@@ -644,10 +684,13 @@ function routeAll(doc: FlowDocument, g: Graph, rank: Map<string, number>, dir: D
     }
     xs.add((b.x0 + b.x1) / 2); ys.add((b.y0 + b.y1) / 2);
   }
+  // Outer channels start clear of every node and every group border.
+  const outX0 = Math.min(minX - 32, ...FRAMES.map(f => f.x0 - GROUP_CLEAR)), outX1 = Math.max(maxX + 32, ...FRAMES.map(f => f.x1 + GROUP_CLEAR));
+  const outY0 = Math.min(minY - 32, ...FRAMES.map(f => f.y0 - GROUP_CLEAR)), outY1 = Math.max(maxY + 32, ...FRAMES.map(f => f.y1 + GROUP_CLEAR));
   OUTER_X = []; OUTER_Y = [];
   for (let k = 0; k < 8; k++) {
-    OUTER_X.push(Math.round(minX - 32 - k * TRACK), Math.round(maxX + 32 + k * TRACK));
-    OUTER_Y.push(Math.round(minY - 32 - k * TRACK), Math.round(maxY + 32 + k * TRACK));
+    OUTER_X.push(Math.round(outX0 - k * TRACK), Math.round(outX1 + k * TRACK));
+    OUTER_Y.push(Math.round(outY0 - k * TRACK), Math.round(outY1 + k * TRACK));
   }
   for (const x of OUTER_X) xs.add(x);
   for (const y of OUTER_Y) ys.add(y);
@@ -850,6 +893,8 @@ function nearest(vals: number[], base: number, d: number, k: number, min = MARGI
 
 let XS_ALL: number[] = [];
 let OUTER_X: number[] = [], OUTER_Y: number[] = [];
+/** Group boxes of the document being routed. */
+let FRAMES: Box[] = [];
 
 /** Cheapest clean orthogonal path from side s of `from` to side t of `to`. */
 function bestPath(
@@ -929,6 +974,8 @@ function evaluate(pts: Pt[], from: FlowNode, to: FlowNode, ge: GEdge, boxes: Map
   for (let i = 0; i <= last; i++) {
     const a = pts[i], b = pts[i + 1];
     const h = a.y === b.y;
+    if (crowdsGroup(a, b)) cost += NEAR_GROUP;
+    if (FRAMES.some(f => runsBeside(a, b, f, 0, COL_GAP)) && nodes.some(n => runsBeside(a, b, boxOf(n), 0, TRACK))) cost += NEAR_BOX;
     for (const s of segs) {
       const sh = s.a.y === s.b.y;
       if (h === sh) {
@@ -950,6 +997,26 @@ function evaluate(pts: Pt[], from: FlowNode, to: FlowNode, ge: GEdge, boxes: Map
     }
   }
   return cost;
+}
+
+/** Does a..b run along a side of `r`, between `from` and `to` px outside it? */
+function runsBeside(a: Pt, b: Pt, r: Box, from: number, to: number): boolean {
+  const h = a.y === b.y;
+  const gap = h ? Math.max(r.y0 - a.y, a.y - r.y1) : Math.max(r.x0 - a.x, a.x - r.x1);
+  if (gap < from || gap >= to) return false;
+  return h
+    ? Math.max(a.x, b.x) > r.x0 && Math.min(a.x, b.x) < r.x1
+    : Math.max(a.y, b.y) > r.y0 && Math.min(a.y, b.y) < r.y1;
+}
+
+/** Is a..b too close to a group's border? Lines inside the box keep MARGIN from it. */
+function crowdsGroup(a: Pt, b: Pt): boolean {
+  return FRAMES.some(f => runsBeside(a, b, f, 0.5 - MARGIN, GROUP_CLEAR - 0.5));
+}
+
+/** How many routes have a stretch that crowds a group. */
+function crowdedLines(routes: Map<string, RouteResult>): number {
+  return [...routes.values()].filter(({ waypoints: p = [] }) => p.some((b, i) => i > 0 && crowdsGroup(p[i - 1], b))).length;
 }
 
 // ── labels ────────────────────────────────────────────────────────────
@@ -998,7 +1065,7 @@ function placeLabel(pts: Pt[], text: string, isCondition: boolean, segs: Seg[], 
     if (a.y === b.y && len0 < inset + w + 6 && pts.length > 2) {
       for (const d of [18, 40, 64]) tries.push(...along(b, pts[2], d));
     } else {
-      for (const d of [dist, dist + 24, dist + 48]) tries.push(...along(a, b, d));
+      for (const d of [dist, dist + 24, dist + 48, ...(frames.length ? [dist + 72, dist + 96] : [])]) tries.push(...along(a, b, d));
     }
   } else {
     let li = 0, ll = -1;

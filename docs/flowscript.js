@@ -5420,6 +5420,7 @@ var VEC2 = { N: { x: 0, y: -1 }, S: { x: 0, y: 1 }, E: { x: 1, y: 0 }, W: { x: -
 var ROW_GAP2 = 64;
 var COL_GAP = 64;
 var colGap = COL_GAP;
+var groupGap = 0;
 var LANE_HEADER = 120;
 var TRACK = 14;
 var MARGIN2 = 10;
@@ -5438,6 +5439,10 @@ function startShare(doc) {
   return x1 > x0 ? (start.x - x0) / (x1 - x0) : 0;
 }
 var GROUP_GAP = 32;
+var GROUP_PAD = 24;
+var GROUP_CLEAR = 16;
+var NEAR_GROUP = 250;
+var NEAR_BOX = 100;
 var routesForDoc = new WeakMap;
 function isV2(doc) {
   const engine = getDirective(doc, "engine", "").toLowerCase();
@@ -5468,6 +5473,16 @@ function layoutV2(doc) {
     const failed = placeAndRoute(doc, g, dir, horizontal, routes = new Map);
     if (failed === 0)
       break;
+  }
+  const crowded = doc.lanes.length ? 0 : crowdedLines(routes);
+  if (crowded > 0) {
+    groupGap = GROUP_PAD;
+    const failed = placeAndRoute(doc, g, dir, horizontal, routes = new Map);
+    if (failed > 0 || crowdedLines(routes) >= crowded) {
+      groupGap = 0;
+      placeAndRoute(doc, g, dir, horizontal, routes = new Map);
+    }
+    groupGap = 0;
   }
   colGap = COL_GAP;
   tbRight = false;
@@ -5656,28 +5671,30 @@ function relaxRanks(g, rank) {
       return;
   }
 }
-function addSpan(c, r, l, rr) {
+function addSpan(c, r, l, rr, gl, gr) {
   const cur = c.get(r);
-  c.set(r, cur ? [Math.min(cur[0], l), Math.max(cur[1], rr)] : [l, rr]);
+  c.set(r, cur ? [Math.min(cur[0], l), Math.max(cur[1], rr), l < cur[0] ? gl : cur[2], rr > cur[1] ? gr : cur[3]] : [l, rr, gl, gr]);
 }
 function mergeContour(into, c, dx) {
-  for (const [r, [l, rr]] of c.full)
-    addSpan(into.full, r, l + dx, rr + dx);
-  for (const [r, [l, rr]] of c.box)
-    addSpan(into.box, r, l + dx, rr + dx);
+  for (const [r, [l, rr, gl, gr]] of c.full)
+    addSpan(into.full, r, l + dx, rr + dx, gl, gr);
+  for (const [r, [l, rr, gl, gr]] of c.box)
+    addSpan(into.box, r, l + dx, rr + dx, gl, gr);
 }
 function packOffset(base, child, dir) {
   let off = dir < 0 ? Infinity : -Infinity;
-  const fit = (b, cl, cr) => {
+  const fit = (b, c) => {
     if (!b)
       return;
-    off = dir < 0 ? Math.min(off, b[0] - colGap - cr) : Math.max(off, b[1] + colGap - cl);
+    const [gb, gc] = dir < 0 ? [b[2], c[3]] : [b[3], c[2]];
+    const gap = colGap + (gb !== undefined && gc !== undefined && gb !== gc ? groupGap : 0);
+    off = dir < 0 ? Math.min(off, b[0] - gap - c[1]) : Math.max(off, b[1] + gap - c[0]);
   };
-  for (const [r, [cl, cr]] of child.full)
-    fit(base.full.get(r), cl, cr);
-  for (const [r, [cl, cr]] of child.box) {
-    fit(base.box.get(r - 1), cl, cr);
-    fit(base.box.get(r + 1), cl, cr);
+  for (const [r, c] of child.full)
+    fit(base.full.get(r), c);
+  for (const [r, c] of child.box) {
+    fit(base.box.get(r - 1), c);
+    fit(base.box.get(r + 1), c);
   }
   if (!Number.isFinite(off)) {
     let edge = dir < 0 ? Infinity : -Infinity;
@@ -5760,12 +5777,14 @@ function placeTree(doc, g, rank, right) {
     if (parent.get(ge.to) === ge)
       children.get(ge.from).push(ge);
   const rel = new Map;
+  const groupOf = new Map(doc.groups.flatMap((gr) => gr.children.map((id) => [id, gr.id])));
   const build = (id) => {
     const n = g.node(id);
     const r = rank.get(id);
     const c = { full: new Map, box: new Map };
-    addSpan(c.full, r, -n.width / 2, n.width / 2);
-    addSpan(c.box, r, -n.width / 2, n.width / 2);
+    const grp = groupOf.get(id) ?? "";
+    addSpan(c.full, r, -n.width / 2, n.width / 2, grp, grp);
+    addSpan(c.box, r, -n.width / 2, n.width / 2, grp, grp);
     const kids = children.get(id);
     const slots = childSlots(g, id, kids, right);
     const order = ["down", "W", "E"];
@@ -5909,8 +5928,8 @@ function layoutGroups(doc) {
     const kids = grp.children.map((id) => doc.nodes.get(id)).filter(Boolean);
     if (!kids.length)
       continue;
-    const x0 = Math.min(...kids.map((n) => n.x - n.width / 2)) - 24;
-    const x1 = Math.max(...kids.map((n) => n.x + n.width / 2)) + 24;
+    const x0 = Math.min(...kids.map((n) => n.x - n.width / 2)) - GROUP_PAD;
+    const x1 = Math.max(...kids.map((n) => n.x + n.width / 2)) + GROUP_PAD;
     const y0 = Math.min(...kids.map((n) => n.y - n.height / 2)) - 40;
     const y1 = Math.max(...kids.map((n) => n.y + n.height / 2)) + 20;
     grp.x = (x0 + x1) / 2;
@@ -6001,6 +6020,16 @@ function routeAll(doc, g, rank, dir, routes) {
   const all = nodes.map((n) => boxOf(n));
   const minX = Math.min(...all.map((b) => b.x0)), maxX = Math.max(...all.map((b) => b.x1));
   const minY = Math.min(...all.map((b) => b.y0)), maxY = Math.max(...all.map((b) => b.y1));
+  FRAMES = groupFrames(doc).map((f) => f.box);
+  for (const f of FRAMES) {
+    for (let k = 0;k < 3; k++) {
+      const d = GROUP_CLEAR + k * TRACK;
+      xs.add(Math.floor(f.x0 - d));
+      xs.add(Math.ceil(f.x1 + d));
+      ys.add(Math.floor(f.y0 - d));
+      ys.add(Math.ceil(f.y1 + d));
+    }
+  }
   for (const b of all) {
     for (let k = 0;k < 3; k++) {
       xs.add(b.x0 - colGap / 2 + k * TRACK);
@@ -6015,11 +6044,13 @@ function routeAll(doc, g, rank, dir, routes) {
     xs.add((b.x0 + b.x1) / 2);
     ys.add((b.y0 + b.y1) / 2);
   }
+  const outX0 = Math.min(minX - 32, ...FRAMES.map((f) => f.x0 - GROUP_CLEAR)), outX1 = Math.max(maxX + 32, ...FRAMES.map((f) => f.x1 + GROUP_CLEAR));
+  const outY0 = Math.min(minY - 32, ...FRAMES.map((f) => f.y0 - GROUP_CLEAR)), outY1 = Math.max(maxY + 32, ...FRAMES.map((f) => f.y1 + GROUP_CLEAR));
   OUTER_X = [];
   OUTER_Y = [];
   for (let k = 0;k < 8; k++) {
-    OUTER_X.push(Math.round(minX - 32 - k * TRACK), Math.round(maxX + 32 + k * TRACK));
-    OUTER_Y.push(Math.round(minY - 32 - k * TRACK), Math.round(maxY + 32 + k * TRACK));
+    OUTER_X.push(Math.round(outX0 - k * TRACK), Math.round(outX1 + k * TRACK));
+    OUTER_Y.push(Math.round(outY0 - k * TRACK), Math.round(outY1 + k * TRACK));
   }
   for (const x of OUTER_X)
     xs.add(x);
@@ -6215,6 +6246,7 @@ function nearest(vals, base, d, k, min = MARGIN2) {
 var XS_ALL = [];
 var OUTER_X = [];
 var OUTER_Y = [];
+var FRAMES = [];
 function bestPath(from, to, s, t, ge, XS, YS, boxes, segs, nodes, bound) {
   const P = getPortForNodeShape(from, s), Q = getPortForNodeShape(to, t);
   P.x = Math.round(P.x);
@@ -6306,6 +6338,10 @@ function evaluate(pts, from, to, ge, boxes, segs, nodes) {
   for (let i = 0;i <= last; i++) {
     const a = pts[i], b = pts[i + 1];
     const h = a.y === b.y;
+    if (crowdsGroup(a, b))
+      cost += NEAR_GROUP;
+    if (FRAMES.some((f) => runsBeside(a, b, f, 0, COL_GAP)) && nodes.some((n) => runsBeside(a, b, boxOf(n), 0, TRACK)))
+      cost += NEAR_BOX;
     for (const s of segs) {
       const sh = s.a.y === s.b.y;
       if (h === sh) {
@@ -6333,6 +6369,19 @@ function evaluate(pts, from, to, ge, boxes, segs, nodes) {
     }
   }
   return cost;
+}
+function runsBeside(a, b, r, from, to) {
+  const h = a.y === b.y;
+  const gap = h ? Math.max(r.y0 - a.y, a.y - r.y1) : Math.max(r.x0 - a.x, a.x - r.x1);
+  if (gap < from || gap >= to)
+    return false;
+  return h ? Math.max(a.x, b.x) > r.x0 && Math.min(a.x, b.x) < r.x1 : Math.max(a.y, b.y) > r.y0 && Math.min(a.y, b.y) < r.y1;
+}
+function crowdsGroup(a, b) {
+  return FRAMES.some((f) => runsBeside(a, b, f, 0.5 - MARGIN2, GROUP_CLEAR - 0.5));
+}
+function crowdedLines(routes) {
+  return [...routes.values()].filter(({ waypoints: p = [] }) => p.some((b, i) => i > 0 && crowdsGroup(p[i - 1], b))).length;
 }
 function groupFrames(doc) {
   return doc.groups.filter((gr) => gr.x !== undefined && gr.width).map((gr) => {
@@ -6378,7 +6427,7 @@ function placeLabel(pts, text, isCondition, segs, nodes, centerX, srcBox, frames
       for (const d of [18, 40, 64])
         tries.push(...along(b, pts[2], d));
     } else {
-      for (const d of [dist, dist + 24, dist + 48])
+      for (const d of [dist, dist + 24, dist + 48, ...frames.length ? [dist + 72, dist + 96] : []])
         tries.push(...along(a, b, d));
     }
   } else {
