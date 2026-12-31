@@ -1,0 +1,20 @@
+// Lines that run past a group, one on each side: "no" goes back up on the
+// left, the copy to the archive goes down on the right.
+@direction TB
+
+#start Request arrives
+Log the request
+#end Archive the request
+
+#group Review desk
+  #decision Form complete?
+    -> yes: Look up the budget
+    -> no: Log the request
+  Look up the budget
+  Assign a reviewer
+
+Log the request -> Form complete?
+
+Assign a reviewer -> Archive the request
+
+Log the request -> Archive the request

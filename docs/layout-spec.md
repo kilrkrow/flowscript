@@ -188,6 +188,12 @@ the classic post-pass.
 ### 4.7 Groups, lanes and other directions
 - **Groups:** members are kept in contiguous columns; the group box is the
   members' bounding box plus padding and a header.
+  A line running along the outside of the box keeps `GROUP_CLEAR` (16px) from
+  the border on every side: tracks and outer channels start there, and a
+  closer line costs `NEAR_GROUP` (less than a crossing or a bend, so it may
+  still happen in a crowded gap). `NEAR_BOX` keeps that line off the boxes
+  across from the group. If lines are still too close, the diagram is laid out
+  once more with wider gaps beside its groups.
 - **Lanes:** a lane is a column. Each node's column is fixed to its lane;
   two nodes of one lane on one row push the later one down a row.
 - **LR / RL / BT:** placement runs in TB space with width/height swapped,

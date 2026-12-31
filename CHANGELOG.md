@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Layout v2: lines that run along the outside of a `#group` keep 16px from its border, twice the 8px they had, on all four sides. Lines that ran closer still, or on the border, move out too. When a step beside the group leaves no room for that, the gap between them widens. Diagrams without groups are drawn exactly as before.
 - Line jumps: every place where two lines cross now gets exactly one bump. Before, a crossing in the first or last 5% of a line got none, so long lines lost bumps near their corners. When a corner, an arrowhead or another bump is in the way, the other line takes the bump. Lines sharing a trunk bump together, to the same side.
 - Editor: a direction menu (top to bottom, left to right, bottom to top, right to left), and the theme menu now works on the file. Both show the diagram's `@direction` / `@theme` line, and picking an option writes that line, so typing and the menu always agree, Ctrl+Z undoes a pick, and the choice travels with the .flow file. "Diagram: Auto" removes `@theme` and follows the page's light or dark mode. A picked theme carries over to the next example, unless that example sets its own. Before, the editor ignored `@theme`. Left to right and right to left are off for swimlane diagrams, which v2 only draws as columns.
 - Parser: an email address in an unquoted label (`Mail bob@example.com or phone`) stays part of the label instead of splitting the box in two. `@` starts an `@id` only at the beginning of a name or after a space. The editor's rename, autocomplete and highlighting follow the same rule.
